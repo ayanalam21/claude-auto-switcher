@@ -183,7 +183,38 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hist-item .hi-ico{width:13px;height:13px;flex:none;display:grid;place-items:center;opacity:.5}
 .hist-item .hi-ico svg{width:13px;height:13px;display:block}
 .hist-item .hi-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-row{display:flex;align-items:center;gap:2px;min-width:0;flex:none}
+.hist-row .hist-item{flex:1;min-width:0}
+.hist-more{
+  flex:none;width:24px;height:26px;display:grid;place-items:center;border:0;border-radius:7px;
+  background:transparent;color:var(--faint);opacity:0;
+  transition:opacity .12s,background .12s,color .12s;
+}
+.hist-row:hover .hist-more,.hist-more:focus-visible,.hist-more[aria-expanded="true"]{opacity:1}
+.hist-more:hover:not(:disabled){background:rgba(255,255,255,.08);color:var(--ink)}
+.hist-more:disabled{opacity:.25}
+.hist-more svg{width:15px;height:15px;display:block}
+@media (hover:none){.hist-more{opacity:.65}}
 .hist-empty{padding:8px 10px 4px;color:var(--faint);font-size:12.5px;line-height:1.55}
+
+/* chat row actions menu */
+.chat-menu{
+  position:fixed;z-index:70;min-width:152px;padding:4px;
+  display:flex;flex-direction:column;gap:1px;
+  background:var(--paper-solid);border:1px solid rgba(255,255,255,.11);border-radius:11px;
+  box-shadow:var(--shadow);
+}
+.chat-menu[hidden]{display:none}
+.cm-item{
+  display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;border-radius:7px;
+  background:transparent;color:var(--ink);font:inherit;font-size:12.5px;font-weight:500;text-align:left;
+  transition:background .12s,color .12s;
+}
+.cm-item:hover{background:rgba(255,255,255,.075)}
+.cm-item:disabled{opacity:.45;pointer-events:none}
+.cm-item svg{width:14px;height:14px;flex:none;opacity:.75}
+.cm-item.danger{color:var(--red)}
+.cm-item.danger:hover{background:rgba(255,80,80,.13)}
 .view-all{
   align-self:flex-start;flex:none;margin:0 10px 8px;padding:4px 8px;border:0;border-radius:7px;
   background:transparent;color:var(--faint);font-size:12.5px;font-weight:500;
@@ -587,6 +618,8 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
 .btn.small{padding:5px 11px;font-size:12px;border-radius:9px}
 .btn.ghost{background:transparent}
 .btn.ghost:hover:not(:disabled){background:var(--paper-2)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#1c0d0d}
+.btn.danger:hover:not(:disabled){background:var(--red);border-color:var(--red);filter:brightness(1.08)}
 .btn:disabled{opacity:.5;transform:none}
 .btn.on,.color-row input[type=color].on{border-color:var(--accent-border);box-shadow:0 0 0 2px var(--accent-soft)}
 
@@ -1054,6 +1087,48 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
   </div>
 </div>
 
+<!-- chat row actions menu -->
+<div class="chat-menu" id="chatMenu" role="menu" aria-label="Chat actions" hidden>
+  <button class="cm-item" id="cmRename" type="button" role="menuitem">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    Rename
+  </button>
+  <button class="cm-item danger" id="cmDelete" type="button" role="menuitem">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+    Delete
+  </button>
+</div>
+
+<!-- rename chat modal -->
+<div class="overlay" id="renameOverlay">
+  <div class="modal">
+    <h3>Rename chat</h3>
+    <p class="sub">Give this conversation a name you’ll recognise in the list.</p>
+    <div class="field">
+      <label for="renameInput">Chat name</label>
+      <input type="text" id="renameInput" maxlength="100" placeholder="e.g. Budget spreadsheet help" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="err" id="renameErr"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="renameCancel" type="button">Cancel</button>
+      <button class="btn primary" id="renameSave" type="button">Save name</button>
+    </div>
+  </div>
+</div>
+
+<!-- delete chat modal -->
+<div class="overlay" id="deleteOverlay">
+  <div class="modal">
+    <h3>Delete chat</h3>
+    <p class="sub" id="deleteSub">This removes the chat from your list. This can’t be undone.</p>
+    <div class="err" id="deleteErr"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="deleteCancel" type="button">Keep it</button>
+      <button class="btn danger" id="deleteConfirm" type="button">Delete chat</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
@@ -1070,6 +1145,7 @@ const ICON_VIDEO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_AUDIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
 const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 12a8.8 8.8 0 1 0 2.6-6.3L3 8.4"/><path d="M3 3.6v4.8h4.8M12 7.4v5l3.2 1.9"/></svg>';
+const ICON_DOTS = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 // Claude-style spark: eight rays around a bright core.
 const LOGO_SVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 2.4v19.2M2.4 12h19.2"/><path d="M5.2 5.2 18.8 18.8M18.8 5.2 5.2 18.8"/><path d="M12 7.1l1.4 3.5 3.5 1.4-3.5 1.4L12 16.9l-1.4-3.5L7.1 12l3.5-1.4z" fill="currentColor" stroke="none"/></svg>';
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -1327,7 +1403,11 @@ function renderChrome() {
   const convo = state.conversation || [];
   const hasConv = convo.length > 0;
   const firstUser = convo.find((m) => m.role === 'user');
-  const title = !hasConv ? '' : (firstUser ? (firstUser.text || attNames(firstUser).join(', ') || 'File') : 'New chat');
+  let title = !hasConv ? '' : (firstUser ? (firstUser.text || attNames(firstUser).join(', ') || 'File') : 'New chat');
+  if (hasConv && state.currentChatId) {
+    const activeChat = (state.chatHistory || []).find((c) => c.id === state.currentChatId);
+    if (activeChat && activeChat.title) title = activeChat.title;
+  }
   const titleEl = $('#chatTitle');
   if (titleEl.textContent !== title) {
     titleEl.textContent = title;
@@ -2106,6 +2186,7 @@ async function restoreChat(c) {
   restoringLocal = true;
   pinned = true;
   setAccPop(false);
+  closeChatMenu();
   if (!$('#chatsSearch').hidden) closeSearch();
   renderChrome();
   renderHistory();
@@ -2163,6 +2244,8 @@ function renderHistory() {
     frag.appendChild(d);
   }
   for (const c of shown) {
+    const row = document.createElement('div');
+    row.className = 'hist-row';
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'hist-item' + (activeId && c.id === activeId ? ' active' : '');
@@ -2170,9 +2253,25 @@ function renderHistory() {
     if (busy) b.disabled = true;
     b.innerHTML = '<span class="hi-ico">' + ICON_CLOCK + '</span><span class="hi-title">' + esc(c.title || 'Untitled chat') + '</span>';
     b.addEventListener('click', () => restoreChat(c));
-    frag.appendChild(b);
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'hist-more';
+    more.title = 'Rename or delete this chat';
+    more.setAttribute('aria-label', 'Chat actions for ' + (c.title || 'Untitled chat'));
+    more.setAttribute('aria-haspopup', 'menu');
+    more.setAttribute('aria-expanded', 'false');
+    if (busy) more.disabled = true;
+    more.innerHTML = ICON_DOTS;
+    more.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (chatMenuFor && chatMenuFor.id === c.id && chatMenuAnchor === more) closeChatMenu();
+      else openChatMenu(c, more);
+    });
+    row.append(b, more);
+    frag.appendChild(row);
   }
   const prevScroll = list.scrollTop;
+  closeChatMenu();
   list.replaceChildren(frag);
   list.scrollTop = prevScroll;
   const viewAll = $('#viewAllBtn');
@@ -2197,6 +2296,158 @@ $('#sortBtn').addEventListener('click', async () => {
   } catch (e) { toast(e.message, true); renderHistory(); }
 });
 $('#viewAllBtn').addEventListener('click', () => { histExpanded = !histExpanded; renderHistory(); });
+
+// ---------------- chat row menu: rename + delete
+
+let chatMenuFor = null;    // { id, title } of the chat the menu acts on
+let chatMenuAnchor = null; // the ⋯ button that opened it
+let renameChatId = null;
+let deleteChatId = null;
+let deleteChatTitle = '';
+
+function closeChatMenu() {
+  const menu = $('#chatMenu');
+  if (!menu || menu.hidden) return false;
+  menu.hidden = true;
+  if (chatMenuAnchor) chatMenuAnchor.setAttribute('aria-expanded', 'false');
+  chatMenuFor = null;
+  chatMenuAnchor = null;
+  return true;
+}
+
+function openChatMenu(c, anchor) {
+  const menu = $('#chatMenu');
+  if (!menu || !c) return;
+  closeChatMenu();
+  chatMenuFor = { id: c.id, title: c.title || 'Untitled chat' };
+  chatMenuAnchor = anchor || null;
+  const busy = busyForHistory();
+  $('#cmRename').disabled = busy;
+  $('#cmDelete').disabled = busy;
+  menu.hidden = false;
+  if (anchor) anchor.setAttribute('aria-expanded', 'true');
+  const r = anchor && anchor.getBoundingClientRect
+    ? anchor.getBoundingClientRect()
+    : { right: 24, bottom: 60, top: 40, left: 8 };
+  menu.style.visibility = 'hidden';
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+  const w = menu.offsetWidth || 160;
+  const h = menu.offsetHeight || 84;
+  let left = r.right - w;
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+  menu.style.visibility = '';
+}
+
+function openRenameModal(c) {
+  if (!c) return;
+  renameChatId = c.id;
+  $('#renameInput').value = c.title || '';
+  $('#renameErr').textContent = '';
+  $('#renameOverlay').classList.add('show');
+  setTimeout(() => {
+    const inp = $('#renameInput');
+    if (inp) { inp.focus(); inp.select(); }
+  }, 40);
+}
+
+function closeRenameModal() {
+  renameChatId = null;
+  $('#renameOverlay').classList.remove('show');
+}
+
+async function saveRename() {
+  if (!renameChatId) return;
+  const id = renameChatId;
+  const title = $('#renameInput').value.replace(/\s+/g, ' ').trim();
+  $('#renameErr').textContent = '';
+  if (!title) { $('#renameErr').textContent = 'Give the chat a name first.'; $('#renameInput').focus(); return; }
+  const btn = $('#renameSave');
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/chat/rename', { id, title });
+    const finalTitle = (r && r.title) || title;
+    if (state) {
+      const entry = (state.chatHistory || []).find((x) => x.id === id);
+      if (entry) entry.title = finalTitle;
+    }
+    closeRenameModal();
+    if (state) { renderChrome(); renderHistory(); }
+    toast('Renamed chat');
+  } catch (e) {
+    $('#renameErr').textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function openDeleteModal(c) {
+  if (!c) return;
+  deleteChatId = c.id;
+  deleteChatTitle = c.title || 'Untitled chat';
+  $('#deleteSub').textContent = 'Delete “' + snippet(deleteChatTitle, 52) + '”? This removes it from your chat list and can’t be undone.';
+  $('#deleteErr').textContent = '';
+  $('#deleteOverlay').classList.add('show');
+  setTimeout(() => { const btn = $('#deleteConfirm'); if (btn) btn.focus(); }, 40);
+}
+
+function closeDeleteModal() {
+  deleteChatId = null;
+  $('#deleteOverlay').classList.remove('show');
+}
+
+async function confirmDeleteChat() {
+  if (!deleteChatId) return;
+  const id = deleteChatId;
+  const title = deleteChatTitle;
+  $('#deleteErr').textContent = '';
+  const btn = $('#deleteConfirm');
+  btn.disabled = true;
+  try {
+    await api('POST', '/api/chat/delete', { id });
+    if (state) state.chatHistory = (state.chatHistory || []).filter((x) => x.id !== id);
+    closeDeleteModal();
+    if (state) { renderChrome(); renderHistory(); }
+    toast('Deleted “' + snippet(title, 36) + '”');
+    $('#input').focus();
+  } catch (e) {
+    $('#deleteErr').textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('#cmRename').addEventListener('click', () => {
+  const c = chatMenuFor;
+  closeChatMenu();
+  openRenameModal(c);
+});
+$('#cmDelete').addEventListener('click', () => {
+  const c = chatMenuFor;
+  closeChatMenu();
+  openDeleteModal(c);
+});
+$('#renameSave').addEventListener('click', saveRename);
+$('#renameCancel').addEventListener('click', closeRenameModal);
+$('#renameInput').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter') { ev.preventDefault(); saveRename(); }
+});
+$('#renameOverlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#renameOverlay')) closeRenameModal(); });
+$('#deleteConfirm').addEventListener('click', confirmDeleteChat);
+$('#deleteCancel').addEventListener('click', closeDeleteModal);
+$('#deleteOverlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#deleteOverlay')) closeDeleteModal(); });
+$('#chatMenu').addEventListener('click', (ev) => ev.stopPropagation());
+document.addEventListener('click', (ev) => {
+  if (!chatMenuFor) return;
+  if (ev.target.closest('#chatMenu') || ev.target.closest('.hist-more')) return;
+  closeChatMenu();
+});
+window.addEventListener('resize', () => { closeChatMenu(); });
+window.addEventListener('scroll', () => { if (chatMenuFor) closeChatMenu(); }, true);
 
 function closeSearch() {
   const box = $('#chatsSearch');
@@ -3079,6 +3330,9 @@ for (const id of ['#modelSelect', '#effortSelect']) {
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
     if ($('#lightbox').classList.contains('show')) return closeLightbox();
+    if (chatMenuFor) return closeChatMenu();
+    if (renameChatId) return closeRenameModal();
+    if (deleteChatId) return closeDeleteModal();
     if (accPopOpen) return setAccPop(false);
     if (document.activeElement && document.activeElement.id === 'accentPick') return;
     if (!$('#modelMenu').hidden) { $('#modelMenu').hidden = true; $('#modelBtn').setAttribute('aria-expanded', 'false'); return; }

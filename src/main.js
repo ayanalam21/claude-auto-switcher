@@ -1652,6 +1652,61 @@ async function handleApi(req, res, url) {
     }
     return sendJson(res, 200, { ok: true });
   }
+  if (method === 'POST' && url.pathname === '/api/chat/rename') {
+    const body = await readBody(req);
+    const id = body && typeof body.id === 'string' ? body.id : '';
+    const title = body && typeof body.title === 'string' ? body.title.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
+    if (!title) return sendJson(res, 400, { error: 'Give the chat a name first.' });
+    const entry = history.find((c) => c.id === id);
+    if (!entry) return sendJson(res, 404, { error: 'Chat not found.' });
+    entry.title = title;
+    saveHistory();
+    broadcast();
+    return sendJson(res, 200, { ok: true, id, title });
+  }
+  if (method === 'POST' && url.pathname === '/api/chat/delete') {
+    const body = await readBody(req);
+    const id = body && typeof body.id === 'string' ? body.id : '';
+    if (runtime.generating || runtime.switching || runtime.resetting) {
+      return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — one moment…' : 'Wait for the reply to finish first.' });
+    }
+    const i = history.findIndex((c) => c.id === id);
+    if (i < 0) return sendJson(res, 404, { error: 'Chat not found.' });
+    const wasCurrent = runtime.currentChatId === id;
+    history.splice(i, 1);
+    saveHistory();
+    if (wasCurrent) {
+      // The open chat was deleted: close it and start fresh, like New chat.
+      runtime.currentChatId = null;
+      runtime.resetting = 'new';
+      try {
+        conversation.messages = [];
+        runtime.synced = { accountId: null, count: 0 };
+        runtime.retryTurn = false;
+        runtime.phase = '';
+        saveConversation();
+        sweepUploads(true);
+        broadcast();
+        try {
+          const cur = findAccount(currentId);
+          if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !cur.loginPending) {
+            const { port, target } = await getLiveTarget(cur);
+            if (port && target) {
+              await claude.gotoNewChat(port, target);
+              runtime.synced = { accountId: cur.Id, count: 0 };
+            }
+          }
+        } catch { /* the next message reopens a fresh chat anyway */ }
+      } finally {
+        runtime.resetting = null;
+        try { broadcast(); } catch { /* ignore */ }
+      }
+    } else {
+      sweepUploads(true);
+      broadcast();
+    }
+    return sendJson(res, 200, { ok: true, id });
+  }
   if (method === 'POST' && url.pathname === '/api/chat/new') {
     if (runtime.generating || runtime.switching || runtime.resetting) {
       return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — one moment…' : 'Wait for the current reply to finish first.' });
