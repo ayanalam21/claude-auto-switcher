@@ -77,7 +77,7 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     console.log('accounts rendered:', await evalIn('document.querySelectorAll(".acc").length'));
     console.log('messages rendered:', await evalIn('document.querySelectorAll("#thread .msg").length'));
     console.log('title:', await evalIn('document.querySelector("#chatTitle").textContent'));
-    console.log('status:', await evalIn('document.querySelector("#statusLine").textContent'));
+    console.log('status:', await evalIn('document.querySelector("#topPill").textContent'));
     console.log('composer placeholder:', await evalIn('document.querySelector("#input").placeholder'));
     console.log('media query ok:', await evalIn('window.innerWidth + "x" + window.innerHeight'));
     await shot('switcher-chat.png');
