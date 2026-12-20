@@ -1214,7 +1214,7 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
 /* ============================== glass theme ============================== */
 .bg-hint{margin:-4px 0 12px;font-size:11.5px;line-height:1.5;color:var(--faint)}
 .bg-hint strong{color:var(--muted);font-weight:600}
-/* Lightly frosted translucent panels floating over the desktop wallpaper. */
+/* Clear tinted glass panels floating over the desktop wallpaper. */
 html.theme-glass #room{background-color:#0d1322}
 html.theme-glass #room::before{
   filter:blur(var(--room-blur,0px)) saturate(1.30) brightness(.93);
@@ -1228,13 +1228,13 @@ html.theme-glass #room::after{
 }
 html.theme-glass .sidebar{
   background:rgba(15,21,35,.30);
-  backdrop-filter:blur(7px) saturate(150%);-webkit-backdrop-filter:blur(7px) saturate(150%);
+  backdrop-filter:blur(0px) saturate(150%);-webkit-backdrop-filter:blur(0px) saturate(150%);
   border-right-color:rgba(255,255,255,.10);
   box-shadow:inset -1px 0 0 rgba(255,255,255,.045), 14px 0 44px -28px rgba(0,0,0,.7);
 }
 html.theme-glass .main{
-  background:rgba(11,16,28,.20);
-  backdrop-filter:blur(6px) saturate(140%);-webkit-backdrop-filter:blur(6px) saturate(140%);
+  background:rgba(11,16,28,.24);
+  backdrop-filter:blur(0px) saturate(140%);-webkit-backdrop-filter:blur(0px) saturate(140%);
 }
 html.theme-glass .topbar{
   background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0));
@@ -1243,7 +1243,7 @@ html.theme-glass .topbar{
 html.theme-glass .composer-box,
 html.theme-glass .hero-composer .composer-box{
   background:rgba(255,255,255,.12);
-  backdrop-filter:blur(8px) saturate(170%);-webkit-backdrop-filter:blur(8px) saturate(170%);
+  backdrop-filter:blur(0px) saturate(160%);-webkit-backdrop-filter:blur(0px) saturate(160%);
   border-color:rgba(255,255,255,.24);
   box-shadow:0 20px 55px -24px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.34);
 }
@@ -1253,9 +1253,24 @@ html.theme-glass .composer-box:focus-within{
 }
 html.theme-glass .msg.user .bubble{
   background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.2);
-  backdrop-filter:blur(5px) saturate(140%);-webkit-backdrop-filter:blur(5px) saturate(140%);
+  backdrop-filter:blur(0px) saturate(140%);-webkit-backdrop-filter:blur(0px) saturate(140%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 10px 26px -18px rgba(0,0,0,.6);
 }
+/* Clear wallpaper means bright patches can sit right behind text, so give
+   text a soft dark halo instead of blurring the whole pane. */
+html.theme-glass .msg.assistant .bubble,
+html.theme-glass .msg.user .bubble .md,
+html.theme-glass .sys,
+html.theme-glass .who,
+html.theme-glass .greeting h2,
+html.theme-glass .hero-sub,
+html.theme-glass .comp-foot,
+html.theme-glass .sugg{
+  text-shadow:0 1px 2px rgba(4,8,18,.65), 0 0 14px rgba(4,8,18,.5);
+}
+html.theme-glass .sys{color:rgba(255,255,255,.9)}
+html.theme-glass .reply-dl{color:rgba(255,255,255,.88);background:rgba(8,13,26,.32)}
+html.theme-glass .reply-dl:hover{background:rgba(8,13,26,.56);color:#fff}
 html.theme-glass .acc-pop,
 html.theme-glass .chat-menu,
 html.theme-glass .model-menu,
@@ -1264,7 +1279,7 @@ html.theme-glass .modal,
 html.theme-glass .drawer,
 html.theme-glass .cstudio{
   background:rgba(17,23,38,.74) !important;
-  backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);
+  backdrop-filter:blur(5px) saturate(160%);-webkit-backdrop-filter:blur(5px) saturate(160%);
   border-color:rgba(255,255,255,.14) !important;
 }
 html.theme-glass .settings-modal{
@@ -1276,12 +1291,12 @@ html.theme-glass .overlay{background:rgba(5,9,18,.42)}
 html.theme-glass .drawer-back{background:rgba(5,9,18,.38)}
 html.theme-glass .composer-box textarea{background:transparent}
 html.theme-glass .toast{
-  background:rgba(17,23,38,.82);backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%);
+  background:rgba(17,23,38,.82);backdrop-filter:blur(4px) saturate(150%);-webkit-backdrop-filter:blur(4px) saturate(150%);
   border-color:rgba(255,255,255,.16);
 }
 html.theme-glass .folder-box{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
 html.theme-glass .folder-box:focus-within{background:rgba(255,255,255,.13)}
-html.theme-glass .notice-rail{background:rgba(18,25,42,.66);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:rgba(255,255,255,.16)}
+html.theme-glass .notice-rail{background:rgba(18,25,42,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border-color:rgba(255,255,255,.16)}
 html.theme-glass .top-load{
   background:linear-gradient(90deg,rgba(255,255,255,0),#ffffff 50%,rgba(255,255,255,0));
   height:2.5px;box-shadow:0 0 14px rgba(255,255,255,.45);
@@ -1558,7 +1573,7 @@ html.theme-glass .top-load{
     </div>
     <div class="section-title first"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 15.5l4.6-4.2 3.6 3.2 3.7-4.4 5.1 5.4"/><circle cx="9" cy="9.2" r="1.3"/></svg></span>Appearance</div>
     <div class="swatches" id="bgPresets" role="group" aria-label="Background presets"></div>
-    <div class="bg-hint" id="bgPresetHint">Tip: pick <strong>Glass</strong> to see your desktop wallpaper through glossy, frosted panels.</div>
+    <div class="bg-hint" id="bgPresetHint">Tip: pick <strong>Glass</strong> to see your desktop wallpaper through crisp, tinted glass panels.</div>
     <div class="row2">
       <div class="field">
         <label for="bgColorBtn">Custom colour</label>

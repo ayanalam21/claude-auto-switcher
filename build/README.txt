@@ -103,8 +103,8 @@ Message box
     downloadable file links get quick Download chips, and every reply has a
     "Download reply" button. Everything is saved into your download folder.
   - Gear icon opens Settings:
-      * Background: Clean white (default), Glass (lightly frosted translucent
-        panels over your real desktop wallpaper), Claude warm charcoal + terracotta,
+      * Background: Clean white (default), Glass (crisp glass panels showing
+        your real desktop wallpaper), Claude warm charcoal + terracotta,
         Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
         custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
         Custom colours open a built-in colour studio with a hue slider, hex
