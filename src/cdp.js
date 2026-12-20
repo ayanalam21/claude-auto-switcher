@@ -239,7 +239,10 @@ function spawnBrowser(exe, profileDir, startUrl, hidden) {
     args.push('--headless=new', '--disable-gpu', '--mute-audio', `--user-agent=${ua}`);
   }
   args.push(startUrl || 'https://claude.ai/new');
-  const proc = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  // IMPORTANT: windowsHide sets STARTUPINFO's SW_HIDE on Windows, which also
+  // hides Chrome's real top-level window. Only hide the process for headless
+  // sessions - the sign-in window must actually appear on screen.
+  const proc = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: !!hidden });
   proc.unref();
   return proc;
 }
@@ -269,6 +272,9 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
   if (!actual) throw new Error('Browser started but its debugging port did not come up. Is this profile already open somewhere else?');
 
   LAUNCHED.set(actual, { pid: proc.pid, proc, hidden: !!opts.hidden });
+  // Remember whether this browser was opened as a background/headless session
+  // so a later app run that adopts the same profile knows what it is.
+  try { fs.writeFileSync(path.join(profileDir, '.switcher-mode'), opts.hidden ? 'hidden' : 'visible', 'utf8'); } catch { /* ignore */ }
   return actual;
 }
 
@@ -280,6 +286,14 @@ async function ensureBrowser(profileDir, preferredPort, startUrl, opts = {}) {
   const existing = await livePort(profileDir);
   if (existing) return existing;
   return launchProfile(profileDir, preferredPort, startUrl, opts);
+}
+
+/** How the browser currently running for a profile was opened ('hidden'/'visible'), or ''. */
+function readProfileMode(profileDir) {
+  try {
+    const v = fs.readFileSync(path.join(profileDir, '.switcher-mode'), 'utf8').trim();
+    return v === 'hidden' || v === 'visible' ? v : '';
+  } catch { return ''; }
 }
 
 async function closeBrowser(port) {
@@ -306,6 +320,15 @@ async function closeBrowser(port) {
 
 async function bringToFront(port, target) {
   try { await send(port, target, 'Page.bringToFront'); } catch { /* ignore */ }
+  // Also make sure the OS window is restored/shown, in case it started
+  // minimised or hidden behind the app window.
+  try {
+    const w = await send(port, target, 'Browser.getWindowForTarget', { targetId: target.id });
+    if (w && w.windowId != null) {
+      try { await send(port, target, 'Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'normal' } }); } catch { /* ignore */ }
+      await send(port, target, 'Page.bringToFront');
+    }
+  } catch { /* ignore */ }
 }
 
 /** Raw CDP connection object (advanced use). */
@@ -315,7 +338,7 @@ function connectRaw(port, target) {
 
 module.exports = {
   findBrowser, sleep, send, evalInPage, isAlive, listPages, newPage,
-  allocPort, ensureBrowser, launchProfile, closeBrowser, bringToFront, portInUse,
+  allocPort, ensureBrowser, launchProfile, readProfileMode, closeBrowser, bringToFront, portInUse,
   livePort, readActivePort, connectRaw,
 };
 

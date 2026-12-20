@@ -21,7 +21,7 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
@@ -500,9 +500,12 @@ async function startLoginFlow(acc) {
   runtime.loginFlow[acc.Id] = true;
   const profileDir = store.profileDir(acc.Id);
   try {
-    // close a hidden session if there is one; a leftover visible window is reused
+    // The sign-in window has to be a real visible window. Reuse it only if this
+    // process already opened a visible one for the profile; anything else
+    // (e.g. a hidden background browser left from chatting or a previous run)
+    // is closed so a fresh visible window can open instead.
     const live = await cdp.livePort(profileDir);
-    if (live && runtime.modes[acc.Id] === 'hidden') await cdp.closeBrowser(live);
+    if (live && runtime.modes[acc.Id] !== 'visible') await cdp.closeBrowser(live);
     const port = await cdp.ensureBrowser(profileDir, null, claude.CLAUDE_URL, { hidden: false });
     acc.Port = port;
     runtime.modes[acc.Id] = 'visible';
@@ -590,7 +593,7 @@ async function ensureChatPage(acc, opts = {}) {
   // left over by a previous app run. Adopt it as-is (don't kill it) and force a
   // handoff on the next send so the conversation still carries over.
   if (port && !runtime.modes[acc.Id]) {
-    runtime.modes[acc.Id] = 'visible';
+    runtime.modes[acc.Id] = cdp.readProfileMode(profileDir) || 'hidden';
     runtime.synced = { accountId: acc.Id, count: 0 };
     adopted = true;
   }
