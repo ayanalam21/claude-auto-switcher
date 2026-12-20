@@ -408,6 +408,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const PRESET_LOOK = {
+  white: ['#f6f5f2', '#3d3b37'],
   claude: ['#262624', '#d97757'],
   paper: ['#2b2823', '#e3c58f'],
   slate: ['#1f252d', '#94b3d6'],
@@ -432,6 +433,8 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+const DARK_LOOK = { '--panel': 'rgba(40,39,37,.86)', '--panel-solid': '#2b2a28', '--line': 'rgba(255,255,255,.08)', '--line2': 'rgba(255,255,255,.14)', '--ink': '#f2f0e8', '--muted': '#b5b2a9', '--faint': '#8b887f' };
+const LIGHT_LOOK = { '--panel': 'rgba(255,255,255,.86)', '--panel-solid': '#ffffff', '--line': 'rgba(20,20,20,.10)', '--line2': 'rgba(20,20,20,.18)', '--ink': '#1f1e1c', '--muted': '#55534d', '--faint': '#7b7871' };
 let lookSig = '';
 function applyLook(s) {
   s = s || {};
@@ -441,15 +444,18 @@ function applyLook(s) {
   const look = PRESET_LOOK[s.themePreset];
   let bg = '#1c1b19';
   let accent = '#d97757';
+  let light = false;
   if (s.themePreset === 'image') {
     bg = '#151514';
   } else if (s.themePreset === 'color' && HEX_RE.test(s.themeColor || '')) {
     bg = s.themeColor;
     const rgb = hexToRgb(bg);
+    light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) > 150;
     accent = 'rgb(' + Math.min(255, Math.round(rgb[0] * 0.7 + 80)) + ',' + Math.min(255, Math.round(rgb[1] * 0.7 + 70)) + ',' + Math.min(255, Math.round(rgb[2] * 0.7 + 60)) + ')';
   } else if (look) {
     bg = look[0];
     accent = look[1];
+    light = s.themePreset === 'white';
   }
   if (typeof s.themeAccent === 'string' && HEX_RE.test(s.themeAccent)) accent = s.themeAccent;
   const rgb = hexToRgb(accent);
@@ -457,6 +463,9 @@ function applyLook(s) {
   root.setProperty('--bg', bg);
   root.setProperty('--accent', accent);
   root.setProperty('--accent-rgb', rgb.join(','));
+  const vars = light ? LIGHT_LOOK : DARK_LOOK;
+  for (const k of Object.keys(vars)) root.setProperty(k, vars[k]);
+  document.documentElement.style.colorScheme = light ? 'light' : 'dark';
 }
 
 function toast(msg, isErr) {

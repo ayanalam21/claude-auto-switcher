@@ -3,6 +3,7 @@
 // accounts + signed-in browser profiles carry over untouched.
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -11,12 +12,16 @@ const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'switcher-config.json');
 const PROFILES_DIR = path.join(DATA_DIR, 'profiles');
 const THEMES_DIR = path.join(DATA_DIR, 'themes');
-// "claude" is the warm charcoal + terracotta look; paper/slate/moss/rose are
-// flat alternatives; hall..vhs are the legacy liminal rooms kept for anyone
-// who picked one; color = custom colour; image = own background.
-const THEME_PRESETS = ['claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs', 'color', 'image'];
-const DEFAULT_THEME_COLOR = '#262624';
-const THEME_VERSION = 3;
+// "white" is the clean light default; claude is the warm charcoal + terracotta
+// look; paper/slate/moss/rose are flat alternatives; hall..vhs are the legacy
+// liminal rooms kept for anyone who picked one; color = custom colour; image =
+// own background.
+const THEME_PRESETS = ['white', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs', 'color', 'image'];
+const DEFAULT_THEME_COLOR = '#ffffff';
+const THEME_VERSION = 4;
+function defaultDownloadDir() {
+  return path.join(os.homedir() || process.env.USERPROFILE || '.', 'Downloads');
+}
 const THEME_IMAGE_RE = /^[a-f0-9]{8,40}\.[a-z0-9]{2,5}$/;
 
 const DEFAULT_HANDOFF = [
@@ -33,18 +38,22 @@ const DEFAULT_REQUEST_NONE = 'There is no pending request yet. Reply with a one-
 
 const DEFAULT_SETTINGS = {
   autoSwitch: true,
+  autoContinue: true,     // after switching accounts, prime a new chat with the conversation
   checkIntervalMs: 2500,
   cooldownMinutes: 300, // fallback when the reset time can't be parsed
   handoffChars: 30000,
+  handoffSaveFile: true,  // save a copy of every handoff prompt to the download folder
   handoffPrompt: DEFAULT_HANDOFF,
   requestPendingPrompt: DEFAULT_REQUEST_PENDING,
   requestNonePrompt: DEFAULT_REQUEST_NONE,
   switchOnExpired: true,
   doneSound: 'voice',
+  uiSounds: true,         // subtle synthesized click/toggle sounds
   chatsCollapsed: false,
   chatSortDesc: true,
+  downloadDir: '',        // empty = the user's Downloads folder
   themeVersion: THEME_VERSION,
-  themePreset: 'claude',
+  themePreset: 'white',
   themeColor: DEFAULT_THEME_COLOR,
   themeImage: '',
   themeImageName: '',
@@ -106,24 +115,37 @@ function saveAccounts(accounts) {
 function normalizeSettings(raw) {
   const base = readJson(SETTINGS_FILE, {});
   const s = { ...DEFAULT_SETTINGS, ...(base && typeof base === 'object' ? base : {}), ...(raw && typeof raw === 'object' ? raw : {}) };
-  // One-time migration from the old liminal-room defaults to the new Claude look.
+  // One-time migrations. Version 4 makes the clean white theme the default and
+  // moves anyone still on the old built-in Claude/sunset default over to it.
+  // Explicit custom colours, images and accents are kept; they can still pick
+  // the Claude look again from Settings.
   const storedVersion = Number((base && typeof base === 'object' && base.themeVersion) || 0);
   if (storedVersion < THEME_VERSION) {
-    // Moving from the old liminal-room theme to the Claude look: a saved room
-    // scene goes back to the warm Claude default (all scenes remain pickable in
-    // Settings). Custom colours, images and explicit accents are left alone.
     const legacyRooms = ['hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs'];
-    if (legacyRooms.includes(s.themePreset)) {
-      s.themePreset = 'claude';
-      if (s.themeColor === '#0c1211') s.themeColor = DEFAULT_THEME_COLOR;
-      if (s.themeDim === 30) s.themeDim = 0;
-      if (s.themeAccent === undefined || s.themeAccent === null) s.themeAccent = 'auto';
-    } else if (s.themeColor === '#0c1211' && storedVersion === 0 && s.themePreset !== 'color') {
-      s.themeColor = DEFAULT_THEME_COLOR;
+    if (storedVersion < 3) {
+      if (legacyRooms.includes(s.themePreset)) {
+        s.themePreset = 'claude';
+        if (s.themeColor === '#0c1211') s.themeColor = '#262624';
+        if (s.themeDim === 30) s.themeDim = 0;
+        if (s.themeAccent === undefined || s.themeAccent === null) s.themeAccent = 'auto';
+      } else if (s.themeColor === '#0c1211' && storedVersion === 0 && s.themePreset !== 'color') {
+        s.themeColor = '#262624';
+      }
+    }
+    if (storedVersion < 4) {
+      if (s.themePreset === 'claude') {
+        s.themePreset = 'white';
+        if (s.themeColor === '#262624') s.themeColor = DEFAULT_THEME_COLOR;
+        if (String(s.themeAccent || '').toLowerCase() === '#d97757') s.themeAccent = 'auto';
+      }
     }
   }
   s.chatsCollapsed = !!s.chatsCollapsed;
   s.chatSortDesc = s.chatSortDesc !== false;
+  s.autoContinue = s.autoContinue !== false;
+  s.handoffSaveFile = s.handoffSaveFile !== false;
+  s.uiSounds = s.uiSounds !== false;
+  s.downloadDir = typeof s.downloadDir === 'string' ? s.downloadDir.replace(/[\x00-\x1f]/g, '').trim().slice(0, 400) : '';
   s.themeVersion = THEME_VERSION;
   s.checkIntervalMs = Math.max(1000, Math.min(30000, Number(s.checkIntervalMs) || DEFAULT_SETTINGS.checkIntervalMs));
   s.cooldownMinutes = Math.max(1, Math.min(10080, Number(s.cooldownMinutes) || DEFAULT_SETTINGS.cooldownMinutes));
@@ -166,4 +188,5 @@ module.exports = {
   THEME_PRESETS, DEFAULT_THEME_COLOR, THEME_IMAGE_RE,
   DEFAULT_SETTINGS, DEFAULT_HANDOFF, DEFAULT_REQUEST_PENDING, DEFAULT_REQUEST_NONE,
   ensureDirs, loadAccounts, saveAccounts, loadSettings, saveSettings, normalizeSettings, profileDir, normalizeAccount,
+  defaultDownloadDir,
 };

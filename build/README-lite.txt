@@ -102,19 +102,27 @@ Message box
   - Attach photos, videos (MP4 etc.), audio, PDFs or any file with the + button,
     by pasting an image, or by dropping the file onto the window.
     Images open in a lightbox, videos play inline with a Download button;
-    replies have a "Download reply" button.
+    replies with code blocks or downloadable file links get quick Download
+    chips, and every reply has a "Download reply" button. Everything is saved
+    into your download folder.
   - Model menu: pick the Claude model / effort for the next messages.
   - Gear icon opens Settings:
-      * Background: 5 flat looks (Claude warm charcoal + terracotta, Warm
-        paper, Blue slate, Moss, Dusty rose) and 9 dark room scenes (Midnight
-        hallway, Night pool, Dim carpet room, Sodium parking, Fog at dusk,
-        Backrooms hum, Dead mall, Vacancy motel, VHS dusk), any custom colour,
-        or your own image (PNG/JPG/WebP/GIF/BMP/AVIF up to 12 MB).
+      * Background: Clean white (default), Claude warm charcoal + terracotta,
+        Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
+        custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
+        Custom colours open a built-in colour studio with a wheel, hex field
+        and palette.
       * Dim and Blur sliders for the background.
       * Accent, sidebar & logo colour: Auto (picked from the background or
-        custom colour), 6 swatches, or your own accent colour.
-      * Sound: when Claude finishes - Chime + say "Done", Chime only, or
-        Silent.
+        custom colour), swatches, or your own accent from the colour studio.
+      * Sound: when Claude finishes (Chime + say "Done", Chime only, Silent)
+        and a toggle for soft interface sounds.
+      * Switching & handoff: "Continue in a new chat after switching" opens a
+        fresh chat on the next account and carries the conversation over by
+        itself when an account runs out; "Save a handoff copy" writes a .md
+        file with the transcript and prompt into your download folder.
+      * Downloads: choose the folder that downloads are saved to (empty uses
+        your Downloads folder), with an Open folder button.
       * Handoff & limits: history length, fallback cooldown, check interval,
         what to do on expired login, and the handoff message templates.
 

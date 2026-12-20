@@ -9,6 +9,7 @@
 
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
@@ -20,7 +21,7 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
@@ -85,6 +86,8 @@ const runtime = {
   retryTurn: false,   // a user message is waiting for an account to become usable
   resetting: null,    // 'new' | 'restore' while the live Claude page is being moved to another chat
   currentChatId: conversation.currentChatId || null, // history entry open in the conversation
+  primeTimer: null,   // pending auto-continue timer after an idle account switch
+  lastDeadName: '',
   seq: Date.now(),
   bootAt: Date.now(),
 };
@@ -226,6 +229,69 @@ function removeUpload(id) {
   return true;
 }
 
+// ------------------------------------------------------------------ downloads folder
+
+function expandDownloadPath(raw) {
+  let s = String(raw || '').replace(/%([^%]+)%/g, (m, name) => (process.env[name] != null ? process.env[name] : m));
+  if (s === '~') s = os.homedir();
+  else if (s.startsWith('~/') || s.startsWith('~\\')) s = path.join(os.homedir(), s.slice(1));
+  return s;
+}
+
+/** Where downloads from Claude / the app are saved (user setting, else ~/Downloads). */
+function downloadsDir() {
+  const raw = expandDownloadPath(String(settings.downloadDir || '').trim()).replace(/^"+|"+$/g, '').trim();
+  return raw ? path.resolve(raw) : store.defaultDownloadDir();
+}
+
+function uniqueFilePath(dir, name) {
+  const safe = safeUploadName(name || 'download');
+  const ext = path.extname(safe);
+  const base = ext ? safe.slice(0, -ext.length) : safe;
+  let target = path.join(dir, safe);
+  for (let i = 1; i <= 999 && fs.existsSync(target); i++) target = path.join(dir, base + ' (' + i + ')' + ext);
+  return target;
+}
+
+const EXT_BY_MIME = (() => {
+  const out = {};
+  for (const [e, m] of Object.entries(MIME_BY_EXT)) if (!out[m]) out[m] = e;
+  out['text/html'] = 'html'; out['text/plain'] = 'txt'; out['application/octet-stream'] = '';
+  return out;
+})();
+function extFromMime(mime) {
+  return EXT_BY_MIME[String(mime || '').split(';')[0].trim().toLowerCase()] || '';
+}
+
+function saveHandoffCopy(deadName, nextName, transcript, h) {
+  if (!settings.handoffSaveFile) return '';
+  try {
+    const dir = downloadsDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    const who = String(nextName || 'account').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'account';
+    const lines = [
+      '# Claude Auto Switcher handoff',
+      '',
+      '- From: ' + (deadName || 'previous account'),
+      '- To: ' + (nextName || 'next account'),
+      '- Saved: ' + new Date().toLocaleString(),
+    ];
+    if (Array.isArray(transcript) && transcript.length) {
+      lines.push('', '## Transcript', '');
+      for (const m of transcript) lines.push((m.role === 'user' ? '**User:** ' : '**Assistant:** ') + String(m.text || '').trim(), '');
+    }
+    lines.push('## Handoff prompt', '', h && h.text ? h.text : '');
+    const target = uniqueFilePath(dir, 'handoff-' + stamp + '-' + who + '.md');
+    fs.writeFileSync(target, lines.join('\n'), 'utf8');
+    log(`Handoff copy saved to ${target}`);
+    return target;
+  } catch (e) {
+    log('Could not save the handoff copy: ' + e.message, 'warn');
+    return '';
+  }
+}
+
 /** Drop attachment files nothing in the conversation points at anymore. */
 function sweepUploads(force) {
   const refs = referencedUploadIds();
@@ -317,6 +383,7 @@ function publicSettings() {
   const out = { ...settings };
   out.themeBgUrl = settings.themePreset === 'image' && settings.themeImage
     ? 'url("/api/theme/image?v=' + encodeURIComponent(settings.themeImage) + '")' : '';
+  out.downloadDirResolved = downloadsDir();
   return out;
 }
 
@@ -671,9 +738,13 @@ async function switchAwayFrom(deadAcc, det) {
         continue;
       }
       setCurrent(next.Id);
+      runtime.lastDeadName = deadAcc.Name;
       const why = det.state === 'limited' ? `${deadAcc.Name} is out of usage` : `${deadAcc.Name} needs a re-login`;
       addSystem(`Switched to ${next.Name} — ${why}. The conversation carries over with your next message.`);
       log(`Switched to ${next.Name}.`);
+      // Idle switch (no unanswered message waiting): automatically open a new chat
+      // on the next account and seed it with the handoff so the thread continues.
+      if (!pendingUserMessage() && settings.autoContinue) scheduleAutoContinue(next, deadAcc.Name);
       return true;
     }
   } finally {
@@ -731,6 +802,132 @@ async function maybeRetryTurn() {
   runtime.retryTurn = false;
   log(`Sending the waiting message to ${cur.Name}…`);
   runTurn().catch((e) => log('runTurn crashed: ' + e.message, 'error'));
+}
+
+function scheduleAutoContinue(acc, deadName) {
+  clearTimeout(runtime.primeTimer);
+  runtime.primeTimer = setTimeout(() => {
+    primeConversation(acc.Id, deadName).catch((e) => log('Auto-continue failed: ' + (e && e.message ? e.message : e), 'error'));
+  }, 700);
+}
+
+/**
+ * After an idle account switch, open a fresh chat on the new account and seed it
+ * with the handoff prompt so the conversation keeps going without the user typing.
+ */
+async function primeConversation(accId, deadName) {
+  const cur = findAccount(accId);
+  if (!cur || currentId !== accId) return;
+  if (runtime.generating || runtime.switching || runtime.resetting) return;
+  if (!isUsableNow(cur)) return;
+  if (pendingUserMessage()) return; // a waiting message gets its own handoff from runTurn
+  const priorMsgs = conversation.messages.filter((m) =>
+    (m.role === 'user' || m.role === 'assistant') && !m.hidden && !m.streaming && messagePromptText(m).trim());
+  if (!priorMsgs.length) return;
+  const prior = priorMsgs.map((m) => ({ role: m.role, text: messagePromptText(m) }));
+  runtime.generating = true;
+  runtime.abort = { aborted: false };
+  runtime.phase = 'carrying the conversation over…';
+  runtime.retryTurn = false;
+  broadcast();
+  try {
+    const page = await ensureChatPage(cur, { fresh: true });
+    if (!page.ok) {
+      if (page.limited) {
+        const det = page.detection && page.detection.state === 'limited' ? page.detection : { state: 'limited', detail: '', text: '' };
+        markAccountDead(cur, det);
+        await switchAwayFrom(cur, det);
+        return;
+      }
+      if (page.needsLogin) {
+        markAccountDead(cur, { state: 'expired', detail: 'Sign-in required' });
+        await switchAwayFrom(cur, { state: 'expired', detail: 'Sign-in required' });
+        return;
+      }
+      addSystem(`Could not start a fresh chat on ${cur.Name}: ${page.reason}`);
+      return;
+    }
+    const h = buildHandoff({ source: 'store', messages: prior }, settings);
+    saveHandoffCopy(deadName || runtime.lastDeadName || 'previous account', cur.Name, prior, h);
+    const filesToSend = [];
+    const used = new Set();
+    for (let i = priorMsgs.length - 1; i >= 0 && filesToSend.length < MAX_ATTACHMENTS; i--) {
+      for (const a of (Array.isArray(priorMsgs[i].attachments) ? priorMsgs[i].attachments : [])) {
+        const u = a && uploads[a.id];
+        if (!u || used.has(u.id)) continue;
+        used.add(u.id);
+        filesToSend.push(path.join(UPLOADS_DIR, u.id, u.file));
+        if (filesToSend.length >= MAX_ATTACHMENTS) break;
+      }
+    }
+    log(`Carrying ${prior.length} earlier message(s) to ${cur.Name} in a fresh chat.`);
+    runtime.phase = filesToSend.length ? `uploading ${filesToSend.length} file${filesToSend.length === 1 ? '' : 's'}…` : 'sending…';
+    broadcast();
+    const pref = await claude.applyPreferences(page.port, page.target, settings.modelPreference || 'default', settings.effortPreference || 'default');
+    if (!pref || !pref.ok) {
+      addSystem((pref && pref.reason || 'Could not apply Claude settings') + '.');
+      return;
+    }
+    const typed = await claude.typeAndSubmit(page.port, page.target, h.text, {
+      files: filesToSend,
+      onProgress: (p) => {
+        runtime.phase = p.done >= p.total ? 'sending…' : `uploading files… ${p.done}/${p.total}`;
+        broadcastThrottled();
+      },
+    });
+    if (!typed.ok) {
+      const det = await safeDetect(page.port, page.target);
+      if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
+        const treat = det.state === 'login' ? { ...det, state: 'expired', detail: 'Session expired' } : det;
+        markAccountDead(cur, treat);
+        await switchAwayFrom(cur, treat);
+        return;
+      }
+      addSystem(`Could not continue the conversation on ${cur.Name}: ${typed.reason}`);
+      return;
+    }
+    const asst = { id: newMsgId('m'), role: 'assistant', text: '', ts: Date.now(), streaming: true, accountName: cur.Name };
+    conversation.messages.push(asst);
+    broadcast();
+    const stream = await claude.streamReply(page.port, page.target, typed.before, {
+      timeoutMs: 300000,
+      headers: runtime.abort,
+      onUpdate: (text) => { asst.text = text; broadcastThrottled(); },
+    });
+    if (stream.ok) {
+      asst.text = stream.text;
+      asst.streaming = false;
+      const asstIdx = conversation.messages.indexOf(asst);
+      const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
+      runtime.synced = { accountId: cur.Id, count: knownCount };
+      if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
+      addSystem(`Conversation carried over to ${cur.Name} in a fresh chat — keep going.`);
+      return;
+    }
+    if (stream.aborted) {
+      asst.streaming = false;
+      asst.text = stream.text || asst.text;
+      if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
+      return;
+    }
+    conversation.messages.splice(conversation.messages.indexOf(asst), 1);
+    broadcast();
+    if (stream.limited) {
+      const det = stream.detection.state === 'login' ? { ...stream.detection, state: 'expired', detail: 'Session expired' } : stream.detection;
+      markAccountDead(cur, det);
+      await switchAwayFrom(cur, det);
+      return;
+    }
+    addSystem(`Could not continue the conversation on ${cur.Name} (${stream.reason || 'no answer'}).`);
+  } catch (e) {
+    log('Auto-continue failed: ' + (e && e.message ? e.message : e), 'error');
+  } finally {
+    runtime.generating = false;
+    runtime.phase = '';
+    for (const m of conversation.messages) if (m.streaming) m.streaming = false;
+    saveConversation();
+    broadcast();
+  }
 }
 
 /** Process the pending user message: send it (with handoff if needed) and stream the reply. */
@@ -833,6 +1030,7 @@ async function runTurn() {
           const h = buildHandoff({ source: 'store', messages: [...prior, { role: 'user', text: messagePromptText(userMsg) }] }, settings);
           prompt = h.text;
           log(`Carrying ${prior.length} earlier message(s) to ${cur.Name} in the handoff prompt.`);
+          saveHandoffCopy(runtime.lastDeadName || 'previous account', cur.Name, prior, h);
           // Re-upload the files those messages refer to on the new account too —
           // the pending message's files first, then the newest earlier ones.
           addAttachments(userMsg);
@@ -1141,7 +1339,8 @@ function openLocalhost() {
 
 // ------------------------------------------------------------------ http server
 
-function readBody(req) {
+function readBody(req, maxBytes) {
+  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : 3e6;
   return new Promise((resolve) => {
     const chunks = [];
     let size = 0;
@@ -1149,7 +1348,7 @@ function readBody(req) {
     req.on('data', (c) => {
       if (done) return;
       size += c.length;
-      if (size > 3e6) { done = true; req.destroy(); resolve(null); return; }
+      if (size > limit) { done = true; req.destroy(); resolve(null); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -1741,6 +1940,82 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
 
+  // ---------------- downloads (saved into the configured download folder)
+  if (method === 'POST' && url.pathname === '/api/download') {
+    const body = await readBody(req, 25e6);
+    if (!body) return sendJson(res, 400, { error: 'Bad request.' });
+    const dir = downloadsDir();
+    try {
+      if (body.uploadId) {
+        const id = String(body.uploadId);
+        const up = /^[a-f0-9]{8,40}$/.test(id) ? uploads[id] : null;
+        if (!up) return sendJson(res, 404, { error: 'That attachment is no longer available.' });
+        const src = path.join(UPLOADS_DIR, up.id, up.file);
+        let st = null;
+        try { st = fs.statSync(src); } catch { return sendJson(res, 404, { error: 'Attachment file is missing.' }); }
+        fs.mkdirSync(dir, { recursive: true });
+        const target = uniqueFilePath(dir, body.name || up.name);
+        fs.copyFileSync(src, target);
+        log(`Saved ${path.basename(target)} to ${dir}`);
+        return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size: st.size });
+      }
+      if (typeof body.text === 'string') {
+        const buf = Buffer.from(body.text, 'utf8');
+        if (buf.length > 20 * 1024 * 1024) return sendJson(res, 413, { error: 'That file is too large to save from the app (20 MB max).' });
+        fs.mkdirSync(dir, { recursive: true });
+        const target = uniqueFilePath(dir, body.name || 'download.txt');
+        fs.writeFileSync(target, buf);
+        log(`Saved ${path.basename(target)} to ${dir}`);
+        return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size: buf.length });
+      }
+      if (typeof body.url === 'string' && body.url.trim()) {
+        let u = null;
+        try { u = new URL(body.url.trim()); } catch { return sendJson(res, 400, { error: 'That link is not valid.' }); }
+        if (!/^https?:$/.test(u.protocol)) return sendJson(res, 400, { error: 'Only http and https links can be downloaded.' });
+        let r = null;
+        try {
+          r = await fetch(u.href, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher' } });
+        } catch (e) {
+          return sendJson(res, 502, { error: 'Could not fetch that link: ' + e.message });
+        }
+        if (!r.ok) return sendJson(res, 502, { error: 'The link returned HTTP ' + r.status + '.' });
+        const len = Number(r.headers.get('content-length'));
+        if (Number.isFinite(len) && len > MAX_UPLOAD_BYTES) return sendJson(res, 413, { error: 'That file is too large (500 MB max).' });
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length > MAX_UPLOAD_BYTES) return sendJson(res, 413, { error: 'That file is too large (500 MB max).' });
+        let name = typeof body.name === 'string' ? body.name.trim() : '';
+        if (!name) {
+          const cd = r.headers.get('content-disposition') || '';
+          const m = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(cd);
+          if (m) { try { name = decodeURIComponent(m[1].replace(/"/g, '')); } catch { name = m[1].replace(/"/g, ''); } }
+        }
+        if (!name) { try { name = decodeURIComponent(path.posix.basename(u.pathname)) || 'download'; } catch { name = 'download'; } }
+        if (!extOf(name)) { const ext = extFromMime(r.headers.get('content-type')); if (ext) name += '.' + ext; }
+        fs.mkdirSync(dir, { recursive: true });
+        const target = uniqueFilePath(dir, name);
+        fs.writeFileSync(target, buf);
+        log(`Saved ${path.basename(target)} to ${dir}`);
+        return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size: buf.length });
+      }
+      return sendJson(res, 400, { error: 'Nothing to download.' });
+    } catch (e) {
+      log('Download failed: ' + e.message, 'error');
+      return sendJson(res, 500, { error: 'Could not save the download: ' + e.message });
+    }
+  }
+
+  if (method === 'POST' && url.pathname === '/api/download/open') {
+    const dir = downloadsDir();
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return sendJson(res, 500, { error: 'Could not open the download folder: ' + e.message }); }
+    try {
+      if (process.platform === 'win32') spawn('explorer', [dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
+      return sendJson(res, 200, { ok: true, dir });
+    } catch (e) {
+      return sendJson(res, 500, { error: 'Could not open the download folder: ' + e.message });
+    }
+  }
+
   // ---------------- background / theme image
   if (url.pathname === '/api/theme/image') {
     if (method === 'GET' || method === 'HEAD') return serveThemeImage(req, res);
@@ -1750,7 +2025,7 @@ async function handleApi(req, res, url) {
       settings.themeImage = '';
       settings.themeImageName = '';
       settings.themeImageMime = '';
-      if (settings.themePreset === 'image') settings.themePreset = 'claude';
+      if (settings.themePreset === 'image') settings.themePreset = 'white';
       saveSettings();
       if (old) deleteThemeImageFile(old);
       log('Background image removed.');
