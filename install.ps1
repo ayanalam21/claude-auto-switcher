@@ -1887,7 +1887,7 @@ try {
         $renderMs += ($sw.Elapsed.TotalMilliseconds - $r0)
         $lastFrame = $sw.ElapsedMilliseconds
       }
-    } elseif (($nowMs - $lastText) -ge 500) {
+    } elseif (($nowMs - $lastText) -ge 1500) {
       $lastText = $nowMs
       Write-Host ("  ... " + (Get-CasMb $bytesDone) + " MB")
     }
