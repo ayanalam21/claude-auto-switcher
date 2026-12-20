@@ -1,0 +1,141 @@
+Claude Auto Switcher 2.0
+========================
+
+Its own chat window for Claude, with several accounts behind it. Each account
+lives in a separate Chrome profile; you chat in the app's window, and when the
+active account runs out of usage (or its sign-in expires) the app automatically
+moves to your next account, carries the whole conversation over and keeps going
+without you re-explaining anything.
+
+YOU ONLY EVER SEE ONE APP WINDOW
+--------------------------------
+Claude chat runs in background browser processes that belong to this app. The
+only time a claude.ai browser window opens is once per account, to sign in.
+After that everything happens inside the app's own window.
+
+QUICK START
+-----------
+1. Double-click "Claude Auto Switcher.exe".
+   - The app window opens (a clean, chromeless window titled "Claude Auto
+     Switcher"). No console window, no browser tabs.
+2. On first run the "Add account" box pops up:
+     * Label: anything you like ("Main", "Backup", "Work"...)
+     * Email: optional, just for your reference
+     * Sign-in type: "Claude email" or "Google account"
+   Click "Add & sign in". A Chrome window opens at claude.ai:
+     - Claude email: sign in with the login code sent to your inbox.
+     - Google account: click "Continue with Google" and pick the account.
+   When sign-in completes, that window closes by itself and the account turns
+   "Ready" in the sidebar.
+3. Add your other accounts the same way (the "+ Add account" link in the sidebar).
+4. Make sure the account you want to chat with is the active one (highlighted
+   in the sidebar). Type in the message box at the bottom and press Enter.
+5. When the active account hits a usage limit or its login expires:
+     - the app saves the conversation,
+     - marks that account "Limited" (with its reset time) or "Needs login",
+     - silently switches to the next available account,
+     - opens a fresh chat there and sends the conversation history plus your
+       pending message as a handoff, so Claude picks up where it left off.
+   The answer simply appears in the same chat window.
+   If every account is out of usage, your message waits and goes out by itself
+   as soon as a limit resets.
+
+THE WINDOW
+----------
+Left sidebar
+  - Claude logo +     The two small icons beside the wordmark open the account
+    account popover   picker (people icon) and Settings (gear). You can also
+                      click the account button at the bottom of the sidebar or
+                      the status pill in the top bar.
+  - + New chat        Starts a fresh conversation. Every older chat is kept
+                      under "Chats and tasks" - nothing is ever deleted.
+  - Search            Opens a search box that filters previous chats as you
+                      type (Esc or the X clears it).
+  - Accounts          Shows how many accounts you have; click to open the
+                      account picker popover. Each row shows the account name,
+                      Ready / Limited / Needs login / Signing in badge, and
+                      hover actions (edit pencil, remove trash). "Sign in"
+                      re-opens the sign-in window; "Reset limit" clears the
+                      limited flag; "+ Add account" sits at the bottom.
+  - Auto-switch       On = move to the next account automatically by itself.
+                      Off = keep the current account until you send something.
+  - Activity          Everything the app has been doing (also the clock icon
+                      in the top bar).
+  - Localhost         Opens the custom localhost web page in your normal
+                      browser (http://127.0.0.1:8787/local). It shows the live
+                      server status, accounts, current chat preview, previous
+                      chats (click one to open it in the chat UI) and activity,
+                      with an "Open chat UI" button to use the full chat in the
+                      browser as well.
+  - Chats and tasks   Your previous chats, newest first. Click one to reopen
+                      it (the current chat is saved back into the list). The
+                      little sort icon flips oldest/newest first; the chevron
+                      collapses the section; "View all" shows the whole list.
+  - Bottom account    Current account avatar + name. Click it for the account
+    button            picker popover.
+
+Top bar
+  - Chat title (blank on a new chat).
+  - Account & status pill in the centre ("Main · Ready" / "Switching…").
+  - Activity log button on the right.
+  - A thin accent loading bar under the bar while Claude is starting a reply.
+
+Message box
+  - Enter sends, Shift+Enter makes a new line.
+  - While Claude answers the send button becomes Stop. Sending is blocked
+    while a chat is opening, so a new/restored chat can never race the next
+    message (Ctrl+Shift+O also starts a new chat).
+  - Empty chats show a greeting, the composer and small prompt starters
+    (Write, Explain, Debug, Summarize, Plan) that fill in a starting prompt.
+  - A thin loading bar shows while Claude is starting a reply (or accounts
+    are switching / a chat is opening). When the reply lands a "Done" chime +
+    voice says Done (sound choice in Settings: Chime + say "Done", Chime only,
+    Silent).
+  - Attach photos, videos (MP4 etc.), audio, PDFs or any file with the + button,
+    by pasting an image or by dropping the file onto the window. Attachments
+    show inline (images click to enlarge), with a Download link; replies have
+    a "Download reply" button.
+  - Gear icon opens Settings:
+      * Background: 5 flat looks (Claude warm charcoal + terracotta, Warm
+        paper, Blue slate, Moss, Dusty rose) and 9 dark room scenes (Midnight
+        hallway, Night pool, Dim carpet room, Sodium parking, Fog at dusk,
+        Backrooms hum, Dead mall, Vacancy motel, VHS dusk), any custom colour,
+        or your own image (PNG/JPG/WebP/GIF/BMP/AVIF up to 12 MB).
+      * Dim and Blur sliders for the background.
+      * Accent, sidebar & logo colour: Auto (picked from the background or
+        custom colour), 6 swatches, or your own accent colour.
+      * Sound: when Claude finishes - Chime + say "Done", Chime only, or
+        Silent.
+      * Handoff & limits: history length, fallback cooldown, check interval,
+        what to do on expired login, and the handoff message templates.
+
+REQUIREMENTS
+------------
+- Windows 10 or 11, 64-bit. Nothing else to install - the runtime is baked in.
+- Google Chrome (recommended) or Microsoft Edge.
+- Internet connection.
+
+GOOD TO KNOW
+------------
+- The exe is not code-signed, so Windows SmartScreen may say "Windows protected
+  your PC". Click "More info" -> "Run anyway".
+- All data stays on this PC in %LOCALAPPDATA%\ClaudeSwitcher
+  (accounts.json, switcher-config.json, conversation.json, chat-history.json,
+  uploads\, themes\, profiles\, app-shell\).
+  Delete that folder to reset everything. No passwords are stored - only the
+  browser sessions inside each profile.
+- The app talks to its own window over 127.0.0.1:8787 (localhost only); nothing
+  is exposed to the network. The Localhost button opens the custom localhost
+  page at http://127.0.0.1:8787/local in your browser.
+- The app reuses accounts and profiles from the old Claude Switcher if present.
+  If you had an old dark-room scene saved (hall, pool, overcast...) it is
+  switched once to the new Claude look on upgrade - all scenes are still in
+  Settings if you want to pick one again. Custom colours, images and accents
+  are kept.
+- Usage limits are read from the claude.ai page text. If a limit banner is
+  worded unusually and is not detected, the raw text shows up in the Activity
+  log.
+- If a background page has trouble (e.g. a browser challenge), the app falls
+  back to a normal Chrome window for that account as a backend.
+- Warning: rotating accounts to get around usage limits may be treated as abuse
+  under Anthropic's terms and can get accounts banned. Use at your own risk.

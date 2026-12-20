@@ -1,0 +1,1834 @@
+'use strict';
+// Claude Auto Switcher — custom chat client + multi-account orchestrator.
+//
+// The user only sees this app's own window (a chromeless Chrome --app window pointed at
+// this local server). Each Claude account runs in its own background Chrome profile
+// (headless), signed in once through a visible window when needed. Whenever the active
+// account hits its usage limit, the app moves to the next account and carries the whole
+// conversation over in the prompt sent to Claude.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn, spawnSync } = require('child_process');
+
+const store = require('./store');
+const cdp = require('./cdp');
+const claude = require('./claude');
+const { parseReset, buildHandoff } = require('./handoff');
+
+const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
+const APP_NAME = 'claude-auto-switcher';
+const APP_VERSION = 3;
+const NO_SHELL = process.argv.includes('--no-shell');
+
+store.ensureDirs();
+
+let accounts = store.loadAccounts();
+let settings = store.loadSettings();
+let currentId = settings.currentId || (accounts[0] && accounts[0].Id) || null;
+
+const CONV_FILE = path.join(store.DATA_DIR, 'conversation.json');
+const UPLOADS_DIR = path.join(store.DATA_DIR, 'uploads');
+const UPLOADS_INDEX = path.join(store.DATA_DIR, 'uploads.json');
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+const MAX_ATTACHMENTS = 20;
+const THEMES_DIR = store.THEMES_DIR;
+const MAX_THEME_BYTES = 12 * 1024 * 1024;
+const THEME_EXT_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif' };
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+fs.mkdirSync(THEMES_DIR, { recursive: true });
+
+const conversation = loadConversation();
+const historyFile = path.join(store.DATA_DIR, 'chat-history.json');
+let history = [];
+try { const h=JSON.parse(fs.readFileSync(historyFile,'utf8').replace(/^\uFEFF/,'')); if(Array.isArray(h)) history=h; } catch {}
+function archiveChat() {
+  const msgs = conversation.messages;
+  if (!msgs.length) return;
+  const first = msgs.find((m) => m.role === 'user');
+  const title = ((first && first.text) || 'Chat with attachment').slice(0, 70);
+  const stored = msgs.map((m) => ({ ...m, streaming: false }));
+  // A chat restored from the list is still saved under the same entry, so
+  // updating it refreshes that entry instead of adding a duplicate.
+  const id = runtime.currentChatId;
+  const at = id ? history.findIndex((c) => c.id === id) : -1;
+  if (at >= 0) {
+    const entry = history[at];
+    if (!entry.title) entry.title = title;
+    // Keep the entry where it is (same order, same updatedAt) so opening or
+    // leaving a chat never makes the list jump around.
+    entry.messages = stored;
+  } else {
+    history.unshift({ id: id || crypto.randomBytes(12).toString('hex'), title, updatedAt: Date.now(), messages: stored });
+  }
+}
+function saveHistory() { fs.writeFileSync(historyFile,JSON.stringify(history)); }
+const uploads = loadUploads();
+
+const runtime = {
+  logs: [],
+  views: {},          // accountId -> { state, detail, url }
+  modes: {},          // accountId -> 'hidden' | 'visible'
+  forceHeaded: {},    // accountId -> true if headless chrome couldn't handle the page
+  loginFlow: {},      // accountId -> true while its sign-in window is open
+  lastAttempt: {},
+  lastSig: {},
+  lastNoneLogged: 0,
+  switching: null,    // { from, to, stage }
+  generating: false,
+  phase: '',           // what the current reply is doing (uploading / sending / answering)
+  abort: { aborted: false },
+  synced: { accountId: null, count: 0 }, // how much of the conversation the live Claude page knows
+  retryTurn: false,   // a user message is waiting for an account to become usable
+  resetting: null,    // 'new' | 'restore' while the live Claude page is being moved to another chat
+  currentChatId: conversation.currentChatId || null, // history entry open in the conversation
+  seq: Date.now(),
+  bootAt: Date.now(),
+};
+
+// Collision-proof ids: Date.now() is the base, but a restarted app must never
+// mint the same ids as messages already stored in chat-history.json.
+let idSalt = 0;
+function newMsgId(prefix) {
+  idSalt = (idSalt + 1) % 1296;
+  return (prefix || 'm') + Date.now().toString(36) + idSalt.toString(36).padStart(2, '0') + crypto.randomBytes(2).toString('hex');
+}
+function dedupeMsgIds() {
+  const seen = new Set();
+  for (const list of [conversation.messages, ...history.map((h) => (h && h.messages) || [])]) {
+    for (const m of list) {
+      if (!m || typeof m !== 'object') continue;
+      if (!m.id || seen.has(m.id)) m.id = newMsgId('m');
+      seen.add(m.id);
+    }
+  }
+}
+dedupeMsgIds();
+if (runtime.currentChatId && !history.some((c) => c.id === runtime.currentChatId)) runtime.currentChatId = null;
+
+const sseClients = new Set();
+let uiHtmlCache = null;
+function UI_HTML() {
+  if (uiHtmlCache == null) {
+    try {
+      const mod = require('./ui.html');
+      uiHtmlCache = typeof mod === 'string' ? mod : (mod && mod.default) || '';
+    } catch { uiHtmlCache = ''; }
+    if (!uiHtmlCache) uiHtmlCache = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
+  }
+  return uiHtmlCache;
+}
+
+let localHtmlCache = null;
+function LOCAL_HTML() {
+  if (localHtmlCache == null) {
+    try {
+      const mod = require('./local.html');
+      localHtmlCache = typeof mod === 'string' ? mod : (mod && mod.default) || '';
+    } catch { localHtmlCache = ''; }
+    if (!localHtmlCache) localHtmlCache = fs.readFileSync(path.join(__dirname, 'local.html'), 'utf8');
+  }
+  return localHtmlCache;
+}
+
+// ------------------------------------------------------------------ helpers
+
+const MIME_BY_EXT = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+  bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', ico: 'image/x-icon',
+  mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
+  avi: 'video/x-msvideo', mpg: 'video/mpeg', mpeg: 'video/mpeg', '3gp': 'video/3gpp', ogv: 'video/ogg',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', aac: 'audio/aac',
+  pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json',
+  js: 'text/javascript', ts: 'text/plain', html: 'text/html', css: 'text/css', xml: 'application/xml', log: 'text/plain',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed', gz: 'application/gzip', tar: 'application/x-tar',
+};
+
+function extOf(name) {
+  const m = /\.([A-Za-z0-9]{1,10})$/.exec(String(name || ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
+function mimeFromName(name, given) {
+  if (given && /^[\w.+-]+\/[\w.+-]+/.test(given)) return given.split(';')[0].trim().toLowerCase();
+  return MIME_BY_EXT[extOf(name)] || 'application/octet-stream';
+}
+
+function kindOf(mime, name) {
+  const e = extOf(name);
+  if (/^image\//.test(mime) || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif', 'svg'].includes(e)) return 'image';
+  if (/^video\//.test(mime) || ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'mpg', 'mpeg', '3gp', 'ogv'].includes(e)) return 'video';
+  if (/^audio\//.test(mime) || ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'].includes(e)) return 'audio';
+  return 'file';
+}
+
+function safeUploadName(raw) {
+  let s = String(raw == null ? '' : raw).split(/[\\/]/).pop() || 'file';
+  s = s.replace(/[\x00-\x1f<>:"|?*]/g, '_').replace(/[. ]+$/g, '').trim();
+  if (!s || s === '.' || s === '..') s = 'file';
+  if (s.length > 150) {
+    const ext = path.extname(s).slice(0, 16);
+    s = s.slice(0, Math.max(1, 150 - ext.length)) + ext;
+  }
+  return s;
+}
+
+function publicUpload(u) {
+  return { id: u.id, name: u.name, mime: u.mime, size: u.size, kind: kindOf(u.mime, u.name), url: '/api/uploads/' + u.id };
+}
+
+function loadUploads() {
+  const out = {};
+  try {
+    const raw = JSON.parse(fs.readFileSync(UPLOADS_INDEX, 'utf8'));
+    for (const [id, m] of Object.entries(raw || {})) {
+      if (!m || !/^[a-f0-9]{8,40}$/.test(id)) continue;
+      const file = safeUploadName(m.file || m.name || 'file');
+      const filePath = path.join(UPLOADS_DIR, id, file);
+      let st = null;
+      try { st = fs.statSync(filePath); } catch { continue; }
+      out[id] = {
+        id, name: m.name || file, mime: m.mime || mimeFromName(file),
+        size: st.size, file, createdAt: m.createdAt || Date.now(),
+      };
+    }
+  } catch { /* first run */ }
+  return out;
+}
+
+function saveUploads() {
+  try { fs.writeFileSync(UPLOADS_INDEX, JSON.stringify(uploads), 'utf8'); } catch { /* ignore */ }
+}
+
+function referencedUploadIds() {
+  const s = new Set();
+  for (const m of [...conversation.messages, ...history.flatMap(c=>c.messages || [])]) {
+    if (Array.isArray(m.attachments)) for (const a of m.attachments) if (a && a.id) s.add(a.id);
+  }
+  return s;
+}
+
+function deleteUploadDir(id) {
+  try { fs.rmSync(path.join(UPLOADS_DIR, id), { recursive: true, force: true, maxRetries: 3, retryDelay: 150 }); } catch { /* ignore */ }
+}
+
+function removeUpload(id) {
+  if (!uploads[id]) return false;
+  delete uploads[id];
+  deleteUploadDir(id);
+  saveUploads();
+  return true;
+}
+
+/** Drop attachment files nothing in the conversation points at anymore. */
+function sweepUploads(force) {
+  const refs = referencedUploadIds();
+  const cutoff = Date.now() - 24 * 3600 * 1000;
+  let changed = false;
+  for (const id of Object.keys(uploads)) {
+    if (refs.has(id)) continue;
+    if (force || !uploads[id].createdAt || uploads[id].createdAt < cutoff) {
+      delete uploads[id];
+      deleteUploadDir(id);
+      changed = true;
+    }
+  }
+  if (changed) saveUploads();
+}
+
+function messagePromptText(m) {
+  const base = m && typeof m.text === 'string' ? m.text.trim() : '';
+  const atts = m && Array.isArray(m.attachments) ? m.attachments : [];
+  if (!atts.length) return base;
+  const names = atts.map((a) => a && a.name).filter(Boolean).join(', ');
+  const note = `[The user attached ${atts.length === 1 ? 'a file' : atts.length + ' files'}: ${names}]`;
+  return base ? base + '\n\n' + note : note;
+}
+
+function loadConversation() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(CONV_FILE, 'utf8'));
+    if (raw && Array.isArray(raw.messages)) {
+      for (const m of raw.messages) {
+        m.streaming = false;
+        if (Array.isArray(m.attachments)) {
+          m.attachments = m.attachments
+            .filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string')
+            .map((a) => ({
+              id: a.id, name: a.name,
+              mime: a.mime || mimeFromName(a.name),
+              size: Number(a.size) || 0,
+              kind: a.kind || kindOf(a.mime || mimeFromName(a.name), a.name),
+            }));
+          if (!m.attachments.length) delete m.attachments;
+        } else delete m.attachments;
+      }
+      return { messages: raw.messages, currentChatId: typeof raw.currentChatId === 'string' ? raw.currentChatId : '' };
+    }
+  } catch { /* first run */ }
+  return { messages: [], currentChatId: '' };
+}
+
+let convSaveTimer = null;
+function saveConversation() {
+  clearTimeout(convSaveTimer);
+  convSaveTimer = setTimeout(() => {
+    try {
+      fs.writeFileSync(CONV_FILE, JSON.stringify({ messages: conversation.messages, currentChatId: runtime.currentChatId || '' }));
+    } catch { /* ignore */ }
+  }, 250);
+}
+
+function log(msg, level = 'info') {
+  const entry = { t: new Date().toISOString(), level, msg };
+  runtime.logs.push(entry);
+  if (runtime.logs.length > 80) runtime.logs.shift();
+  try { console.log(`[${new Date().toLocaleTimeString()}] ${msg}`); } catch { /* no console in GUI exe */ }
+}
+
+function findAccount(id) {
+  return accounts.find((a) => a.Id === id) || null;
+}
+
+function saveAccounts() {
+  store.saveAccounts(accounts);
+}
+
+function saveSettings() {
+  settings.currentId = currentId;
+  store.saveSettings(settings);
+}
+
+function setCurrent(id) {
+  currentId = id;
+  const a = findAccount(id);
+  if (a) a.LastUsedAt = new Date().toISOString();
+  saveSettings();
+  saveAccounts();
+}
+
+function publicSettings() {
+  const out = { ...settings };
+  out.themeBgUrl = settings.themePreset === 'image' && settings.themeImage
+    ? 'url("/api/theme/image?v=' + encodeURIComponent(settings.themeImage) + '")' : '';
+  return out;
+}
+
+function publicState() {
+  return {
+    app: APP_NAME,
+    accounts: accounts.map((a) => ({
+      ...a,
+      view: runtime.views[a.Id] || null,
+      isCurrent: a.Id === currentId,
+      loginPending: !!runtime.loginFlow[a.Id],
+    })),
+    currentId,
+    settings: publicSettings(),
+    switching: runtime.switching,
+    generating: runtime.generating,
+    phase: runtime.phase || '',
+    resetting: runtime.resetting || '',
+    conversation: conversation.messages,
+    chatHistory: history.map(({id,title,updatedAt})=>({id,title,updatedAt})),
+    currentChatId: runtime.currentChatId || '',
+    logs: runtime.logs,
+    browser: cdp.findBrowser(),
+    dataDir: store.DATA_DIR,
+  };
+}
+
+function broadcast() {
+  if (!sseClients.size) return;
+  let payload;
+  try { payload = `data: ${JSON.stringify(publicState())}\n\n`; } catch { return; }
+  for (const res of sseClients) {
+    try { res.write(payload); } catch { sseClients.delete(res); }
+  }
+}
+
+let lastStreamPush = 0;
+function broadcastThrottled() {
+  const now = Date.now();
+  if (now - lastStreamPush < 130) return;
+  lastStreamPush = now;
+  broadcast();
+}
+
+function addSystem(text) {
+  conversation.messages.push({ id: newMsgId('s'), role: 'system', text, ts: Date.now() });
+  saveConversation();
+  broadcast();
+}
+
+function safeDetect(port, target) {
+  return claude.detect(port, target).catch(() => null);
+}
+
+async function getLiveTarget(acc) {
+  const port = await cdp.livePort(store.profileDir(acc.Id));
+  if (!port) return { port: null, target: null };
+  const pages = await cdp.listPages(port);
+  return { port, target: claude.findClaudeTarget(pages) };
+}
+
+async function ensureClaudeTab(port, url = claude.CLAUDE_URL) {
+  let pages = await cdp.listPages(port);
+  for (let i = 0; i < 10 && !pages.length; i++) { await cdp.sleep(250); pages = await cdp.listPages(port); }
+  let target = claude.findClaudeTarget(pages);
+  if (target) return target;
+  if (pages.length) {
+    target = pages[0];
+    await cdp.send(port, target, 'Page.navigate', { url });
+    await cdp.sleep(500);
+    return target;
+  }
+  target = await cdp.newPage(port, url);
+  await cdp.sleep(500);
+  return target;
+}
+
+function markAccountDead(acc, det) {
+  if (det.state === 'limited') {
+    const now = Date.now();
+    const reset = parseReset(det.text, new Date(now)) || new Date(now + settings.cooldownMinutes * 60000);
+    const changed = acc.Status !== 'limited' || !acc.LimitedUntil;
+    acc.Status = 'limited';
+    acc.LimitedUntil = reset.toISOString();
+    acc.LastLimitDetail = (det.detail || '').slice(0, 300);
+    runtime.views[acc.Id] = { state: 'limited', detail: det.detail || '', url: det.url || '' };
+    if (changed) log(`${acc.Name}: out of usage${det.detail ? ' — ' + det.detail : ''} (resets ${reset.toLocaleTimeString()})`, 'warn');
+  } else {
+    const changed = acc.Status !== 'expired';
+    acc.Status = 'expired';
+    acc.LimitedUntil = null;
+    acc.LastLimitDetail = (det.detail || 'Sign-in required').slice(0, 300);
+    runtime.views[acc.Id] = { state: 'expired', detail: det.detail || '', url: det.url || '' };
+    if (changed) log(`${acc.Name}: session expired — needs a re-login`, 'warn');
+  }
+  saveAccounts();
+}
+
+async function shutdownHiddenBrowser(acc) {
+  if (runtime.modes[acc.Id]) {
+    const live = await cdp.livePort(store.profileDir(acc.Id));
+    if (live) await cdp.closeBrowser(live);
+  }
+  delete runtime.modes[acc.Id];
+  acc.Port = null;
+  saveAccounts();
+}
+
+// ------------------------------------------------------------------ browser / page management
+
+/** Open the visible sign-in window for an account and start watching for completion. */
+async function startLoginFlow(acc) {
+  runtime.loginFlow[acc.Id] = true;
+  const profileDir = store.profileDir(acc.Id);
+  try {
+    // close a hidden session if there is one; a leftover visible window is reused
+    const live = await cdp.livePort(profileDir);
+    if (live && runtime.modes[acc.Id] === 'hidden') await cdp.closeBrowser(live);
+    const port = await cdp.ensureBrowser(profileDir, null, claude.CLAUDE_URL, { hidden: false });
+    acc.Port = port;
+    runtime.modes[acc.Id] = 'visible';
+    acc.Status = acc.Status === 'limited' ? 'limited' : 'login';
+    saveAccounts();
+    const target = await ensureClaudeTab(port);
+    await cdp.bringToFront(port, target);
+    runtime.views[acc.Id] = { state: 'login', detail: 'Waiting for sign-in', url: '' };
+    log(`${acc.Name}: sign-in window opened — log in to Claude there.`);
+    broadcast();
+    return { port, target };
+  } catch (e) {
+    runtime.loginFlow[acc.Id] = false;
+    throw e;
+  }
+}
+
+async function finishLogin(acc, port, target) {
+  let email = '';
+  try { const info = await claude.getAccountInfo(port, target); if (info && info.email) email = info.email; } catch { /* ignore */ }
+  const det = await safeDetect(port, target);
+  if (det && det.state === 'limited') {
+    // signed in but this account is also out of usage
+    runtime.loginFlow[acc.Id] = false;
+    await cdp.closeBrowser(port);
+    acc.Port = null;
+    delete runtime.modes[acc.Id];
+    if (email && !acc.Email) acc.Email = email;
+    markAccountDead(acc, det);
+    log(`${acc.Name}: signed in${email ? ' as ' + email : ''}, but it is out of usage right now.`, 'warn');
+    broadcast();
+    if (currentId === acc.Id) {
+      if (settings.autoSwitch) await switchAwayFrom(acc, det);
+      else log('Auto-switch is off — staying on ' + acc.Name + '. You can switch from the sidebar.', 'warn');
+    }
+    return;
+  }
+  runtime.loginFlow[acc.Id] = false;
+  if (email && !acc.Email) acc.Email = email;
+  if (port && (await cdp.isAlive(port))) await cdp.closeBrowser(port);
+  acc.Port = null;
+  delete runtime.modes[acc.Id];
+  acc.Status = 'ready';
+  acc.LimitedUntil = null;
+  acc.LastLimitDetail = '';
+  saveAccounts();
+  runtime.views[acc.Id] = { state: 'ready', detail: '', url: '' };
+  log(`${acc.Name}: signed in${email ? ' as ' + email : ''} — ready.`);
+  broadcast();
+}
+
+/** Wait for the composer, but stop early if the page turns out to be a login / limit screen. */
+async function waitChatReady(port, target, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    // Check the page state first: a limited/expired page can still show a composer.
+    let det = null;
+    try { det = await claude.detect(port, target); } catch { /* navigating */ }
+    if (det && det.state === 'limited') return { limited: true, detection: det };
+    if (det && det.state === 'expired') return { expired: true, detail: det.detail || 'Session expired' };
+    if (det && det.state === 'login') return { login: true };
+
+    let rd = null;
+    try { rd = await claude.waitReady(port, target, 700); } catch { /* navigating */ }
+    if (rd && rd.ready) return { ready: true };
+    if (rd && rd.reason === 'login') return { login: true };
+    last = rd;
+    await cdp.sleep(250);
+  }
+  return { ready: false, reason: (last && last.reason) || 'timeout' };
+}
+
+/**
+ * Make sure this account has a background (headless) Claude page that is ready to chat.
+ * Resets runtime.synced when the page is fresh.
+ */
+async function ensureChatPage(acc, opts = {}) {
+  const profileDir = store.profileDir(acc.Id);
+  let port = await cdp.livePort(profileDir);
+  let launched = false;
+  let adopted = false;
+
+  // A browser that is alive for this exact profile but unknown to this process was
+  // left over by a previous app run. Adopt it as-is (don't kill it) and force a
+  // handoff on the next send so the conversation still carries over.
+  if (port && !runtime.modes[acc.Id]) {
+    runtime.modes[acc.Id] = 'visible';
+    runtime.synced = { accountId: acc.Id, count: 0 };
+    adopted = true;
+  }
+  const mode = runtime.modes[acc.Id];
+  const reuse = port && mode && (mode === 'visible' || !runtime.forceHeaded[acc.Id]);
+  if (!reuse) {
+    if (port) await cdp.closeBrowser(port);
+    const hidden = !runtime.forceHeaded[acc.Id];
+    try {
+      port = await cdp.ensureBrowser(profileDir, null, claude.CLAUDE_URL, { hidden });
+      runtime.modes[acc.Id] = hidden ? 'hidden' : 'visible';
+      launched = true;
+    } catch (e) {
+      return { ok: false, reason: e.message };
+    }
+    runtime.synced = { accountId: acc.Id, count: 0 };
+  }
+  if (acc.Port !== port) { acc.Port = port; saveAccounts(); }
+
+  let pages = await cdp.listPages(port);
+  for (let i = 0; i < 10 && !pages.length; i++) { await cdp.sleep(250); pages = await cdp.listPages(port); }
+  let target = claude.findClaudeTarget(pages);
+  let justOpened = false;
+  if (!target) {
+    if (pages.length) {
+      target = pages[0];
+      await cdp.send(port, target, 'Page.navigate', { url: claude.CLAUDE_URL });
+    } else {
+      target = await cdp.newPage(port, claude.CLAUDE_URL);
+    }
+    justOpened = true;
+    runtime.synced = { accountId: acc.Id, count: 0 };
+  }
+
+  let wait = await waitChatReady(port, target, justOpened || launched ? 30000 : 12000);
+
+  if (!wait.ready && !wait.login && !wait.expired && !wait.limited && launched && runtime.modes[acc.Id] === 'hidden') {
+    // Headless page didn't become usable — could be a browser challenge. Retry headed.
+    log(`${acc.Name}: background page did not load — retrying in a normal window.`, 'warn');
+    runtime.forceHeaded[acc.Id] = true;
+    await cdp.closeBrowser(port);
+    try {
+      port = await cdp.ensureBrowser(profileDir, null, claude.CLAUDE_URL, { hidden: false });
+      runtime.modes[acc.Id] = 'visible';
+      acc.Port = port;
+      saveAccounts();
+      target = await ensureClaudeTab(port);
+      wait = await waitChatReady(port, target, 25000);
+    } catch (e) {
+      return { ok: false, reason: e.message };
+    }
+  }
+  if (wait.login || wait.expired) return { ok: false, needsLogin: true, reason: 'sign-in required' };
+  if (wait.limited) return { ok: false, limited: true, detection: wait.detection, reason: 'usage limit' };
+  if (!wait.ready) return { ok: false, reason: wait.reason || 'page did not load' };
+
+  if (opts.fresh) {
+    try {
+      await cdp.send(port, target, 'Page.navigate', { url: claude.CLAUDE_URL });
+      await cdp.sleep(500);
+      wait = await waitChatReady(port, target, 25000);
+      runtime.synced = { accountId: acc.Id, count: 0 };
+      if (wait.login || wait.expired) return { ok: false, needsLogin: true, reason: 'sign-in required' };
+      if (wait.limited) return { ok: false, limited: true, detection: wait.detection, reason: 'usage limit' };
+      if (!wait.ready) return { ok: false, reason: 'could not open a new chat' };
+    } catch (e) {
+      return { ok: false, reason: e.message };
+    }
+  }
+
+  runtime.views[acc.Id] = { state: 'ok', detail: '', url: '' };
+  return { ok: true, port, target };
+}
+
+// ------------------------------------------------------------------ switching / turns
+
+function pickNext(excludeIds = new Set()) {
+  if (!accounts.length) return null;
+  const now = Date.now();
+  const i = accounts.findIndex((a) => a.Id === currentId);
+  for (let k = 1; k <= accounts.length; k++) {
+    const a = accounts[(i + k + accounts.length) % accounts.length];
+    if (excludeIds.has(a.Id)) continue;
+    if (runtime.loginFlow[a.Id]) continue;
+    if (a.Status === 'expired' || a.Status === 'login') continue;
+    if (a.Status === 'limited') {
+      if (!a.LimitedUntil || new Date(a.LimitedUntil).getTime() > now) continue;
+    }
+    return a;
+  }
+  return null;
+}
+
+/**
+ * The current account died (limit / expired session). Mark it, then move to the next
+ * usable account and prepare a fresh chat there. Returns true when switched.
+ */
+async function switchAwayFrom(deadAcc, det) {
+  runtime.switching = { from: deadAcc.Id, to: null, stage: 'Looking for the next account' };
+  broadcast();
+  try {
+    // free resources of a dead hidden browser
+    try { await shutdownHiddenBrowser(deadAcc); } catch { /* ignore */ }
+
+    const tried = new Set([deadAcc.Id]);
+    while (true) {
+      const next = pickNext(tried);
+      if (!next) {
+        if (Date.now() - runtime.lastNoneLogged > 30000) {
+          runtime.lastNoneLogged = Date.now();
+          const anyExpired = accounts.some((a) => a.Status === 'expired' || a.Status === 'login');
+          log(
+            anyExpired
+              ? 'No usable account left right now. Sign in to an account (or add one) to continue.'
+              : 'All accounts are out of usage. Waiting for a limit to reset…',
+            'warn'
+          );
+        }
+        return false;
+      }
+      tried.add(next.Id);
+      runtime.switching = { from: deadAcc.Id, to: next.Id, stage: 'Opening ' + next.Name };
+      broadcast();
+      log(`Switching to ${next.Name}…`);
+      const page = await ensureChatPage(next, { fresh: true });
+      if (!page.ok) {
+        if (page.limited) {
+          markAccountDead(next, page.detection || { state: 'limited', detail: '', text: '' });
+          log(`${next.Name} is out of usage too — skipping.`, 'warn');
+          continue;
+        }
+        if (page.needsLogin) {
+          next.Status = 'expired';
+          next.LastLimitDetail = 'Sign-in required';
+          runtime.views[next.Id] = { state: 'expired', detail: 'Sign-in required', url: '' };
+          saveAccounts();
+          log(`${next.Name} needs a sign-in — skipping.`, 'warn');
+          continue;
+        }
+        log(`Could not open ${next.Name}: ${page.reason}`, 'error');
+        continue;
+      }
+      const d2 = await safeDetect(page.port, page.target);
+      if (d2 && (d2.state === 'limited' || d2.state === 'expired' || d2.state === 'login')) {
+        markAccountDead(next, d2.state === 'login' ? { ...d2, state: 'expired', detail: 'Sign-in required' } : d2);
+        continue;
+      }
+      setCurrent(next.Id);
+      const why = det.state === 'limited' ? `${deadAcc.Name} is out of usage` : `${deadAcc.Name} needs a re-login`;
+      addSystem(`Switched to ${next.Name} — ${why}. The conversation carries over with your next message.`);
+      log(`Switched to ${next.Name}.`);
+      return true;
+    }
+  } finally {
+    runtime.switching = null;
+    broadcast();
+  }
+}
+
+function lastUserMessage() {
+  for (let i = conversation.messages.length - 1; i >= 0; i--) {
+    const m = conversation.messages[i];
+    if (m.role === 'user') return m;
+  }
+  return null;
+}
+
+/** The last real (non-system) message, if it is an unanswered user message. */
+function pendingUserMessage() {
+  for (let i = conversation.messages.length - 1; i >= 0; i--) {
+    const m = conversation.messages[i];
+    if (m.role === 'system') continue;
+    return m.role === 'user' ? m : null;
+  }
+  return null;
+}
+
+/** An account that could plausibly answer right now. */
+function isUsableNow(a) {
+  return !!a && !runtime.loginFlow[a.Id] && a.Status !== 'limited' && a.Status !== 'expired' && a.Status !== 'login';
+}
+
+function canEverBecomeUsable() {
+  return accounts.some((a) => a.Status === 'limited' || a.Status === 'unknown' || a.Status === 'ready' || runtime.loginFlow[a.Id]);
+}
+
+/**
+ * Deliver a pending user message once an account becomes usable again
+ * (a limit window ended, the user signed in, or another account is free).
+ */
+async function maybeRetryTurn() {
+  if (!runtime.retryTurn || runtime.generating || runtime.switching) return;
+  if (!pendingUserMessage()) { runtime.retryTurn = false; return; }
+  if (runtime.loginFlow[currentId]) return;
+  let cur = findAccount(currentId);
+  if (!isUsableNow(cur)) {
+    const nxt = accounts.find((a) => a.Id !== currentId && isUsableNow(a));
+    if (!nxt) return;
+    const prevName = cur ? cur.Name : 'previous account';
+    setCurrent(nxt.Id);
+    runtime.synced = { accountId: null, count: 0 };
+    addSystem(`Switched to ${nxt.Name} — ${prevName} isn't able to chat right now. The conversation carries over.`);
+    log(`Switching to ${nxt.Name} to deliver the waiting message…`);
+    cur = nxt;
+  }
+  runtime.retryTurn = false;
+  log(`Sending the waiting message to ${cur.Name}…`);
+  runTurn().catch((e) => log('runTurn crashed: ' + e.message, 'error'));
+}
+
+/** Process the pending user message: send it (with handoff if needed) and stream the reply. */
+async function runTurn() {
+  if (runtime.generating) return;
+  runtime.generating = true;
+  runtime.retryTurn = false;
+  runtime.abort = { aborted: false };
+  broadcast();
+
+  try {
+    let attempts = 0;
+    const maxAttempts = Math.max(2, accounts.length + 1);
+
+    while (attempts < maxAttempts) {
+      attempts++;
+      const cur = findAccount(currentId);
+      if (!cur) {
+        addSystem('No active account. Add an account to start chatting.');
+        break;
+      }
+      if (cur.Status === 'limited') {
+        // Already known to be out of usage: move on before touching its browser.
+        const nxt = pickNext(new Set([cur.Id]));
+        if (nxt) {
+          log(`${cur.Name} is out of usage — switching to the next account.`, 'warn');
+          if (await switchAwayFrom(cur, { state: 'limited', detail: cur.LastLimitDetail || '' })) continue;
+        }
+        addSystem(accounts.some((a) => a.Status === 'limited')
+          ? 'Every account is out of usage right now. Your message will go through automatically once a limit resets.'
+          : 'No usable account is available right now. Sign in to an account (or add one) to continue.');
+        if (canEverBecomeUsable()) runtime.retryTurn = true;
+        break;
+      }
+      if (cur.Status === 'expired' || cur.Status === 'login' || runtime.loginFlow[cur.Id]) {
+        log(`${cur.Name} is not signed in.`, 'warn');
+        if (await switchAwayFrom(cur, { state: 'expired', detail: 'Sign-in required' })) continue;
+        addSystem(`No signed-in account available. Sign in to ${cur.Name} (or add another account) to continue.`);
+        if (canEverBecomeUsable()) runtime.retryTurn = true;
+        break;
+      }
+
+      const userMsg = lastUserMessage();
+      if (!userMsg) break;
+      const uIdx = conversation.messages.indexOf(userMsg);
+      const userAtts = Array.isArray(userMsg.attachments) ? userMsg.attachments.filter((a) => a && uploads[a.id]) : [];
+      const userHasText = typeof userMsg.text === 'string' && !!userMsg.text.trim();
+      if (!userHasText && !userAtts.length) {
+        addSystem('The attachments for that message are no longer available. Please attach the file(s) again.');
+        break;
+      }
+
+      const page = await ensureChatPage(cur);
+      if (!page.ok) {
+        if (page.limited) {
+          const det = page.detection && page.detection.state === 'limited' ? page.detection : { state: 'limited', detail: '', text: '' };
+          markAccountDead(cur, det);
+          if (await switchAwayFrom(cur, det)) continue;
+          addSystem('Every account is out of usage right now. Your message will go through automatically once a limit resets.');
+          if (canEverBecomeUsable()) runtime.retryTurn = true;
+          break;
+        }
+        if (page.needsLogin) {
+          markAccountDead(cur, { state: 'expired', detail: 'Sign-in required' });
+          if (await switchAwayFrom(cur, { state: 'expired', detail: 'Sign-in required' })) continue;
+          addSystem(`${cur.Name} needs a new sign-in. Click it in the sidebar to open the sign-in window.`);
+          if (canEverBecomeUsable()) runtime.retryTurn = true;
+          break;
+        }
+        addSystem(`Could not open Claude for ${cur.Name}: ${page.reason}`);
+        break;
+      }
+
+      // Does the live page already know the earlier conversation?
+      // (Counted in real user/assistant messages so system notes don't confuse it.)
+      const nonSystemBefore = conversation.messages
+        .slice(0, uIdx)
+        .filter((m) => m.role === 'user' || m.role === 'assistant').length;
+      const synced = runtime.synced.accountId === cur.Id ? runtime.synced.count : 0;
+      const isHandoff = synced < nonSystemBefore;
+      let prompt = userMsg.text || '';
+      const filesToSend = [];
+      const usedFiles = new Set();
+      const addAttachments = (m) => {
+        for (const a of (m && Array.isArray(m.attachments) ? m.attachments : [])) {
+          const u = a && uploads[a.id];
+          if (!u || usedFiles.has(u.id) || filesToSend.length >= MAX_ATTACHMENTS) continue;
+          usedFiles.add(u.id);
+          filesToSend.push(path.join(UPLOADS_DIR, u.id, u.file));
+        }
+      };
+      if (isHandoff) {
+        const priorMsgs = conversation.messages
+          .slice(0, uIdx)
+          .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.hidden && !m.streaming && messagePromptText(m));
+        const prior = priorMsgs.map((m) => ({ role: m.role, text: messagePromptText(m) }));
+        if (prior.length) {
+          // Include the pending message as the trailing user turn so buildHandoff
+          // puts it in the "pending request" block instead of only the transcript.
+          const h = buildHandoff({ source: 'store', messages: [...prior, { role: 'user', text: messagePromptText(userMsg) }] }, settings);
+          prompt = h.text;
+          log(`Carrying ${prior.length} earlier message(s) to ${cur.Name} in the handoff prompt.`);
+          // Re-upload the files those messages refer to on the new account too —
+          // the pending message's files first, then the newest earlier ones.
+          addAttachments(userMsg);
+          for (let i = priorMsgs.length - 1; i >= 0; i--) addAttachments(priorMsgs[i]);
+        }
+      }
+      if (!filesToSend.length) addAttachments(userMsg);
+
+      log(`Sending to ${cur.Name} (${prompt.length} chars${filesToSend.length ? ', ' + filesToSend.length + ' file(s)' : ''})…`);
+      runtime.phase = filesToSend.length ? `uploading ${filesToSend.length} file${filesToSend.length === 1 ? '' : 's'}…` : 'sending…';
+      broadcast();
+      const pref = await claude.applyPreferences(page.port,page.target,settings.modelPreference || 'default',settings.effortPreference || 'default');
+      if(!pref || !pref.ok) {
+        addSystem((pref && pref.reason || 'Could not apply Claude settings') + '. Change the model or effort and resend.');
+        break;
+      }
+      const typed = await claude.typeAndSubmit(page.port, page.target, prompt, {
+        files: filesToSend,
+        onProgress: (p) => {
+          runtime.phase = p.done >= p.total ? 'sending…' : `uploading files… ${p.done}/${p.total}`;
+          broadcastThrottled();
+        },
+      });
+      if (!typed.ok) {
+        const det = await safeDetect(page.port, page.target);
+        if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
+          const treat = det.state === 'login' ? { ...det, state: 'expired', detail: 'Session expired' } : det;
+          markAccountDead(cur, treat);
+          if (await switchAwayFrom(cur, treat)) continue;
+          addSystem(treat.state === 'limited'
+            ? 'Every account is out of usage right now. Your message will go through automatically once a limit resets.'
+            : `No signed-in account is available. Sign in to ${cur.Name} (or add another account) to continue.`);
+          if (canEverBecomeUsable()) runtime.retryTurn = true;
+          break;
+        }
+        if (det && det.state === 'ok' && runtime.modes[cur.Id] === 'hidden') {
+          // Headless page went weird mid-flight — use a normal window for this account next time.
+          runtime.forceHeaded[cur.Id] = true;
+          log(`${cur.Name}: background page could not send the message — it will reopen in a normal window next time.`, 'warn');
+          try { await shutdownHiddenBrowser(cur); } catch { /* ignore */ }
+        }
+        addSystem(`Could not send the message to Claude: ${typed.reason}`);
+        break;
+      }
+
+      const asst = {
+        id: newMsgId('m'),
+        role: 'assistant',
+        text: '',
+        ts: Date.now(),
+        streaming: true,
+        accountName: cur.Name,
+      };
+      conversation.messages.push(asst);
+      broadcast();
+
+      const stream = await claude.streamReply(page.port, page.target, typed.before, {
+        timeoutMs: 300000,
+        headers: runtime.abort,
+        onUpdate: (text) => {
+          asst.text = text;
+          broadcastThrottled();
+        },
+      });
+
+      if (stream.ok) {
+        asst.text = stream.text;
+        asst.streaming = false;
+        const asstIdx = conversation.messages.indexOf(asst);
+        const knownCount = conversation.messages
+          .slice(0, asstIdx + 1)
+          .filter((m) => m.role === 'user' || m.role === 'assistant').length;
+        runtime.synced = { accountId: cur.Id, count: knownCount };
+        if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
+        if (!cur.Email) {
+          claude.getAccountInfo(page.port, page.target).then((info) => {
+            if (info && info.email && !cur.Email) { cur.Email = info.email; saveAccounts(); broadcast(); }
+          }).catch(() => {});
+        }
+        saveConversation();
+        break;
+      }
+
+      if (stream.aborted) {
+        asst.streaming = false;
+        asst.text = stream.text || asst.text;
+        if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
+        // The prompt itself went out, so the page knows everything up to this user message
+        // (plus the partial reply if there is one).
+        runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 + (asst.text ? 1 : 0) };
+        saveConversation();
+        break;
+      }
+
+      // Failed — drop the empty placeholder
+      conversation.messages.splice(conversation.messages.indexOf(asst), 1);
+      broadcast();
+
+      if (stream.limited) {
+        const det = stream.detection.state === 'login' ? { ...stream.detection, state: 'expired', detail: 'Session expired' } : stream.detection;
+        markAccountDead(cur, det);
+        runtime.abort = { aborted: false };
+        if (await switchAwayFrom(cur, det)) continue; // retry the pending message on the next account
+        addSystem('Every account is out of usage right now. Your message will go through automatically once a limit resets.');
+        if (canEverBecomeUsable()) runtime.retryTurn = true;
+        break;
+      }
+
+      if (stream.reason === 'timeout') {
+        addSystem('Claude did not finish answering in time. Try sending again.');
+      } else {
+        addSystem(`Claude did not answer (${stream.reason || 'unknown error'}). Try again.`);
+      }
+      break;
+    }
+  } catch (e) {
+    log('Turn failed: ' + (e && e.message ? e.message : e), 'error');
+    addSystem('Something went wrong: ' + (e && e.message ? e.message : e));
+  } finally {
+    runtime.generating = false;
+    runtime.phase = '';
+    for (const m of conversation.messages) if (m.streaming) m.streaming = false;
+    saveConversation();
+    broadcast();
+  }
+}
+
+// ------------------------------------------------------------------ monitoring loop
+
+let tickRunning = false;
+
+async function tick() {
+  if (tickRunning) return;
+  tickRunning = true;
+  try {
+    const now = Date.now();
+    let dirty = false;
+    for (const a of accounts) {
+      if (a.Status === 'limited' && a.LimitedUntil && new Date(a.LimitedUntil).getTime() <= now) {
+        a.Status = 'unknown';
+        a.LimitedUntil = null;
+        a.LastLimitDetail = '';
+        dirty = true;
+        log(`${a.Name}: limit window ended — available again.`);
+      }
+    }
+    if (dirty) saveAccounts();
+
+    // 1. Watch any open sign-in windows for completion.
+    for (const acc of accounts) {
+      if (!runtime.loginFlow[acc.Id]) continue;
+      try {
+        const port = await cdp.livePort(store.profileDir(acc.Id));
+        if (!port) {
+          // The user closed the sign-in window without finishing.
+          runtime.loginFlow[acc.Id] = false;
+          delete runtime.modes[acc.Id];
+          acc.Port = null;
+          if (acc.Status === 'login') acc.Status = 'expired';
+          if (acc.Status !== 'limited') {
+            acc.LastLimitDetail = acc.LastLimitDetail || 'Sign-in required';
+            runtime.views[acc.Id] = { state: 'expired', detail: 'Sign-in window closed', url: '' };
+          }
+          dirty = true;
+          log(`${acc.Name}: sign-in window closed before sign-in finished.`, 'warn');
+          continue;
+        }
+        const pages = await cdp.listPages(port);
+        let target = claude.findClaudeTarget(pages);
+        if (!target) target = await ensureClaudeTab(port);
+        const det = await safeDetect(port, target);
+        if (!det) continue;
+        if (det.state === 'limited') {
+          await finishLogin(acc, port, target);
+        } else if (det.state === 'ok') {
+          // Only count it as signed in once the chat composer is actually there —
+          // a page that is still redirecting/loading also reports "ok".
+          const rdy = await claude.waitReady(port, target, 1500);
+          if (rdy && rdy.ready) await finishLogin(acc, port, target);
+        }
+      } catch (e) {
+        log(`Sign-in check failed for ${acc.Name}: ${e.message}`, 'error');
+      }
+    }
+
+    // 2. Watch the active account when idle.
+    const cur = findAccount(currentId);
+    if (cur && !runtime.generating && !runtime.switching && !runtime.loginFlow[cur.Id]) {
+      try {
+        if (cur.Status === 'limited' && settings.autoSwitch && pickNext(new Set([cur.Id]))) {
+          // Known to be out of usage from before (e.g. previous session) — move on.
+          log(`${cur.Name} is out of usage — moving to the next account.`, 'warn');
+          await switchAwayFrom(cur, { state: 'limited', detail: cur.LastLimitDetail || '' });
+        } else {
+          const { port, target } = await getLiveTarget(cur);
+          if (port && target) {
+            const det = await safeDetect(port, target);
+            if (det) {
+              runtime.views[cur.Id] = { state: det.state, detail: det.detail, url: det.url };
+              if (det.state === 'ok') {
+                // A composer has to be present before calling the account ready.
+                const rdy = await claude.waitReady(port, target, 900);
+                if (rdy && rdy.ready) {
+                  if (cur.Status !== 'ready' && !runtime.loginFlow[cur.Id]) {
+                    cur.Status = 'ready';
+                    cur.LimitedUntil = null;
+                    cur.LastLimitDetail = '';
+                    dirty = true;
+                    log(`${cur.Name}: signed in and ready.`);
+                  }
+                  if (!cur.Email) {
+                    const info = await claude.getAccountInfo(port, target);
+                    if (info && info.email) { cur.Email = info.email; dirty = true; }
+                  }
+                }
+              } else if (det.state === 'limited' || det.state === 'expired' || det.state === 'login') {
+                const sig = det.state + '|' + (det.detail || '');
+                if (runtime.lastSig[cur.Id] !== sig || Date.now() - (runtime.lastAttempt[cur.Id] || 0) > 20000) {
+                  const firstForSig = runtime.lastSig[cur.Id] !== sig;
+                  runtime.lastSig[cur.Id] = sig;
+                  runtime.lastAttempt[cur.Id] = Date.now();
+                  const treat = det.state === 'login' ? { ...det, state: 'expired', detail: 'Session expired' } : det;
+                  markAccountDead(cur, treat);
+                  broadcast();
+                  if (settings.autoSwitch && (treat.state !== 'expired' || settings.switchOnExpired)) {
+                    await switchAwayFrom(cur, treat);
+                  } else if (firstForSig) {
+                    log(
+                      settings.autoSwitch
+                        ? `Not switching away from ${cur.Name} — "On login expired" is set to only flag it.`
+                        : `Auto-switch is off — staying on ${cur.Name}. You can switch from the sidebar.`,
+                      'warn'
+                    );
+                  }
+                }
+              }
+            }
+          } else if (cur.Status === 'ready' || cur.Status === 'unknown') {
+            runtime.views[cur.Id] = { state: 'closed', detail: 'Background page not running', url: '' };
+          }
+        }
+      } catch (e) {
+        log(`Check failed for ${cur.Name}: ${e.message}`, 'error');
+      }
+    }
+
+    // 2. Deliver a waiting message if an account is usable again.
+    try { await maybeRetryTurn(); } catch (e) { log('Retry failed: ' + e.message, 'error'); }
+
+    if (dirty) saveAccounts();
+  } catch (e) {
+    log('Loop error: ' + (e && e.stack ? e.stack : e), 'error');
+  } finally {
+    tickRunning = false;
+    broadcast();
+  }
+}
+
+async function loop() {
+  try { await tick(); } catch { /* logged */ }
+  setTimeout(loop, settings.checkIntervalMs);
+}
+
+// ------------------------------------------------------------------ app shell window
+
+function openShell() {
+  const url = `http://127.0.0.1:${APP_PORT}/`;
+  const exe = cdp.findBrowser();
+  if (!exe) {
+    // Last resort: open the UI in whatever the default browser is.
+    try { spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* ignore */ }
+    return;
+  }
+  const shellDir = path.join(store.DATA_DIR, 'app-shell');
+  const args = [
+    `--user-data-dir=${shellDir}`,
+    `--app=${url}`,
+    '--window-size=1240,860',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-features=Translate,msEdgeSplitScreen',
+    '--hide-crash-restore-bubble',
+  ];
+  try {
+    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  } catch (e) {
+    log('Could not open the app window: ' + e.message, 'error');
+  }
+}
+
+/** Open the dedicated localhost web UI in the user's normal browser. */
+function openLocalhost() {
+  const url = `http://127.0.0.1:${APP_PORT}/local`;
+  try {
+    if (process.platform === 'win32') {
+      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    } else {
+      spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+    }
+    return true;
+  } catch (e) {
+    log('Could not open localhost in the browser: ' + e.message, 'error');
+    return false;
+  }
+}
+
+// ------------------------------------------------------------------ http server
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    let size = 0;
+    let done = false;
+    req.on('data', (c) => {
+      if (done) return;
+      size += c.length;
+      if (size > 3e6) { done = true; req.destroy(); resolve(null); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (done) return;
+      done = true;
+      const data = Buffer.concat(chunks).toString('utf8');
+      try { resolve(data ? JSON.parse(data) : {}); } catch { resolve(null); }
+    });
+    req.on('error', () => { if (!done) { done = true; resolve(null); } });
+  });
+}
+
+function sendJson(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+/** Stream an uploaded file to disk (POST /api/uploads?name=...&type=...). */
+function receiveUpload(req, res, url) {
+  return new Promise((resolve) => {
+    const name = safeUploadName(url.searchParams.get('name') || 'file');
+    const givenType = url.searchParams.get('type') || '';
+    const id = crypto.randomBytes(12).toString('hex');
+    const dir = path.join(UPLOADS_DIR, id);
+    const finalPath = path.join(dir, name);
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES) {
+      req.resume();
+      sendJson(res, 413, { error: 'File is too large (the limit is 500 MB per file).' });
+      return resolve();
+    }
+    let done = false;
+    let out = null;
+    const cleanup = () => {
+      try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 }); } catch { /* ignore */ }
+    };
+    const fail = (code, message) => {
+      if (done) return;
+      done = true;
+      try { req.unpipe(out); } catch { /* ignore */ }
+      req.resume();
+      const finish = () => {
+        cleanup();
+        if (!res.headersSent) sendJson(res, code, { error: message });
+        resolve();
+      };
+      if (out && !out.closed) {
+        out.once('close', finish);
+        try { out.destroy(); } catch { finish(); }
+      } else finish();
+    };
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      out = fs.createWriteStream(finalPath);
+    } catch (e) {
+      sendJson(res, 500, { error: 'Could not save the attachment: ' + e.message });
+      return resolve();
+    }
+    let size = 0;
+    res.on('close', () => { if (!done && !res.writableEnded) fail(400, 'Upload cancelled.'); });
+    out.on('error', (e) => fail(500, 'Could not save the attachment: ' + e.message));
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_UPLOAD_BYTES) fail(413, 'File is too large (the limit is 500 MB per file).');
+    });
+    req.on('aborted', () => fail(400, 'Upload cancelled.'));
+    req.on('error', () => fail(400, 'Upload failed.'));
+    out.on('finish', () => {
+      if (done) return;
+      done = true;
+      if (!size) {
+        try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* ignore */ }
+        sendJson(res, 400, { error: 'File is empty.' });
+        return resolve();
+      }
+      const mime = mimeFromName(name, givenType);
+      uploads[id] = { id, name, mime, size, file: name, createdAt: Date.now() };
+      saveUploads();
+      const u = publicUpload(uploads[id]);
+      sendJson(res, 200, { ok: true, ...u });
+      resolve();
+    });
+    req.pipe(out);
+  });
+}
+
+/** Serve a stored attachment with HTTP Range support (needed for video/audio scrubbing). */
+function serveUpload(req, res, up) {
+  const filePath = path.join(UPLOADS_DIR, up.id, up.file);
+  let st = null;
+  try { st = fs.statSync(filePath); } catch { return sendJson(res, 404, { error: 'Attachment file is missing.' }); }
+  const total = st.size;
+  const headers = {
+    'Content-Type': up.mime || 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'private, max-age=300',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    'Content-Disposition': `${up.mime && /^(image|video|audio)\//.test(up.mime) ? 'inline' : 'attachment'}; filename="${String(up.file).replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(up.name)}`,
+  };
+  let start = 0;
+  let end = total - 1;
+  let code = 200;
+  const range = req.headers.range;
+  if (range && /^bytes=\d*-\d*$/.test(String(range).trim())) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+    const a = m[1] === '' ? null : Number(m[1]);
+    const b = m[2] === '' ? null : Number(m[2]);
+    if (a === null && b === null) { /* ignore */ }
+    else if (a === null) {
+      // suffix range: last N bytes
+      const n = Math.min(total, b || 0);
+      start = total - n;
+      end = total - 1;
+    } else {
+      start = a;
+      end = b === null ? total - 1 : Math.min(b, total - 1);
+    }
+    if (start > end || start >= total || start < 0 || (a !== null && Number.isNaN(a)) || (b !== null && Number.isNaN(b))) {
+      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${total}`, 'Content-Length': 0 });
+      return res.end();
+    }
+    code = 206;
+    headers['Content-Range'] = `bytes ${start}-${end}/${total}`;
+  }
+  headers['Content-Length'] = total === 0 ? 0 : end - start + 1;
+  res.writeHead(code, headers);
+  if (req.method === 'HEAD' || total === 0) return res.end();
+  const stream = fs.createReadStream(filePath, { start, end });
+  stream.on('error', () => { try { res.destroy(); } catch { /* ignore */ } });
+  res.on('close', () => { try { stream.destroy(); } catch { /* ignore */ } });
+  stream.pipe(res);
+}
+
+// ------------------------------------------------------------------ background / theme image
+
+/** Identify an image from its magic bytes; returns the file extension or ''. */
+function sniffImageExt(buf) {
+  if (!buf || buf.length < 12) return '';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.toString('ascii', 0, 4) === 'GIF8') return 'gif';
+  if (buf.toString('ascii', 0, 2) === 'BM') return 'bmp';
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  if (buf.toString('ascii', 4, 8) === 'ftyp' && /^(avif|avis)$/.test(buf.toString('ascii', 8, 12))) return 'avif';
+  return '';
+}
+
+function deleteThemeImageFile(name) {
+  if (typeof name !== 'string' || !store.THEME_IMAGE_RE.test(name)) return;
+  try { fs.rmSync(path.join(THEMES_DIR, name), { force: true }); } catch { /* ignore */ }
+}
+
+function serveThemeImage(req, res) {
+  const name = settings.themeImage;
+  if (!name || !store.THEME_IMAGE_RE.test(name)) return sendJson(res, 404, { error: 'No background image is set.' });
+  const filePath = path.join(THEMES_DIR, name);
+  let st = null;
+  try { st = fs.statSync(filePath); } catch { return sendJson(res, 404, { error: 'The background image file is missing.' }); }
+  const mime = THEME_EXT_MIME[extOf(name)] || settings.themeImageMime || 'application/octet-stream';
+  res.writeHead(200, {
+    'Content-Type': mime,
+    'Content-Length': st.size,
+    'Cache-Control': 'private, max-age=3600',
+    'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Content-Disposition': 'inline',
+  });
+  if (req.method === 'HEAD') return res.end();
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => { try { res.destroy(); } catch { /* ignore */ } });
+  res.on('close', () => { try { stream.destroy(); } catch { /* ignore */ } });
+  stream.pipe(res);
+}
+
+/** Save an uploaded background image (POST /api/theme/image?name=...&type=...). */
+function receiveThemeImage(req, res, url) {
+  return new Promise((resolve) => {
+    const givenType = String(url.searchParams.get('type') || '').toLowerCase().split(';')[0].trim();
+    if (givenType && !givenType.startsWith('image/')) {
+      req.resume();
+      sendJson(res, 415, { error: 'Background must be an image (PNG, JPG, WebP, GIF, BMP or AVIF).' });
+      return resolve();
+    }
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > MAX_THEME_BYTES) {
+      req.resume();
+      sendJson(res, 413, { error: 'Image is too large (the limit is 12 MB).' });
+      return resolve();
+    }
+    const chunks = [];
+    let size = 0;
+    let done = false;
+    const stop = (code, error) => {
+      if (done) return;
+      done = true;
+      chunks.length = 0;
+      try { sendJson(res, code, { error }); } catch { /* ignore */ }
+      resolve();
+    };
+    req.on('data', (c) => {
+      if (done) return;
+      size += c.length;
+      if (size > MAX_THEME_BYTES) { req.resume(); return stop(413, 'Image is too large (the limit is 12 MB).'); }
+      chunks.push(c);
+    });
+    req.on('aborted', () => stop(400, 'Upload cancelled.'));
+    req.on('error', () => stop(400, 'Upload failed.'));
+    req.on('end', () => {
+      if (done) return;
+      if (!size) return stop(400, 'The image is empty.');
+      const buf = Buffer.concat(chunks);
+      const ext = sniffImageExt(buf);
+      if (!ext) return stop(415, 'That file is not a supported image (use PNG, JPG, WebP, GIF, BMP or AVIF).');
+      const filename = crypto.randomBytes(12).toString('hex') + '.' + ext;
+      try {
+        fs.writeFileSync(path.join(THEMES_DIR, filename), buf);
+      } catch (e) {
+        return stop(500, 'Could not save the image: ' + e.message);
+      }
+      done = true;
+      const old = settings.themeImage;
+      const name = safeUploadName(url.searchParams.get('name') || ('background.' + ext));
+      settings.themeImage = filename;
+      settings.themeImageName = name;
+      settings.themeImageMime = THEME_EXT_MIME[ext];
+      settings.themePreset = 'image';
+      saveSettings();
+      if (old && old !== filename) deleteThemeImageFile(old);
+      log(`Background image changed (${name}).`);
+      sendJson(res, 200, { ok: true, settings: publicSettings() });
+      broadcast();
+      resolve();
+    });
+  });
+}
+
+async function handleApi(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean);
+  const method = req.method;
+
+  if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, pid: process.pid });
+  if (method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, publicState());
+
+  if (method === 'GET' && url.pathname === '/api/events') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write(`data: ${JSON.stringify(publicState())}\n\n`);
+    sseClients.add(res);
+    req.on('close', () => sseClients.delete(res));
+    return;
+  }
+
+  if (method === 'POST' && url.pathname === '/api/shell/open') {
+    if (!NO_SHELL) openShell();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (method === 'POST' && url.pathname === '/api/localhost/open') {
+    const url = `http://127.0.0.1:${APP_PORT}/local`;
+    const ok = NO_SHELL ? true : openLocalhost();
+    return sendJson(res, 200, { ok, url });
+  }
+
+  // ---------------- accounts
+  if (method === 'POST' && url.pathname === '/api/accounts') {
+    const body = await readBody(req);
+    if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+    const acc = store.normalizeAccount({
+      Id: crypto.randomBytes(16).toString('hex'),
+      Name: (body.Name || '').trim().slice(0, 80) || 'Account ' + (accounts.length + 1),
+      Email: (body.Email || '').trim().slice(0, 200),
+      Type: body.Type === 'google' ? 'google' : 'claude',
+      Status: 'login',
+    });
+    accounts.push(acc);
+    saveAccounts();
+    if (!currentId) setCurrent(acc.Id);
+    log(`Added ${acc.Name}${acc.Email ? ' (' + acc.Email + ')' : ''}.`);
+    broadcast();
+    try {
+      await startLoginFlow(acc);
+      return sendJson(res, 200, { ok: true, account: acc });
+    } catch (e) {
+      log(`Could not open the sign-in window for ${acc.Name}: ${e.message}`, 'error');
+      broadcast();
+      return sendJson(res, 500, { error: e.message, account: acc });
+    }
+  }
+
+  if (parts[1] === 'accounts' && parts[2]) {
+    const acc = findAccount(parts[2]);
+    if (!acc) return sendJson(res, 404, { error: 'Account not found' });
+
+    if (method === 'PUT' && parts.length === 3) {
+      const body = await readBody(req);
+      if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+      if (typeof body.Name === 'string' && body.Name.trim()) acc.Name = body.Name.trim().slice(0, 80);
+      if (typeof body.Email === 'string') acc.Email = body.Email.trim().slice(0, 200);
+      if (body.Type === 'google' || body.Type === 'claude') acc.Type = body.Type;
+      saveAccounts();
+      broadcast();
+      return sendJson(res, 200, { ok: true, account: acc });
+    }
+
+    if (method === 'DELETE' && parts.length === 3) {
+      if (runtime.generating && currentId === acc.Id) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      runtime.loginFlow[acc.Id] = false;
+      const live = await cdp.livePort(store.profileDir(acc.Id));
+      if (live) await cdp.closeBrowser(live);
+      delete runtime.modes[acc.Id];
+      delete runtime.views[acc.Id];
+      try { fs.rmSync(store.profileDir(acc.Id), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* locked files stay */ }
+      accounts = accounts.filter((a) => a.Id !== acc.Id);
+      if (currentId === acc.Id) {
+        currentId = null;
+        for (const a of accounts) { if (a.Status !== 'expired' && a.Status !== 'login') { currentId = a.Id; break; } }
+        if (!currentId && accounts[0]) currentId = accounts[0].Id;
+        saveSettings();
+      }
+      saveAccounts();
+      log(`Removed ${acc.Name} and its browser profile.`);
+      broadcast();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Open the visible sign-in window (first login, re-login, or after expiry)
+    if (method === 'POST' && parts[3] === 'login') {
+      if (runtime.generating && currentId === acc.Id) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      try {
+        await startLoginFlow(acc);
+        return sendJson(res, 200, { ok: true });
+      } catch (e) {
+        log(`Could not open the sign-in window for ${acc.Name}: ${e.message}`, 'error');
+        return sendJson(res, 500, { error: e.message });
+      }
+    }
+
+    // Make this the active chatting account
+    if (method === 'POST' && parts[3] === 'use') {
+      if (runtime.generating || runtime.switching) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      try {
+        if (acc.Status === 'expired' || acc.Status === 'login' || runtime.loginFlow[acc.Id]) {
+          await startLoginFlow(acc);
+          return sendJson(res, 200, { ok: true, login: true });
+        }
+        const alreadyLive = acc.Id === currentId && acc.Status !== 'limited' && runtime.modes[acc.Id] && (await cdp.livePort(store.profileDir(acc.Id)));
+        if (alreadyLive) {
+          return sendJson(res, 200, { ok: true, already: true });
+        }
+        const wasCurrent = acc.Id === currentId;
+        const page = await ensureChatPage(acc, { fresh: true });
+        if (!page.ok) {
+          if (page.limited) {
+            markAccountDead(acc, page.detection || { state: 'limited', detail: '', text: '' });
+            try { await shutdownHiddenBrowser(acc); } catch { /* ignore */ }
+            broadcast();
+            return sendJson(res, 409, { error: `${acc.Name} is out of usage right now.` });
+          }
+          if (page.needsLogin) {
+            markAccountDead(acc, { state: 'expired', detail: 'Sign-in required' });
+            await startLoginFlow(acc);
+            return sendJson(res, 200, { ok: true, login: true });
+          }
+          return sendJson(res, 500, { error: page.reason || 'Could not open this account.' });
+        }
+        setCurrent(acc.Id);
+        const msgs = conversation.messages.filter((m) => m.role !== 'system').length;
+        if (!wasCurrent && !pendingUserMessage()) {
+          addSystem(`Now using ${acc.Name}.` + (msgs ? ' Your history carries over with the next message.' : ''));
+        }
+        broadcast();
+        maybeRetryTurn().catch(() => {});
+        return sendJson(res, 200, { ok: true });
+      } catch (e) {
+        return sendJson(res, 500, { error: e.message });
+      }
+    }
+
+    if (method === 'POST' && parts[3] === 'reset') {
+      acc.Status = 'unknown';
+      acc.LimitedUntil = null;
+      acc.LastLimitDetail = '';
+      delete runtime.lastAttempt[acc.Id];
+      delete runtime.lastSig[acc.Id];
+      saveAccounts();
+      log(`${acc.Name}: limit flag cleared.`);
+      broadcast();
+      return sendJson(res, 200, { ok: true });
+    }
+  }
+
+  // ---------------- attachments / uploads
+  if (method === 'POST' && url.pathname === '/api/uploads') return receiveUpload(req, res, url);
+
+  if (parts[1] === 'uploads' && parts[2] && parts.length === 3) {
+    const id = parts[2];
+    const up = /^[a-f0-9]{8,40}$/.test(id) ? uploads[id] : null;
+    if (method === 'DELETE') {
+      if (!up) return sendJson(res, 404, { error: 'Attachment not found.' });
+      if (referencedUploadIds().has(id)) return sendJson(res, 409, { error: 'That attachment is already part of the conversation.' });
+      if (runtime.generating && pendingUserMessage() && Array.isArray(pendingUserMessage().attachments) && pendingUserMessage().attachments.some((a) => a && a.id === id)) {
+        return sendJson(res, 409, { error: 'That attachment is being sent right now.' });
+      }
+      removeUpload(id);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (method === 'GET' || method === 'HEAD') {
+      if (!up) return sendJson(res, 404, { error: 'Attachment not found.' });
+      return serveUpload(req, res, up);
+    }
+  }
+
+  // ---------------- chat
+  if (method === 'POST' && url.pathname === '/api/chat/send') {
+    if (runtime.generating || runtime.switching || runtime.resetting) {
+      return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — send again in a second.' : 'Claude is still answering — give it a moment.' });
+    }
+    const body = await readBody(req);
+    if (runtime.generating || runtime.switching || runtime.resetting) {
+      return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — send again in a second.' : 'Claude is still answering — give it a moment.' });
+    }
+    if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const rawAtts = Array.isArray(body.attachments) ? body.attachments : [];
+    const attachments = [];
+    const seen = new Set();
+    for (const a of rawAtts) {
+      const id = typeof a === 'string' ? a : (a && a.id);
+      if (typeof id !== 'string' || !uploads[id] || seen.has(id)) continue;
+      seen.add(id);
+      const u = publicUpload(uploads[id]);
+      attachments.push({ id: u.id, name: u.name, mime: u.mime, size: u.size, kind: u.kind });
+    }
+    if (rawAtts.length && !attachments.length) return sendJson(res, 400, { error: 'Those attachments are no longer available — attach them again.' });
+    if (rawAtts.length > MAX_ATTACHMENTS) return sendJson(res, 400, { error: `Too many attachments (max ${MAX_ATTACHMENTS} per message).` });
+    if (!text && !attachments.length) return sendJson(res, 400, { error: 'Empty message.' });
+    const msg = {
+      id: newMsgId('m'),
+      role: 'user',
+      text,
+      ts: Date.now(),
+    };
+    if (attachments.length) msg.attachments = attachments;
+    conversation.messages.push(msg);
+    saveConversation();
+    broadcast();
+    runTurn().catch((e) => log('runTurn crashed: ' + e.message, 'error'));
+    return sendJson(res, 200, { ok: true, message: msg });
+  }
+
+  if (method === 'POST' && url.pathname === '/api/chat/stop') {
+    if (runtime.abort) runtime.abort.aborted = true;
+    const cur = findAccount(currentId);
+    if (cur) {
+      getLiveTarget(cur).then(({ port, target }) => { if (port && target) claude.stopGenerating(port, target); }).catch(() => {});
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (method === 'POST' && url.pathname === '/api/chat/restore') {
+    const body = await readBody(req);
+    if (runtime.generating || runtime.switching || runtime.resetting) {
+      return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — one moment…' : 'Wait for the reply to finish first.' });
+    }
+    const i = history.findIndex((c) => c.id === (body && body.id));
+    if (i < 0) return sendJson(res, 404, { error: 'Chat not found.' });
+    const selected = history[i];
+    // Store whatever chat is open now (updating its own entry) without removing
+    // the chat the user clicked: it stays in the list until they press New chat.
+    if (conversation.messages.length) archiveChat();
+    const source = history.find((c) => c.id === selected.id) || selected;
+    const restored = (Array.isArray(source.messages) ? source.messages : [])
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant' || m.role === 'system'))
+      .map((m) => ({ ...m, id: newMsgId('m'), streaming: false }));
+    runtime.currentChatId = selected.id;
+    runtime.resetting = 'restore';
+    try {
+      // Fresh ids on every restore so an old conversation can never alias DOM
+      // nodes / message records from the chat that was just on screen.
+      conversation.messages = restored;
+      runtime.synced = { accountId: null, count: 0 };
+      runtime.retryTurn = false;
+      runtime.phase = '';
+      saveHistory(); saveConversation();
+      broadcast();
+      try {
+        const cur = findAccount(currentId);
+        if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !cur.loginPending) {
+          const { port, target } = await getLiveTarget(cur);
+          if (port && target) {
+            await claude.gotoNewChat(port, target);
+            runtime.synced = { accountId: cur.Id, count: 0 };
+          }
+        }
+      } catch { /* the next message reopens a fresh chat anyway */ }
+    } finally {
+      runtime.resetting = null;
+      try { broadcast(); } catch { /* ignore */ }
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+  if (method === 'POST' && url.pathname === '/api/chat/new') {
+    if (runtime.generating || runtime.switching || runtime.resetting) {
+      return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — one moment…' : 'Wait for the current reply to finish first.' });
+    }
+    const hadMessages = conversation.messages.some((m) => m.role === 'user' || m.role === 'assistant');
+    if (hadMessages) archiveChat();
+    saveHistory();
+    runtime.currentChatId = null;
+    runtime.resetting = 'new';
+    try {
+      conversation.messages = [];
+      runtime.synced = { accountId: null, count: 0 };
+      runtime.retryTurn = false;
+      runtime.phase = '';
+      saveConversation();
+      sweepUploads(true);
+      broadcast();
+      try {
+        const cur = findAccount(currentId);
+        if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !cur.loginPending) {
+          const { port, target } = await getLiveTarget(cur);
+          if (port && target) {
+            await claude.gotoNewChat(port, target);
+            runtime.synced = { accountId: cur.Id, count: 0 };
+          }
+        }
+      } catch { /* the next message reopens a fresh chat anyway */ }
+    } finally {
+      runtime.resetting = null;
+      try { broadcast(); } catch { /* ignore */ }
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // ---------------- background / theme image
+  if (url.pathname === '/api/theme/image') {
+    if (method === 'GET' || method === 'HEAD') return serveThemeImage(req, res);
+    if (method === 'POST') return receiveThemeImage(req, res, url);
+    if (method === 'DELETE') {
+      const old = settings.themeImage;
+      settings.themeImage = '';
+      settings.themeImageName = '';
+      settings.themeImageMime = '';
+      if (settings.themePreset === 'image') settings.themePreset = 'claude';
+      saveSettings();
+      if (old) deleteThemeImageFile(old);
+      log('Background image removed.');
+      broadcast();
+      return sendJson(res, 200, { ok: true, settings: publicSettings() });
+    }
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  // ---------------- settings
+  if (method === 'POST' && url.pathname === '/api/settings') {
+    const body = await readBody(req);
+    if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+    const merged = { ...settings, ...body, currentId: settings.currentId };
+    settings = store.normalizeSettings(merged);
+    saveSettings();
+    log('Settings saved.');
+    broadcast();
+    return sendJson(res, 200, { ok: true, settings: publicSettings() });
+  }
+
+  return sendJson(res, 404, { error: 'Not found' });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(UI_HTML());
+    }
+    if (req.method === 'GET' && (url.pathname === '/local' || url.pathname === '/localhost')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(LOCAL_HTML());
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not found');
+  } catch (e) {
+    try { sendJson(res, 500, { error: e.message }); } catch { /* ignore */ }
+  }
+});
+
+// ------------------------------------------------------------------ boot
+
+async function bootstrap() {
+  if (!cdp.findBrowser()) log('Chrome/Edge was not found — install Google Chrome first.', 'error');
+  log(`Claude Auto Switcher started. Data: ${store.DATA_DIR}`);
+  if (accounts.length) log(`Loaded ${accounts.length} account(s); ${conversation.messages.length} chat message(s).`);
+
+  const now = Date.now();
+  for (const a of accounts) {
+    if (a.Status === 'login' && !runtime.loginFlow[a.Id]) {
+      // an unfinished sign-in from a previous run
+      a.Status = 'unknown';
+    }
+    if (a.Status === 'limited' && a.LimitedUntil && new Date(a.LimitedUntil).getTime() <= now) {
+      a.Status = 'unknown'; a.LimitedUntil = null; a.LastLimitDetail = '';
+    }
+  }
+  saveAccounts();
+  sweepUploads(true);
+
+  // Bring the active account's background page up so it can be watched.
+  const cur = findAccount(currentId);
+  const curLimited = cur && cur.Status === 'limited' && cur.LimitedUntil && new Date(cur.LimitedUntil).getTime() > Date.now();
+  if (cur && !curLimited && !runtime.loginFlow[cur.Id] && cur.Status !== 'expired' && cur.Status !== 'login' && cdp.findBrowser()) {
+    try {
+      const page = await ensureChatPage(cur);
+      if (!page.ok) log(`Could not start ${cur.Name}'s background page: ${page.reason}`, 'warn');
+      else log(`Watching ${cur.Name}.`);
+    } catch (e) {
+      log(`Could not start ${cur.Name}'s background page: ${e.message}`, 'warn');
+    }
+  }
+
+  loop();
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Show a blocking Windows message box (helps when the GUI exe would otherwise fail silently). */
+function showMessage(text, title = 'Claude Auto Switcher') {
+  if (NO_SHELL) { try { console.error(text); } catch { /* ignore */ } return; }
+  try {
+    const q = (s) => String(s).replace(/'/g, "''");
+    spawnSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command',
+      `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show('${q(text)}', '${q(title)}') | Out-Null`,
+    ], { windowsHide: true, timeout: 120000 });
+  } catch { /* ignore */ }
+}
+
+async function main() {
+  // Already running? Just bring the app window back.
+  try {
+    const r = await fetch(`http://127.0.0.1:${APP_PORT}/api/ping`, { signal: AbortSignal.timeout(1000) });
+    const j = await r.json();
+    if (j && j.app === APP_NAME) {
+      if (j.v === APP_VERSION) {
+        try { await fetch(`http://127.0.0.1:${APP_PORT}/api/shell/open`, { method: 'POST', signal: AbortSignal.timeout(5000) }); } catch { /* ignore */ }
+        return;
+      }
+      // An OLDER build of this app (old dashboard, no app window) is holding the port.
+      // Close it so this build can take over, then continue starting.
+      if (j.pid && j.pid !== process.pid) {
+        try { process.kill(j.pid); } catch { /* try taskkill below */ }
+        await sleep(500);
+        try {
+          const still = await fetch(`http://127.0.0.1:${APP_PORT}/api/ping`, { signal: AbortSignal.timeout(800) });
+          if (still.ok) spawnSync('taskkill', ['/PID', String(j.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10000 });
+        } catch { /* already gone */ }
+        for (let i = 0; i < 16; i++) {
+          try { await fetch(`http://127.0.0.1:${APP_PORT}/api/ping`, { signal: AbortSignal.timeout(300) }); } catch { break; }
+          await sleep(250);
+        }
+      }
+    }
+  } catch { /* not running */ }
+
+  server.on('error', (e) => {
+    try { console.error('Server error:', e.message); } catch { /* no console in GUI exe */ }
+    if (e && e.code === 'EADDRINUSE') {
+      showMessage(`Port ${APP_PORT} is already in use by another program.\nClose whatever is using it, or set the SWITCHER_PORT environment variable, then start Claude Auto Switcher again.`, 'Claude Auto Switcher');
+    } else {
+      showMessage(`Claude Auto Switcher could not start its local server:\n${e && e.message ? e.message : e}`, 'Claude Auto Switcher');
+    }
+    process.exit(1);
+  });
+  server.listen(APP_PORT, '127.0.0.1', async () => {
+    if (!NO_SHELL) openShell();
+    await bootstrap();
+  });
+}
+
+main();

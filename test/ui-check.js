@@ -1,0 +1,213 @@
+'use strict';
+// Dev-only visual/UI smoke check for the custom chat window. Run: node test/ui-check.js
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const cdp = require('../src/cdp');
+
+const ROOT = path.join(__dirname, '..');
+const DATA = path.join(os.tmpdir(), 'switcher-ui-data-' + Date.now());
+const PROFILE = path.join(os.tmpdir(), 'switcher-ui-profile-' + Date.now());
+const PORT = 8795;
+const DEBUG = 9456;
+
+const A1 = '11111111111111111111111111111111';
+const A2 = '22222222222222222222222222222222';
+const A3 = '33333333333333333333333333333333';
+
+const accounts = [
+  { Id: A1, Name: 'Main', Email: 'sigmaboit@yahoo.com', Type: 'claude', CreatedAt: new Date().toISOString(), LastUsedAt: new Date().toISOString(), Status: 'expired', LimitedUntil: null, LastLimitDetail: '', Port: null },
+  { Id: A2, Name: 'Backup', Email: 'backup@gmail.com', Type: 'google', CreatedAt: new Date().toISOString(), LastUsedAt: new Date().toISOString(), Status: 'ready', LimitedUntil: null, LastLimitDetail: '', Port: null },
+  { Id: A3, Name: 'Work', Email: 'work@company.com', Type: 'claude', CreatedAt: new Date().toISOString(), LastUsedAt: null, Status: 'expired', LimitedUntil: null, LastLimitDetail: 'Sign-in required', Port: null },
+];
+const conversation = {
+  messages: [
+    { id: 'm1', role: 'user', text: 'Hey, can you help me refactor the upload endpoint in server.js to stream files instead of buffering them in memory?', ts: Date.now() - 600000 },
+    { id: 'm2', role: 'assistant', text: 'Sure — here is the plan:\n\n1. Replace multer memory storage with a streaming pass-through.\n2. Pipe the request straight into the S3 upload.\n3. Clean up partial uploads if the client disconnects.\n\nWant me to start with the route handler?', ts: Date.now() - 580000, accountName: 'Main', streaming: false },
+    { id: 'm3', role: 'user', text: 'Also make sure errors come back as JSON instead of HTML.', ts: Date.now() - 300000 },
+    { id: 'm4', role: 'system', text: 'Switched to Backup — Main is out of usage. The conversation carries over with your next message.', ts: Date.now() - 200000 },
+    { id: 'm5', role: 'assistant', text: 'Done. The upload route now streams the file, returns { error } JSON on every failure path, and aborts the S3 upload when the request closes.', ts: Date.now() - 180000, accountName: 'Backup', streaming: false },
+  ],
+};
+const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, handoffChars: 30000, currentId: A1 };
+
+(async () => {
+  fs.mkdirSync(DATA, { recursive: true });
+  const write = (n, d) => fs.writeFileSync(path.join(DATA, n), JSON.stringify(d, null, 2));
+  write('accounts.json', accounts);
+  write('conversation.json', conversation);
+  write('switcher-config.json', config);
+
+  const srv = spawn(process.execPath, [path.join(ROOT, 'src', 'main.js'), '--no-shell'], {
+    env: { ...process.env, SWITCHER_DATA_DIR: DATA, SWITCHER_PORT: String(PORT) },
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+
+  let port = null;
+  try {
+    for (let i = 0; i < 40; i++) {
+      try { const r = await fetch(`http://127.0.0.1:${PORT}/api/ping`); if (r.ok) break; } catch (e) { /* wait */ }
+      await cdp.sleep(250);
+    }
+    // Keep the seeded accounts stable (no claude.ai browser launches): Main starts expired.
+    await fetch(`http://127.0.0.1:${PORT}/api/accounts/${A1}/reset`, { method: 'POST' });
+
+    port = await cdp.launchProfile(PROFILE, DEBUG, `http://127.0.0.1:${PORT}/`, { hidden: true });
+    await cdp.sleep(2000);
+    const page = (await cdp.listPages(port)).find((p) => p.url.startsWith(`http://127.0.0.1:${PORT}/`));
+    const evalIn = (expr) => cdp.evalInPage(port, page, expr);
+
+    // Emulate the app window size for screenshots.
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((r) => ws.addEventListener('open', r));
+    let id = 1; const pending = new Map();
+    ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); } });
+    const call = (method, params = {}) => new Promise((r) => { const i = id++; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    await call('Emulation.setDeviceMetricsOverride', { width: 1240, height: 860, deviceScaleFactor: 1, mobile: false });
+    await cdp.sleep(500);
+    const shot = async (name) => {
+      const s = await call('Page.captureScreenshot', { format: 'png' });
+      const file = path.join(os.tmpdir(), name);
+      fs.writeFileSync(file, Buffer.from(s.data, 'base64'));
+      console.log('saved', file);
+    };
+
+    console.log('accounts rendered:', await evalIn('document.querySelectorAll(".acc").length'));
+    console.log('messages rendered:', await evalIn('document.querySelectorAll("#thread .msg").length'));
+    console.log('title:', await evalIn('document.querySelector("#chatTitle").textContent'));
+    console.log('status:', await evalIn('document.querySelector("#statusLine").textContent'));
+    console.log('composer placeholder:', await evalIn('document.querySelector("#input").placeholder'));
+    console.log('media query ok:', await evalIn('window.innerWidth + "x" + window.innerHeight'));
+    await shot('switcher-chat.png');
+
+    // ---------------- attachments API + composer checks
+    const base = `http://127.0.0.1:${PORT}`;
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const TXT = Buffer.from('hello from the attachment test\nsecond line\n', 'utf8');
+    const realMp4 = path.join(os.tmpdir(), 'cas-media', 'test-video.mp4');
+    const hasRealMp4 = fs.existsSync(realMp4) && fs.statSync(realMp4).size > 10000;
+    const MP4 = hasRealMp4 ? fs.readFileSync(realMp4) : Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(2048, 7)]);
+    const upload = async (name, type, buf) => {
+      const r = await fetch(`${base}/api/uploads?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf,
+      });
+      let j = null; try { j = await r.json(); } catch (e) { /* ignore */ }
+      return { status: r.status, j };
+    };
+    const upPng = await upload('photo test.png', 'image/png', PNG);
+    console.log('upload png:', JSON.stringify(upPng));
+    if (upPng.status !== 200 || !upPng.j.ok || upPng.j.kind !== 'image' || upPng.j.size !== PNG.length || upPng.j.name !== 'photo test.png') throw new Error('png upload failed');
+    const upTxt = await upload('notes.txt', 'text/plain', TXT);
+    console.log('upload txt:', JSON.stringify(upTxt));
+    if (upTxt.status !== 200 || upTxt.j.kind !== 'file') throw new Error('txt upload failed');
+    const upMp4 = await upload('clip.mp4', 'video/mp4', MP4);
+    if (upMp4.status !== 200 || upMp4.j.kind !== 'video') throw new Error('mp4 upload failed');
+
+    const full = await fetch(`${base}/api/uploads/${upPng.j.id}`);
+    const fullBuf = Buffer.from(await full.arrayBuffer());
+    console.log('get full:', full.status, full.headers.get('content-type'), fullBuf.length);
+    if (full.status !== 200 || full.headers.get('content-type') !== 'image/png' || fullBuf.length !== PNG.length) throw new Error('full attachment fetch failed');
+    if (full.headers.get('x-content-type-options') !== 'nosniff') throw new Error('missing nosniff header');
+    const part = await fetch(`${base}/api/uploads/${upMp4.j.id}`, { headers: { Range: 'bytes=0-9' } });
+    const partBuf = Buffer.from(await part.arrayBuffer());
+    console.log('range:', part.status, part.headers.get('content-range'), partBuf.length);
+    if (part.status !== 206 || part.headers.get('content-range') !== `bytes 0-9/${MP4.length}` || partBuf.length !== 10) throw new Error('range fetch failed');
+    const badRange = await fetch(`${base}/api/uploads/${upTxt.j.id}`, { headers: { Range: 'bytes=999999-' } });
+    if (badRange.status !== 416) throw new Error('bad range should be 416 (got ' + badRange.status + ')');
+    const del = await fetch(`${base}/api/uploads/${upTxt.j.id}`, { method: 'DELETE' });
+    if (del.status !== 200) throw new Error('delete unreferenced upload failed');
+    const gone = await fetch(`${base}/api/uploads/${upTxt.j.id}`);
+    if (gone.status !== 404) throw new Error('deleted upload should be 404');
+    const badSend = await fetch(`${base}/api/chat/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'x', attachments: ['deadbeefdeadbeefdeadbeef'] }) });
+    const badSendJ = await badSend.json();
+    console.log('send unknown attachment:', badSend.status, JSON.stringify(badSendJ));
+    if (badSend.status !== 400 || !/no longer available/i.test(badSendJ.error || '')) throw new Error('unknown attachment should be rejected');
+    console.log('API attachment checks OK');
+
+    // Composer: pick a real file through the hidden input (XHR upload -> pending chip).
+    const pngPath = path.join(DATA, 'ui-upload.png');
+    fs.writeFileSync(pngPath, PNG);
+    const fileObj = await call('Runtime.evaluate', { expression: 'document.querySelector("#fileInput")' });
+    await call('DOM.setFileInputFiles', { files: [pngPath], objectId: fileObj.result.objectId });
+    let chipReady = false;
+    for (let i = 0; i < 30; i++) {
+      await cdp.sleep(150);
+      chipReady = await evalIn('document.querySelectorAll("#pending .pchip.ready").length === 1');
+      if (chipReady) break;
+    }
+    const chipInfo = JSON.parse(await evalIn('JSON.stringify({ chips: document.querySelectorAll("#pending .pchip").length, ready: document.querySelectorAll("#pending .pchip.ready").length, name: (document.querySelector("#pending .pname") || {}).textContent || "", id: (document.querySelector("#pending .pchip") || {dataset:{}}).dataset.id || "", sendDisabled: document.querySelector("#sendBtn").disabled, inputVal: document.querySelector("#input").value })'));
+    console.log('pending chip:', JSON.stringify(chipInfo));
+    if (!chipReady || chipInfo.name !== 'ui-upload.png' || !chipInfo.id || chipInfo.sendDisabled !== false) throw new Error('pending attachment chip not ready / send not enabled');
+    await shot('switcher-attachment-pending.png');
+    const chipId = chipInfo.id;
+    await evalIn('document.querySelector("#pending .premove").click()');
+    await cdp.sleep(500);
+    if (await evalIn('document.querySelectorAll("#pending .pchip").length !== 0')) throw new Error('pending chip not removed');
+    if (await evalIn('document.querySelector("#sendBtn").disabled !== true')) throw new Error('send should be disabled with empty composer');
+    const rmCheck = await fetch(`${base}/api/uploads/${chipId}`);
+    if (rmCheck.status !== 404) throw new Error('removed pending upload still on server (status ' + rmCheck.status + ')');
+    console.log('Composer pending/remove checks OK');
+
+    // Render a message with image + video + file attachments (client-side state injection).
+    const st = await (await fetch(`${base}/api/state`)).json();
+    st.conversation = [
+      { id: 'mtest1', role: 'user', text: '', ts: Date.now(), attachments: [{ id: upPng.j.id, name: 'photo test.png', mime: 'image/png', size: PNG.length, kind: 'image' }] },
+      { id: 'mtest2', role: 'user', text: 'Watch this clip and read the notes', ts: Date.now(), attachments: [{ id: upMp4.j.id, name: 'clip.mp4', mime: 'video/mp4', size: MP4.length, kind: 'video' }] },
+    ];
+    const inj = await call('Runtime.evaluate', { expression: `(function(){ if (!window.__origOnState) { window.__origOnState = onState; onState = function(s){ if (window.__holdState) return; window.__origOnState(s); }; } window.__holdState = true; window.__origOnState(${JSON.stringify(st)}); })()` });
+    if (inj.exceptionDetails) throw new Error('state injection failed: ' + JSON.stringify((inj.exceptionDetails.exception && inj.exceptionDetails.exception.description) || inj.exceptionDetails.text));
+    await cdp.sleep(1400);
+    const rendered = JSON.parse(await evalIn('JSON.stringify({ msgs: document.querySelectorAll("#thread .msg").length, imgs: document.querySelectorAll("#thread .att-img").length, imgOk: (document.querySelector("#thread .att-img") || {}).naturalWidth || 0, vids: document.querySelectorAll("#thread .att-video").length, onlyAtts: document.querySelectorAll("#thread .bubble.only-atts").length, title: document.querySelector("#chatTitle").textContent })'));
+    console.log('attachment render:', JSON.stringify(rendered), 'realMp4:', hasRealMp4);
+    const vidOk = hasRealMp4 ? rendered.vids === 1 : rendered.vids >= 0;
+    if (rendered.msgs !== 2 || rendered.imgs !== 1 || !vidOk || rendered.onlyAtts !== 1) throw new Error('attachment message rendering failed');
+    if (rendered.title !== 'photo test.png') throw new Error('attachment-only chat title wrong: ' + rendered.title);
+    await shot('switcher-attachment-message.png');
+    // put the real conversation back
+    const st2 = await (await fetch(`${base}/api/state`)).json();
+    await call('Runtime.evaluate', { expression: `window.__holdState = false; onState(${JSON.stringify(st2)})` });
+    await cdp.sleep(300);
+    console.log('Attachment render checks OK');
+
+    // open settings modal
+    await evalIn('document.querySelector("#settingsBtn").click()');
+    await cdp.sleep(300);
+    await shot('switcher-settings.png');
+    console.log('settings open:', await evalIn('document.querySelector("#setOverlay").classList.contains("show")'));
+    await evalIn('document.querySelector("#setCancel").click()');
+
+    // open activity drawer
+    await evalIn('document.querySelector("#logBtn").click()');
+    await cdp.sleep(400);
+    await shot('switcher-activity.png');
+    console.log('drawer open:', await evalIn('document.querySelector("#logDrawer").classList.contains("open")'));
+    await evalIn('document.querySelector("#logClose").click()');
+
+    // add account modal
+    await evalIn('document.querySelector("#addBtn").click()');
+    await cdp.sleep(300);
+    await shot('switcher-add.png');
+    console.log('add modal open:', await evalIn('document.querySelector("#overlay").classList.contains("show")'));
+    await evalIn('document.querySelector("#mCancel").click()');
+
+    // new chat -> hero empty state
+    await evalIn('document.querySelector("#newChatBtn").click()');
+    await cdp.sleep(1000);
+    console.log('after new chat, messages:', await evalIn('document.querySelectorAll("#thread .msg").length'), 'hero hidden:', await evalIn('document.querySelector("#hero").hidden'));
+    await shot('switcher-empty.png');
+
+    ws.close();
+    console.log('UI CHECK DONE');
+  } catch (e) {
+    console.error('UI CHECK ERROR:', e.message);
+    process.exitCode = 1;
+  } finally {
+    try { if (port) await cdp.closeBrowser(port); } catch (e) { /* ignore */ }
+    try { srv.kill(); } catch (e) { /* ignore */ }
+    await cdp.sleep(600);
+    for (const d of [DATA, PROFILE]) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); } catch (e) { /* ignore */ } }
+    setTimeout(() => process.exit(process.exitCode || 0), 200);
+  }
+})();

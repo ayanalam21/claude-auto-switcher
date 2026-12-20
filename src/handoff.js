@@ -1,0 +1,108 @@
+'use strict';
+// Reset-time parsing + building the continuation prompt that gets sent on the new account.
+
+const LIMIT_LINE_RE = /(you(?:'ve| have)?\s*(?:reached|hit)\s+(?:your|the)\s+(?:usage |message |daily |weekly |5-hour |session )?limit|(?:usage|message|rate) limit reached|you(?:'re| are)\s+out of (?:extra )?usage|claude ai usage limit reached|limit reached[\s·\-–—]+resets?)/i;
+
+/**
+ * Try to work out when the limit lifts from the page text.
+ * Returns a Date or null.
+ */
+function parseReset(text, now = new Date()) {
+  if (!text) return null;
+
+  // Claude Code style: "Claude AI usage limit reached|1734567890"
+  let m = /usage limit reached\|(\d{10,13})/.exec(text);
+  if (m) {
+    const n = Number(m[1]);
+    return new Date(n < 1e12 ? n * 1000 : n);
+  }
+
+  // "Resets in 2 hr 15 min" / "resets in 45 minutes" / "resets in 3h"
+  m = /resets?\s+in\s+(?:(\d+)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+)\s*(?:m|min|mins|minute|minutes))?/i.exec(text);
+  if (m && (m[1] || m[2])) {
+    const ms = ((Number(m[1]) || 0) * 60 + (Number(m[2]) || 0)) * 60000;
+    if (ms > 0) return new Date(now.getTime() + ms);
+  }
+
+  // "Resets at 3:00 PM" / "resets 3pm" / "resets at 15:00" /
+  // "Your free messages return tomorrow at 4:00 AM"
+  m = /(?:resets?\s+(?:at\s+)?|returns?\s+(tomorrow\s+)?(?:at\s+)?)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i.exec(text);
+  if (m) {
+    const tomorrow = !!m[1];
+    const h = Number(m[2]);
+    const min = Number(m[3] || 0);
+    const ampm = m[4] ? m[4].toLowerCase() : null;
+    if (h <= 23 && min <= 59) {
+      const candidates = [];
+      if (ampm) {
+        if (h >= 1 && h <= 12) {
+          let hh = h % 12;
+          if (ampm === 'pm') hh += 12;
+          candidates.push([hh, min]);
+        }
+      } else if (h >= 13) {
+        candidates.push([h, min]);
+      } else {
+        candidates.push([h, min], [h + 12, min]);
+      }
+      let best = null;
+      for (const [hh, mm] of candidates) {
+        const d = new Date(now);
+        d.setHours(hh, mm, 0, 0);
+        if (tomorrow) d.setDate(d.getDate() + 1);
+        else if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+        if (!best || d.getTime() < best.getTime()) best = d;
+      }
+      if (best) return best;
+    }
+  }
+  return null;
+}
+
+const isLimitNoise = (text) => LIMIT_LINE_RE.test(text || '') && (text || '').length < 400;
+
+/**
+ * Build the single message that restores context on the new account.
+ * transcript: { messages: [{role:'user'|'assistant', text}] }
+ */
+function buildHandoff(transcript, settings) {
+  let msgs = (transcript && Array.isArray(transcript.messages) ? transcript.messages : [])
+    .filter((x) => x && typeof x.text === 'string' && x.text.trim().length)
+    .map((x) => ({ role: x.role === 'user' ? 'user' : 'assistant', text: x.text.trim() }));
+
+  // Drop trailing limit/error notices that got scraped as assistant messages.
+  while (msgs.length && msgs[msgs.length - 1].role === 'assistant' && isLimitNoise(msgs[msgs.length - 1].text)) {
+    msgs.pop();
+  }
+
+  let pending = null;
+  if (msgs.length && msgs[msgs.length - 1].role === 'user') pending = msgs.pop();
+
+  const format = (list) => list.map((x) => (x.role === 'user' ? 'User: ' : 'Assistant: ') + x.text).join('\n\n');
+
+  let transcriptText = format(msgs);
+  const limit = Math.max(2000, Number(settings.handoffChars) || 30000);
+  if (transcriptText.length > limit) {
+    transcriptText = '[... earlier messages truncated ...]\n\n' + transcriptText.slice(-limit);
+  }
+  if (!transcriptText) transcriptText = '(no earlier messages)';
+
+  const replace = (template, map) => {
+    let out = String(template || '');
+    for (const [k, v] of Object.entries(map)) out = out.split(k).join(v);
+    return out;
+  };
+
+  const requestText = pending
+    ? replace(settings.requestPendingPrompt, { '{{request}}': pending.text })
+    : settings.requestNonePrompt;
+
+  const body = replace(settings.handoffPrompt, {
+    '{{transcript}}': transcriptText,
+    '{{request}}': pending ? pending.text : '',
+  });
+
+  return { text: (body + '\n\n' + requestText).trim(), pending, messageCount: msgs.length };
+}
+
+module.exports = { parseReset, buildHandoff, isLimitNoise };
