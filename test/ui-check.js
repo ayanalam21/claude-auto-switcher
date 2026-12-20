@@ -317,6 +317,9 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     console.log('glass ui:', JSON.stringify(glassUi));
     if (!glassUi.cls) throw new Error('glass theme class missing');
     if (!/blur\(/.test(glassUi.sideBlur) || !/blur\(/.test(glassUi.mainBlur)) throw new Error('glass panels are not frosted: ' + JSON.stringify(glassUi));
+    const glassPx = (v) => Math.max(...Array.from(String(v).matchAll(/blur\(([\d.]+)px\)/g), (m) => Number(m[1])));
+    console.log('glass blur px:', glassPx(glassUi.sideBlur), glassPx(glassUi.mainBlur));
+    if (!(glassPx(glassUi.sideBlur) > 0 && glassPx(glassUi.sideBlur) <= 9) || !(glassPx(glassUi.mainBlur) > 0 && glassPx(glassUi.mainBlur) <= 9)) throw new Error('glass blur is too heavy (should stay light, <= 9px): ' + JSON.stringify(glassUi));
     if (!/translucent|rgba\(/.test(glassUi.sideBg) && !/rgba\(/.test(glassUi.sideBg)) throw new Error('sidebar in glass mode is not translucent: ' + glassUi.sideBg);
     if (!/wallpaper|gradient/.test(glassUi.roomBg)) throw new Error('glass background has neither wallpaper nor glossy fallback: ' + glassUi.roomBg);
     if (!glassUi.presets.includes('glass') || glassUi.presets[0] !== 'white') throw new Error('glass preset missing from settings: ' + glassUi.presets.join(','));
