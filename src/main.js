@@ -20,7 +20,7 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
