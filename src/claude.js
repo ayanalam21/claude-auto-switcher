@@ -4,7 +4,11 @@
 
 const cdp = require('./cdp');
 
-const CLAUDE_URL = 'https://claude.ai/new';
+// The real Claude site. SWITCHER_CLAUDE_URL is a test hook so the full
+// switch/handoff flow can be exercised offline against a local mock page.
+const CLAUDE_URL = /^https?:\/\//i.test(String(process.env.SWITCHER_CLAUDE_URL || ''))
+  ? String(process.env.SWITCHER_CLAUDE_URL)
+  : 'https://claude.ai/new';
 
 // ------------------------------------------------------------------ in-page fns
 
@@ -348,7 +352,11 @@ const js = (fn, ...args) => `(${fn.toString()})(${args.map((a) => JSON.stringify
 // ------------------------------------------------------------------ public API
 
 function findClaudeTarget(pages) {
-  const isClaude = (u) => /^https:\/\/([a-z0-9-]+\.)*claude\.(ai|com)\//i.test(u) || /^https:\/\/accounts\.google\.com\//i.test(u);
+  let testOrigin = '';
+  try { testOrigin = new URL(CLAUDE_URL).origin; } catch { /* ignore */ }
+  const isClaude = (u) => /^https:\/\/([a-z0-9-]+\.)*claude\.(ai|com)\//i.test(u) ||
+    /^https:\/\/accounts\.google\.com\//i.test(u) ||
+    (!!testOrigin && String(u || '').indexOf(testOrigin + '/') === 0);
   return pages.find((p) => isClaude(p.url)) || null;
 }
 

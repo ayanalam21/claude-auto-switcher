@@ -1055,6 +1055,162 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
   .thread{padding:0 14px}
   .msg.user{max-width:92%}
 }
+/* ============================== settings modal (custom studio) ============================== */
+.settings-modal{
+  max-width:600px;padding:0;border-radius:20px;overflow-x:hidden;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--accent-rgb),.10), transparent 58%),
+    var(--paper-solid);
+}
+.settings-modal > :not(.set-head){margin-left:22px;margin-right:22px}
+.set-head{
+  display:flex;align-items:flex-start;gap:13px;padding:20px 20px 16px 22px;margin-bottom:4px;
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg, rgba(var(--accent-rgb),.07), transparent);
+}
+.set-badge{
+  width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;color:var(--accent);
+  background:var(--paper-solid);border:1px solid var(--accent-border);
+  box-shadow:0 8px 20px -10px rgba(var(--accent-rgb),.65), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.set-badge svg{width:20px;height:20px;display:block}
+.set-head-txt{flex:1;min-width:0}
+.set-head h3{margin:1px 0 3px;font-size:19px;letter-spacing:-.015em}
+.set-head .sub{margin:0;font-size:12.5px;line-height:1.5;max-width:440px}
+.set-close{
+  width:30px;height:30px;flex:none;border-radius:9px;border:1px solid var(--line);background:var(--field);
+  display:grid;place-items:center;color:var(--muted);transition:background .14s,color .14s,transform .16s,border-color .14s;
+}
+.set-close svg{width:14px;height:14px;display:block}
+.set-close:hover{background:rgba(var(--ov),.08);color:var(--ink);border-color:var(--line2);transform:rotate(90deg)}
+.settings-modal .section-title{
+  display:flex;align-items:center;gap:8px;margin:15px 0 8px;padding-top:12px;
+  font-size:11px;letter-spacing:.08em;color:var(--muted);
+}
+.settings-modal .section-title.first{margin-top:14px;padding-top:0}
+.st-ico{
+  width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;
+  background:var(--accent-soft);color:var(--accent);
+}
+.st-ico svg{width:13px;height:13px;display:block}
+.settings-modal .swatches{gap:7px;margin-bottom:12px}
+.settings-modal .swatch{
+  position:relative;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;
+  border-radius:13px;border:1px solid var(--line);background:var(--paper-solid);color:var(--muted);
+  transition:transform .16s cubic-bezier(.2,.9,.3,1.2),border-color .14s,box-shadow .16s,background .14s;
+}
+.settings-modal .swatch:hover{transform:translateY(-2px);background:var(--paper-solid);border-color:var(--line2);box-shadow:0 8px 18px -12px rgba(var(--ov),.45)}
+.settings-modal .swatch.on{
+  transform:translateY(-1px);border-color:var(--accent);color:var(--ink);
+  box-shadow:0 0 0 1px var(--accent), 0 10px 22px -12px rgba(var(--accent-rgb),.65);
+}
+.settings-modal .swatch .sw-dot{
+  width:100%;height:34px;border-radius:0;border:0;border-bottom:1px solid var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32), inset 0 -8px 14px -10px rgba(0,0,0,.35);
+  position:relative;transition:filter .16s;
+}
+.settings-modal .swatch:hover .sw-dot{filter:saturate(1.12) brightness(1.04)}
+.settings-modal .swatch .sw-name{
+  padding:6px 9px 7px;font-size:11px;font-weight:600;letter-spacing:.005em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.settings-modal .swatch.on::after{
+  content:"";position:absolute;top:8px;right:8px;width:15px;height:15px;border-radius:50%;
+  background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.5 2.5L12 5.3' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/11px no-repeat;
+  box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 2px 6px rgba(0,0,0,.3);
+  animation:popIn .18s cubic-bezier(.2,.9,.3,1.3);
+}
+.settings-modal .field label{font-size:11.5px;letter-spacing:.01em}
+.settings-modal .cswatch{
+  flex:1;min-width:0;height:46px;padding:0 12px 0 8px;border-radius:12px;gap:10px;
+  background:var(--field);text-align:left;justify-content:flex-start;
+}
+.cswatch-text{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.15}
+.cswatch-kicker{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.settings-modal .cswatch-dot{
+  width:30px;height:30px;border-radius:9px;flex:none;
+  box-shadow:inset 0 0 0 1px rgba(var(--ov),.14), inset 0 2px 5px rgba(255,255,255,.28), 0 2px 6px -2px rgba(var(--ov),.35);
+}
+.settings-modal .cswatch-hex{font-size:12px;color:var(--ink)}
+.btn.primary-soft{
+  background:var(--accent-soft);color:var(--ink);border:1px solid var(--accent-border);
+  box-shadow:none;height:46px;border-radius:12px;padding:0 14px;font-weight:600;
+}
+.btn.primary-soft:hover{background:rgba(var(--accent-rgb),.2);transform:translateY(-1px);box-shadow:0 6px 14px -10px rgba(var(--accent-rgb),.8)}
+.settings-modal .row2{gap:12px}
+.settings-modal .field input[type=text],.settings-modal .field textarea{
+  border-radius:11px;background:var(--field);border-color:var(--line);
+}
+.settings-modal .field input[type=text]:hover,.settings-modal .field textarea:hover{background:var(--field-hover)}
+.settings-modal .field input[type=range]{height:24px}
+.settings-modal .field input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:999px;border:0;
+  background:linear-gradient(90deg, var(--accent) 0 calc(var(--pct,0) * 1%), rgba(var(--ov),.13) calc(var(--pct,0) * 1%) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.12);
+}
+.settings-modal .field input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:17px;height:17px;border-radius:50%;margin-top:-5.5px;
+  background:var(--paper-solid);border:3px solid var(--accent);
+  box-shadow:0 0 0 3px var(--accent-soft), 0 2px 6px rgba(0,0,0,.22);
+  transition:transform .14s,box-shadow .14s;
+}
+.settings-modal .field input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.12)}
+.settings-modal .accent-row{
+  gap:9px;padding:9px 11px;border-radius:13px;border:1px solid var(--line);background:var(--field);
+}
+.settings-modal .acc-auto{
+  height:30px;padding:0 12px;border-radius:999px;font-size:11.5px;letter-spacing:.01em;
+  background:var(--paper-solid);border-color:var(--line2);box-shadow:0 2px 5px -3px rgba(var(--ov),.4);
+}
+.settings-modal .acc-auto::before{content:"✦";margin-right:5px;color:var(--accent);font-size:11px}
+.settings-modal .acc-auto.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 4px 12px -6px rgba(var(--accent-rgb),.8)}
+.settings-modal .acc-auto.on::before{color:var(--on-accent)}
+.settings-modal .acc-swatch{
+  width:28px;height:28px;border:2px solid var(--paper-solid);
+  box-shadow:0 0 0 1px rgba(var(--ov),.16), 0 2px 6px -2px rgba(var(--ov),.35), inset 0 2px 4px rgba(255,255,255,.25);
+}
+.settings-modal .acc-swatch:hover{transform:scale(1.13) translateY(-1px)}
+.settings-modal .acc-swatch.on{box-shadow:0 0 0 2px var(--paper-solid), 0 0 0 4px var(--accent), 0 4px 10px -4px rgba(var(--accent-rgb),.6)}
+.settings-modal .acc-custom{width:32px;height:32px}
+.settings-modal .srow{
+  border-radius:13px;background:var(--field);padding:11px 13px;margin-top:8px;
+  transition:border-color .14s,background .14s;
+}
+.settings-modal .srow:hover{border-color:var(--line2);background:var(--field-hover)}
+.settings-modal .seg{border-radius:12px;background:var(--field);padding:3px;gap:2px}
+.settings-modal .seg button{border-radius:9px;padding:7px 9px}
+.settings-modal .seg button.on{box-shadow:0 4px 12px -6px rgba(var(--accent-rgb),.8), inset 0 1px 0 rgba(255,255,255,.25)}
+.folder-box{
+  flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:38px;padding:0 11px;
+  border-radius:11px;border:1px solid var(--line);background:var(--field);color:var(--faint);
+  transition:border-color .14s,box-shadow .14s,background .14s;
+}
+.folder-box:focus-within{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft);background:var(--paper-solid)}
+.folder-ico{width:15px;height:15px;flex:none;color:var(--accent);opacity:.9}
+.folder-row .folder-box input{
+  flex:1;min-width:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;
+  font-family:var(--mono);font-size:11.5px;color:var(--ink);outline:0;box-shadow:none;
+}
+.folder-row .folder-box input:focus{border:0;box-shadow:none}
+.folder-row .btn{height:38px;border-radius:11px;padding:0 12px}
+.settings-modal .folder-row{gap:7px;align-items:center}
+.settings-modal .row2 .field{margin-bottom:2px}
+.settings-modal .modal-actions{
+  justify-content:space-between;align-items:center;gap:10px;margin:18px 0 0;padding:14px 22px 16px;
+  border-top:1px solid var(--line);background:linear-gradient(180deg, transparent, rgba(var(--ov),.025));
+}
+.settings-modal .modal-actions .btn{height:36px;padding:0 16px;border-radius:11px}
+.settings-modal .modal-actions .btn.primary{min-width:116px;box-shadow:0 8px 18px -10px rgba(var(--accent-rgb),.9)}
+.settings-modal .hint{font-size:11.5px;color:var(--faint);line-height:1.5}
+.settings-modal .err{padding:0 22px}
+.settings-modal .field{margin-bottom:12px}
+.settings-modal .field .color-row{gap:8px}
+@media (max-width:760px){
+  .settings-modal .swatches{grid-template-columns:1fr 1fr}
+  .settings-modal > :not(.set-head){margin-left:16px;margin-right:16px}
+  .set-head{padding:16px 14px 13px 16px}
+  .settings-modal .modal-actions{padding:12px 16px 14px}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition-duration:.001ms !important}
   .cursor-glow,.main::before{display:none}
@@ -1276,18 +1432,28 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
 
 <!-- settings modal -->
 <div class="overlay" id="setOverlay">
-  <div class="modal wide">
-    <h3>Settings</h3>
-    <p class="sub">Background, accent colour, what happens when the active account runs out of usage, and how much history is carried into the next account.</p>
-    <div class="section-title first">Background</div>
-    <div class="swatches" id="bgPresets"></div>
+  <div class="modal wide settings-modal">
+    <div class="set-head">
+      <span class="set-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>
+      </span>
+      <div class="set-head-txt">
+        <h3>Settings</h3>
+        <p class="sub">Background, accent colour, what happens when the active account runs out of usage, and how much history is carried into the next account.</p>
+      </div>
+      <button class="set-close" id="setClose" type="button" aria-label="Close settings" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="section-title first"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 15.5l4.6-4.2 3.6 3.2 3.7-4.4 5.1 5.4"/><circle cx="9" cy="9.2" r="1.3"/></svg></span>Appearance</div>
+    <div class="swatches" id="bgPresets" role="group" aria-label="Background presets"></div>
     <div class="row2">
       <div class="field">
         <label for="bgColorBtn">Custom colour</label>
         <div class="color-row">
           <input type="color" id="bgColor" value="#ffffff" hidden>
-          <button type="button" class="cswatch" id="bgColorBtn" title="Open the colour picker"><span class="cswatch-dot" id="bgColorDot"></span><span class="cswatch-hex" id="bgColorHex">#ffffff</span></button>
-          <button class="btn small" id="bgColorApply" type="button">Use colour</button>
+          <button type="button" class="cswatch" id="bgColorBtn" title="Open the colour picker"><span class="cswatch-dot" id="bgColorDot"></span><span class="cswatch-text"><span class="cswatch-kicker">Colour</span><span class="cswatch-hex" id="bgColorHex">#ffffff</span></span></button>
+          <button class="btn small primary-soft" id="bgColorApply" type="button">Use colour</button>
         </div>
       </div>
       <div class="field">
@@ -1341,8 +1507,12 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
     <div class="field">
       <label for="sDownloadDir">Save downloads to</label>
       <div class="folder-row">
-        <input type="text" id="sDownloadDir" placeholder="C:\Users\you\Downloads" spellcheck="false" autocomplete="off">
-        <button class="btn small" id="sDownloadOpen" type="button">Open folder</button>
+        <span class="folder-box">
+          <svg class="folder-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+          <input type="text" id="sDownloadDir" placeholder="Empty = your Downloads folder" spellcheck="false" autocomplete="off" aria-label="Save downloads to">
+        </span>
+        <button class="btn small" id="sDownloadDefault" type="button" title="Clear and use your Downloads folder">Default</button>
+        <button class="btn small" id="sDownloadOpen" type="button" title="Open the current download folder">Open</button>
       </div>
       <span class="hint" id="sDownloadHint">Leave empty to use your Downloads folder.</span>
     </div>
@@ -2334,6 +2504,22 @@ function extractDownloadables(text) {
     if (!ext) ext = 'txt';
     const name = ext === 'html' ? 'claude-page' + (n > 1 ? '-' + n : '') + '.html' : 'claude-code-' + n + '.' + ext;
     out.push({ label: name, name, text: body });
+  }
+  const mdLinkRe = /\[([^\]\n]{1,120})\]\(\s*(https?:\/\/[^)\s]+)\s*\)/g;
+  while ((m = mdLinkRe.exec(text))) {
+    const label = m[1].trim();
+    const u = m[2].replace(/[.,;:!?]+$/, '');
+    if (seenUrl.has(u)) continue;
+    let base = '';
+    try { base = decodeURIComponent(new URL(u).pathname.split('/').pop() || ''); } catch { base = ''; }
+    let name = '';
+    if (DL_EXT_RE.test(label)) name = label;
+    else if (base && DL_EXT_RE.test(base)) name = base;
+    else if (label && /^[\w .()+-]+$/.test(label)) name = label + '.txt';
+    if (!name) name = base || 'download';
+    const safe = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/g, '').slice(0, 120) || 'download';
+    seenUrl.add(u);
+    out.push({ label: safe, name: safe, url: u });
   }
   const urlRe = /https?:\/\/[^\s<>"'`)\]]+/g;
   while ((m = urlRe.exec(text))) {
@@ -3468,6 +3654,13 @@ function maybeApplyTheme(s) {
   applyTheme(s);
 }
 
+function rangePct(el) {
+  if (!el) return;
+  const min = Number(el.min || 0), max = Number(el.max || 100);
+  const v = Math.max(min, Math.min(max, Number(el.value) || 0));
+  el.style.setProperty('--pct', String(Math.round(((v - min) / Math.max(1, max - min)) * 100)));
+}
+
 function syncBgControls() {
   if (!state) return;
   const s = state.settings || {};
@@ -3478,6 +3671,7 @@ function syncBgControls() {
   const dimEl = $('#bgDim'), blurEl = $('#bgBlur');
   if (dimEl && document.activeElement !== dimEl) dimEl.value = String(dim);
   if (blurEl && document.activeElement !== blurEl) blurEl.value = String(blur);
+  rangePct(dimEl); rangePct(blurEl);
   const dimOut = $('#bgDimOut'), blurOut = $('#bgBlurOut');
   if (dimOut) dimOut.textContent = dim + '%';
   if (blurOut) blurOut.textContent = blur + 'px';
@@ -3515,8 +3709,9 @@ function mergeSettings(j) {
   if (state && j && j.settings) {
     state.settings = Object.assign({}, state.settings, j.settings);
     maybeApplyTheme(state.settings);
+    // Only sync the live appearance controls here. The rest of the settings
+    // form may hold unsaved edits - opening Settings re-syncs everything.
     syncBgControls();
-    if (setModalOpen) syncSettingsModal();
   }
 }
 
@@ -3708,7 +3903,10 @@ function closeColorStudio(revert) {
       const col = $('#bgColor');
       if (col) col.value = hex;
       try {
-        await queueSettings({ themePreset: 'color', themeColor: hex });
+        // A newly picked background sets the accent to auto so the accent
+        // always belongs to the chosen colour scheme (it can be overridden
+        // afterwards from the accent row).
+        await queueSettings({ themePreset: 'color', themeColor: hex, themeAccent: 'auto' });
         syncBgControls();
         uiBlip('save');
         toast('Background colour: ' + hex);
@@ -3750,9 +3948,9 @@ function buildBgPresets() {
     b.addEventListener('click', async () => {
       document.querySelectorAll('#bgPresets .swatch').forEach((x) => x.classList.toggle('on', x === b));
       try {
-        const j = await queueSettings({ themePreset: id });
+        const j = await queueSettings({ themePreset: id, themeAccent: 'auto' });
         if (state && state.settings) syncBgControls();
-        if (j) toast('Background: ' + p.label);
+        if (j) toast('Background: ' + p.label + ' — accent follows');
       } catch (e) { toast(e.message, true); syncBgControls(); }
     });
     box.appendChild(b);
@@ -3852,12 +4050,14 @@ function closeSettings() { setModalOpen = false; $('#setOverlay').classList.remo
 
 $('#settingsBtn').addEventListener('click', openSettings);
 $('#setCancel').addEventListener('click', closeSettings);
+if ($('#setClose')) $('#setClose').addEventListener('click', closeSettings);
 $('#setOverlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#setOverlay')) closeSettings(); });
 
 $('#bgDim').addEventListener('input', () => {
   const v = Number($('#bgDim').value);
   document.documentElement.style.setProperty('--room-dim', String(v / 100));
   $('#bgDimOut').textContent = v + '%';
+  rangePct($('#bgDim'));
 });
 $('#bgDim').addEventListener('change', async () => {
   const v = Number($('#bgDim').value);
@@ -3867,6 +4067,7 @@ $('#bgBlur').addEventListener('input', () => {
   const v = Number($('#bgBlur').value);
   document.documentElement.style.setProperty('--room-blur', v + 'px');
   $('#bgBlurOut').textContent = v + 'px';
+  rangePct($('#bgBlur'));
 });
 $('#bgBlur').addEventListener('change', async () => {
   const v = Number($('#bgBlur').value);
@@ -3878,13 +4079,21 @@ $('#bgColorApply').addEventListener('click', async () => {
   const v = $('#bgColor').value;
   if (!HEX_RE.test(v)) { toast('Pick a colour first.', true); return; }
   try {
-    await queueSettings({ themePreset: 'color', themeColor: v.toLowerCase() });
+    await queueSettings({ themePreset: 'color', themeColor: v.toLowerCase(), themeAccent: 'auto' });
     syncBgControls();
     uiBlip('save');
-    toast('Background colour updated');
+    toast('Background colour updated — accent follows');
   } catch (e) { toast(e.message, true); syncBgControls(); }
 });
 
+$('#sDownloadDefault').addEventListener('click', () => {
+  const el = $('#sDownloadDir');
+  if (el) { el.value = ''; el.focus(); }
+  toast('Empty folder = your regular Downloads folder (click Save to apply)');
+});
+$('#sDownloadDir').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter') { ev.preventDefault(); $('#saveSettings').click(); }
+});
 $('#sDownloadOpen').addEventListener('click', async () => {
   try {
     const j = await api('POST', '/api/download/open');

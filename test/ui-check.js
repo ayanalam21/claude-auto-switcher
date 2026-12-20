@@ -9,6 +9,7 @@ const cdp = require('../src/cdp');
 const ROOT = path.join(__dirname, '..');
 const DATA = path.join(os.tmpdir(), 'switcher-ui-data-' + Date.now());
 const PROFILE = path.join(os.tmpdir(), 'switcher-ui-profile-' + Date.now());
+const DL_DIR = path.join(os.tmpdir(), 'switcher-ui-dl-' + Date.now());
 const PORT = 8795;
 const DEBUG = 9456;
 
@@ -30,7 +31,7 @@ const conversation = {
     { id: 'm5', role: 'assistant', text: 'Done. The upload route now streams the file, returns { error } JSON on every failure path, and aborts the S3 upload when the request closes.', ts: Date.now() - 180000, accountName: 'Backup', streaming: false },
   ],
 };
-const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, handoffChars: 30000, currentId: A1 };
+const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, handoffChars: 30000, currentId: A1, downloadDir: DL_DIR, uiSounds: false, doneSound: 'off' };
 
 (async () => {
   fs.mkdirSync(DATA, { recursive: true });
@@ -171,6 +172,90 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     await cdp.sleep(300);
     console.log('Attachment render checks OK');
 
+    // Downloads: reply with code blocks, an HTML page, markdown file links and a
+    // raw URL gets one-click chips plus a "Download reply" button, and clicking
+    // them saves the real files into the configured download folder.
+    const replyText = [
+      'Here is everything you asked for.',
+      '',
+      '```js',
+      'console.log("hi from claude");',
+      '```',
+      '',
+      '```',
+      '<!doctype html><html><body><h1>Standalone page</h1></body></html>',
+      '```',
+      '',
+      'Grab [notes.pdf](' + base + '/api/ping) or [clip.mp4](' + base + '/api/ping?clip=1).',
+      'Direct link: ' + base + '/archive.zip',
+    ].join('\n');
+    const st3 = JSON.parse(JSON.stringify(st2));
+    st3.conversation = [
+      { id: 'm_dl_u', role: 'user', text: 'make me files', ts: Date.now() },
+      { id: 'm_dl_a', role: 'assistant', text: replyText, ts: Date.now(), accountName: 'Main' },
+    ];
+    const inj3 = await call('Runtime.evaluate', { expression: `(function(){ window.__holdState = true; window.__origOnState(${JSON.stringify(st3)}); })()` });
+    if (inj3.exceptionDetails) throw new Error('download state injection failed');
+    await cdp.sleep(900);
+    const dlUi = JSON.parse(await evalIn(`JSON.stringify({
+      chips: Array.from(document.querySelectorAll('#thread .dl-chip')).map((b) => b.textContent.trim()),
+      replyBtn: Array.from(document.querySelectorAll('#thread .reply-dl')).map((b) => b.textContent.trim()),
+      msgCount: document.querySelectorAll('#thread .msg').length,
+    })`));
+    console.log('download ui:', JSON.stringify(dlUi));
+    const wantChips = ['claude-code-1.js', 'claude-page-2.html', 'notes.pdf', 'clip.mp4', 'archive.zip'];
+    if (dlUi.chips.join('|') !== wantChips.join('|')) throw new Error('download chips mismatch: ' + JSON.stringify(dlUi.chips));
+    if (dlUi.replyBtn.length !== 1 || dlUi.replyBtn[0] !== 'Download reply') throw new Error('reply download button missing');
+    await shot('switcher-downloads.png');
+    // Click every chip + the reply button, waiting for each toast to say it saved.
+    const clickAndWait = async (selector, needle) => {
+      const before = await evalIn('document.querySelector("#toast").textContent');
+      await evalIn(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      let t = null;
+      for (let i = 0; i < 50; i++) {
+        await cdp.sleep(100);
+        const now = JSON.parse(await evalIn('JSON.stringify({ t: document.querySelector("#toast").textContent, err: document.querySelector("#toast").classList.contains("err") })'));
+        if (now.t !== before || now.err) { t = now; break; }
+        if (!before && now.t) { t = now; break; }
+      }
+      if (!t) throw new Error('no toast after clicking ' + selector);
+      if (t.err && needle && t.t.indexOf(needle) < 0) throw new Error('download failed for ' + selector + ': ' + t.t);
+      if (needle && t.t.indexOf(needle) < 0) throw new Error('unexpected toast for ' + selector + ': ' + t.t);
+      if (/could not|failed|error|too large/i.test(t.t)) throw new Error('download error for ' + selector + ': ' + t.t);
+      await cdp.sleep(350);
+    };
+    await clickAndWait('#thread .dl-chip', 'claude-code-1.js');
+    await evalIn(`document.querySelectorAll('#thread .dl-chip')[1].click()`);
+    await cdp.sleep(700);
+    await evalIn(`document.querySelectorAll('#thread .dl-chip')[2].click()`);
+    await cdp.sleep(700);
+    await evalIn(`document.querySelectorAll('#thread .dl-chip')[3].click()`);
+    await cdp.sleep(700);
+    await evalIn(`document.querySelector('#thread .reply-dl').click()`);
+    await cdp.sleep(900);
+    const dlFiles = fs.existsSync(DL_DIR) ? fs.readdirSync(DL_DIR).sort() : [];
+    console.log('saved downloads:', JSON.stringify(dlFiles));
+    const expectFiles = ['claude-code-1.js', 'claude-page-2.html', 'claude-reply.txt', 'clip.mp4', 'notes.pdf'];
+    for (const f of expectFiles) {
+      if (!dlFiles.includes(f)) throw new Error('missing downloaded file: ' + f + ' (have ' + dlFiles.join(', ') + ')');
+    }
+    const jsSaved = fs.readFileSync(path.join(DL_DIR, 'claude-code-1.js'), 'utf8');
+    if (jsSaved !== 'console.log("hi from claude");') throw new Error('code file content wrong: ' + jsSaved);
+    const htmlSaved = fs.readFileSync(path.join(DL_DIR, 'claude-page-2.html'), 'utf8');
+    if (!htmlSaved.includes('Standalone page') || !htmlSaved.startsWith('<!doctype html>')) throw new Error('html file content wrong');
+    const replySaved = fs.readFileSync(path.join(DL_DIR, 'claude-reply.txt'), 'utf8');
+    if (replySaved !== replyText) throw new Error('reply file content wrong');
+    const pdfSaved = fs.readFileSync(path.join(DL_DIR, 'notes.pdf'), 'utf8');
+    if (!/"app"/.test(pdfSaved)) throw new Error('url file content wrong: ' + pdfSaved.slice(0, 80));
+    // Second click of a code chip must not overwrite the first file.
+    await evalIn(`document.querySelectorAll('#thread .dl-chip')[0].click()`);
+    await cdp.sleep(800);
+    const dlFiles2 = fs.readdirSync(DL_DIR).sort();
+    if (dlFiles2.filter((f) => /^claude-code-1( \(\d+\))?\.js$/.test(f)).length !== 2) throw new Error('chip re-download did not save a numbered copy: ' + dlFiles2.join(', '));
+    await call('Runtime.evaluate', { expression: `window.__holdState = false; onState(${JSON.stringify(st2)})` });
+    await cdp.sleep(300);
+    console.log('Downloads checks OK');
+
     // open settings modal
     await evalIn('document.querySelector("#settingsBtn").click()');
     await cdp.sleep(300);
@@ -207,7 +292,7 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     try { if (port) await cdp.closeBrowser(port); } catch (e) { /* ignore */ }
     try { srv.kill(); } catch (e) { /* ignore */ }
     await cdp.sleep(600);
-    for (const d of [DATA, PROFILE]) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); } catch (e) { /* ignore */ } }
+    for (const d of [DATA, PROFILE, DL_DIR]) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); } catch (e) { /* ignore */ } }
     setTimeout(() => process.exit(process.exitCode || 0), 200);
   }
 })();

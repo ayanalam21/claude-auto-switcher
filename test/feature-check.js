@@ -1,0 +1,174 @@
+'use strict';
+// Focused regression check for: v5 theme migration + accent handling, custom
+// download folder + all download paths, and the new settings fields.
+// Run: node test/feature-check.js
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const PORT = 8793;
+const FIX_PORT = 8792;
+const BASE = `http://127.0.0.1:${PORT}`;
+const DATA = path.join(os.tmpdir(), 'switcher-feature-data-' + Date.now());
+const DL_DIR = path.join(os.tmpdir(), 'switcher-feature-dl-' + Date.now());
+fs.mkdirSync(DATA, { recursive: true });
+
+let failures = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('ok  - ' + name);
+  else { failures++; console.log('FAIL- ' + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra).slice(0, 400) : '')); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function api(pathname, method = 'GET', body, headers) {
+  const opt = { method, headers: headers || {} };
+  if (body !== undefined) {
+    if (Buffer.isBuffer(body)) opt.body = body;
+    else { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+  }
+  const r = await fetch(BASE + pathname, opt);
+  let j = null;
+  try { j = await r.json(); } catch { /* ignore */ }
+  return { status: r.status, j };
+}
+
+(async () => {
+  // ---- fixtures: old dead-mall config with stuck accent + custom colour
+  const A1 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const A2 = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  fs.writeFileSync(path.join(DATA, 'accounts.json'), JSON.stringify([
+    { Id: A1, Name: 'Main', Email: 'main@example.com', Type: 'claude', CreatedAt: new Date().toISOString(), Status: 'ready' },
+    { Id: A2, Name: 'Backup', Email: 'backup@example.com', Type: 'google', CreatedAt: new Date().toISOString(), Status: 'limited', LimitedUntil: '2099-01-01T00:00:00Z' },
+  ]));
+  fs.writeFileSync(path.join(DATA, 'switcher-config.json'), JSON.stringify({
+    autoSwitch: false, themePreset: 'deadmall', themeColor: '#dd3131', themeAccent: '#e0a05a',
+    themeDim: 0, themeBlur: 5, currentId: A1, themeVersion: 3,
+  }));
+  fs.writeFileSync(path.join(DATA, 'conversation.json'), JSON.stringify({ messages: [] }));
+  fs.writeFileSync(path.join(DATA, 'chat-history.json'), '[]');
+
+  // ---- fixture file server
+  const VIDEO_BYTES = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(120000, 7)]);
+  const HTML_BYTES = Buffer.from('<!doctype html><title>Fixture page</title><h1>Hello from fixture</h1>', 'utf8');
+  const fix = http.createServer((req, res) => {
+    const u = new URL(req.url, `http://127.0.0.1:${FIX_PORT}`);
+    if (u.pathname === '/video.mp4') {
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': VIDEO_BYTES.length });
+      return res.end(VIDEO_BYTES);
+    }
+    if (u.pathname === '/page') {
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="cool page.html"' });
+      return res.end(HTML_BYTES);
+    }
+    if (u.pathname === '/bare') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      return res.end('bare body');
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('nope');
+  });
+  await new Promise((r) => fix.listen(FIX_PORT, '127.0.0.1', r));
+
+  const child = spawn(process.execPath, ['src/main.js', '--no-shell'], {
+    cwd: ROOT, env: { ...process.env, SWITCHER_PORT: String(PORT), SWITCHER_DATA_DIR: DATA }, stdio: 'ignore',
+  });
+  try {
+    let up = false;
+    for (let i = 0; i < 60 && !up; i++) {
+      try { const r = await fetch(BASE + '/api/ping'); up = r.ok; } catch { /* wait */ }
+      if (!up) await sleep(200);
+    }
+    if (!up) throw new Error('server did not start');
+
+    // ---- 1. migration v5
+    let st = (await api('/api/state')).j;
+    const s0 = st.settings;
+    check('migration: legacy room resets to clean white', s0.themePreset === 'white', s0.themePreset);
+    check('migration: stuck preset accent becomes auto', s0.themeAccent === 'auto', s0.themeAccent);
+    check('migration: remembered custom colour kept', s0.themeColor === '#dd3131', s0.themeColor);
+    check('migration: blur/dim reset to clean', s0.themeBlur === 0 && s0.themeDim === 0, [s0.themeBlur, s0.themeDim]);
+    check('migration: version persisted on disk', JSON.parse(fs.readFileSync(path.join(DATA, 'switcher-config.json'), 'utf8')).themeVersion === 5);
+    check('defaults: autoContinue + handoffSaveFile + sounds on', s0.autoContinue === true && s0.handoffSaveFile === true && s0.uiSounds !== false, s0);
+
+    // ---- 2. settings round-trips + accent behaviour
+    let r = await api('/api/settings', 'POST', { themePreset: 'color', themeColor: '#16324a', themeAccent: 'auto' });
+    check('settings: custom bg saved', r.status === 200 && r.j.settings.themePreset === 'color' && r.j.settings.themeColor === '#16324a', r.j);
+    r = await api('/api/settings', 'POST', { themeAccent: '#94b3d6' });
+    check('settings: explicit accent sticks', r.j.settings.themeAccent === '#94b3d6', r.j.settings.themeAccent);
+    r = await api('/api/settings', 'POST', { themePreset: 'white', themeAccent: 'auto' });
+    check('settings: switching scheme with auto clears accent', r.j.settings.themePreset === 'white' && r.j.settings.themeAccent === 'auto', r.j.settings);
+    r = await api('/api/settings', 'POST', { autoContinue: false });
+    check('settings: autoContinue false saved', r.j.settings.autoContinue === false, r.j.settings.autoContinue);
+    r = await api('/api/settings', 'POST', { autoContinue: true, handoffSaveFile: false });
+    check('settings: handoffSaveFile false saved', r.j.settings.autoContinue === true && r.j.settings.handoffSaveFile === false, r.j.settings);
+    r = await api('/api/settings', 'POST', { handoffSaveFile: true, downloadDir: DL_DIR });
+    check('settings: downloadDir resolved', r.j.settings.downloadDir === DL_DIR && path.resolve(r.j.settings.downloadDirResolved) === path.resolve(DL_DIR), r.j.settings);
+    const envDir = '%TEMP%\\switcher-env-dl';
+    r = await api('/api/settings', 'POST', { downloadDir: envDir });
+    check('settings: %TEMP% expands', path.resolve(r.j.settings.downloadDirResolved) === path.resolve(process.env.TEMP, 'switcher-env-dl'), r.j.settings.downloadDirResolved);
+    r = await api('/api/settings', 'POST', { downloadDir: DL_DIR });
+    const disk = JSON.parse(fs.readFileSync(path.join(DATA, 'switcher-config.json'), 'utf8'));
+    check('settings: file persisted', disk.downloadDir === DL_DIR && disk.themePreset === 'white' && disk.themeVersion === 5, disk);
+
+    // ---- 3. download API: text (with unique naming)
+    r = await api('/api/download', 'POST', { text: 'print("hi")\n', name: 'claude-code-1.py' });
+    check('download text saved', r.status === 200 && r.j.ok && fs.existsSync(r.j.path), r.j);
+    const textTarget = r.j.path;
+    const firstSize = fs.statSync(textTarget).size;
+    r = await api('/api/download', 'POST', { text: 'print("hi")\n', name: 'claude-code-1.py' });
+    check('download duplicate gets (1) name, original intact', r.status === 200 && r.j.name === 'claude-code-1 (1).py' && fs.statSync(textTarget).size === firstSize, r.j);
+
+    // ---- 4. download API: url (streaming to disk, header filename, mime)
+    r = await api('/api/download', 'POST', { url: `http://127.0.0.1:${FIX_PORT}/video.mp4`, name: 'video.mp4' });
+    check('download url video saved intact', r.status === 200 && r.j.ok && fs.readFileSync(r.j.path).equals(VIDEO_BYTES), r.j);
+    check('download leaves no .part file', !fs.existsSync(r.j.path + '.part'));
+    r = await api('/api/download', 'POST', { url: `http://127.0.0.1:${FIX_PORT}/page` });
+    check('download url takes content-disposition filename', r.status === 200 && r.j.name === 'cool page.html' && fs.readFileSync(r.j.path).equals(HTML_BYTES), r.j);
+    r = await api('/api/download', 'POST', { url: `http://127.0.0.1:${FIX_PORT}/bare` });
+    check('download url infers name + .txt from mime', r.status === 200 && /^bare( \(\d+\))?\.txt$/.test(r.j.name), r.j);
+    r = await api('/api/download', 'POST', { url: `http://127.0.0.1:${FIX_PORT}/missing.mp4`, name: 'x.mp4' });
+    check('download url http error -> 502, no file', r.status === 502 && !fs.existsSync(path.join(DL_DIR, 'x.mp4')), r);
+    r = await api('/api/download', 'POST', { url: 'ftp://example.com/x.zip' });
+    check('download rejects non-http protocol', r.status === 400, r);
+
+    // ---- 5. download API: uploaded attachment
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    let ur = await api('/api/uploads?name=shot.png&type=image%2Fpng', 'POST', png, { 'Content-Type': 'application/octet-stream' });
+    check('upload works', ur.status === 200 && ur.j.ok && ur.j.id, ur);
+    r = await api('/api/download', 'POST', { uploadId: ur.j.id, name: 'shot.png' });
+    check('download attachment saved intact', r.status === 200 && r.j.ok && fs.readFileSync(r.j.path).equals(png), r.j);
+    r = await api('/api/download', 'POST', { uploadId: 'deadbeefdeadbeef' });
+    check('download unknown attachment -> 404', r.status === 404, r);
+
+    // ---- 6. unsafe names stay inside the folder
+    r = await api('/api/download', 'POST', { text: 'x', name: '..\\..\\escape.txt' });
+    check('download name cannot escape folder', r.status === 200 && path.dirname(r.j.path) === DL_DIR, r.j);
+
+    // ---- 7. downloadDir that is actually a file -> clean error, server alive
+    const fileAsDir = path.join(DL_DIR, 'not-a-dir');
+    fs.writeFileSync(fileAsDir, 'x');
+    await api('/api/settings', 'POST', { downloadDir: fileAsDir });
+    r = await api('/api/download', 'POST', { text: 'x', name: 'a.txt' });
+    check('broken download dir returns error JSON', r.status >= 400 && r.j && typeof r.j.error === 'string', r);
+    await api('/api/settings', 'POST', { downloadDir: DL_DIR });
+    check('server still healthy after errors', (await api('/api/ping')).status === 200);
+
+    // ---- 8. UI page markers for the redesign + defaults
+    const html = await (await fetch(BASE + '/')).text();
+    check('ui: settings studio markup present', html.includes('settings-modal') && html.includes('set-badge') && html.includes('folder-row') && html.includes('sDownloadDefault') && html.includes('setClose'));
+    check('ui: local page served', (await fetch(BASE + '/local')).status === 200);
+
+    const names = fs.readdirSync(DL_DIR).sort();
+    console.log('files saved in download dir:', names.join(', '));
+  } finally {
+    try { child.kill(); } catch { /* ignore */ }
+    try { fix.close(); } catch { /* ignore */ }
+    await sleep(400);
+    try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* ignore */ }
+    try { fs.rmSync(DL_DIR, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+  console.log(failures ? `FEATURE CHECK FAILED (${failures})` : 'FEATURE CHECK OK');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error('FEATURE CHECK CRASH', e); try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* ignore */ } process.exit(1); });

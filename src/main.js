@@ -21,7 +21,7 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
@@ -48,7 +48,8 @@ let history = [];
 try { const h=JSON.parse(fs.readFileSync(historyFile,'utf8').replace(/^\uFEFF/,'')); if(Array.isArray(h)) history=h; } catch {}
 function archiveChat() {
   const msgs = conversation.messages;
-  if (!msgs.length) return;
+  // System-only notes ("Switched to ...") aren't a chat worth saving.
+  if (!msgs.some((m) => m.role === 'user' || m.role === 'assistant')) return;
   const first = msgs.find((m) => m.role === 'user');
   const title = ((first && first.text) || 'Chat with attachment').slice(0, 70);
   const stored = msgs.map((m) => ({ ...m, streaming: false }));
@@ -740,11 +741,14 @@ async function switchAwayFrom(deadAcc, det) {
       setCurrent(next.Id);
       runtime.lastDeadName = deadAcc.Name;
       const why = det.state === 'limited' ? `${deadAcc.Name} is out of usage` : `${deadAcc.Name} needs a re-login`;
-      addSystem(`Switched to ${next.Name} — ${why}. The conversation carries over with your next message.`);
-      log(`Switched to ${next.Name}.`);
       // Idle switch (no unanswered message waiting): automatically open a new chat
       // on the next account and seed it with the handoff so the thread continues.
-      if (!pendingUserMessage() && settings.autoContinue) scheduleAutoContinue(next, deadAcc.Name);
+      const auto = !pendingUserMessage() && settings.autoContinue;
+      addSystem(`Switched to ${next.Name} — ${why}.` + (auto
+        ? ' Carrying the conversation over to a fresh chat…'
+        : ' The conversation carries over with your next message.'));
+      log(`Switched to ${next.Name}.`);
+      if (auto) scheduleAutoContinue(next, deadAcc.Name);
       return true;
     }
   } finally {
@@ -804,9 +808,18 @@ async function maybeRetryTurn() {
   runTurn().catch((e) => log('runTurn crashed: ' + e.message, 'error'));
 }
 
+function cancelAutoContinue() {
+  runtime.primeGen = (runtime.primeGen || 0) + 1;
+  clearTimeout(runtime.primeTimer);
+  runtime.primeTimer = null;
+}
+
 function scheduleAutoContinue(acc, deadName) {
   clearTimeout(runtime.primeTimer);
+  const gen = runtime.primeGen = (runtime.primeGen || 0) + 1;
   runtime.primeTimer = setTimeout(() => {
+    runtime.primeTimer = null;
+    if (runtime.primeGen !== gen) return;
     primeConversation(acc.Id, deadName).catch((e) => log('Auto-continue failed: ' + (e && e.message ? e.message : e), 'error'));
   }, 700);
 }
@@ -816,6 +829,7 @@ function scheduleAutoContinue(acc, deadName) {
  * with the handoff prompt so the conversation keeps going without the user typing.
  */
 async function primeConversation(accId, deadName) {
+  if (!settings.autoContinue) return;
   const cur = findAccount(accId);
   if (!cur || currentId !== accId) return;
   if (runtime.generating || runtime.switching || runtime.resetting) return;
@@ -886,6 +900,7 @@ async function primeConversation(accId, deadName) {
       addSystem(`Could not continue the conversation on ${cur.Name}: ${typed.reason}`);
       return;
     }
+    addSystem(`Conversation carried over to ${cur.Name} in a fresh chat — keep going.`);
     const asst = { id: newMsgId('m'), role: 'assistant', text: '', ts: Date.now(), streaming: true, accountName: cur.Name };
     conversation.messages.push(asst);
     broadcast();
@@ -901,7 +916,6 @@ async function primeConversation(accId, deadName) {
       const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
       runtime.synced = { accountId: cur.Id, count: knownCount };
       if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
-      addSystem(`Conversation carried over to ${cur.Name} in a fresh chat — keep going.`);
       return;
     }
     if (stream.aborted) {
@@ -1816,6 +1830,7 @@ async function handleApi(req, res, url) {
     }
     const i = history.findIndex((c) => c.id === (body && body.id));
     if (i < 0) return sendJson(res, 404, { error: 'Chat not found.' });
+    cancelAutoContinue();
     const selected = history[i];
     // Store whatever chat is open now (updating its own entry) without removing
     // the chat the user clicked: it stays in the list until they press New chat.
@@ -1876,6 +1891,7 @@ async function handleApi(req, res, url) {
     saveHistory();
     if (wasCurrent) {
       // The open chat was deleted: close it and start fresh, like New chat.
+      cancelAutoContinue();
       runtime.currentChatId = null;
       runtime.resetting = 'new';
       try {
@@ -1910,6 +1926,7 @@ async function handleApi(req, res, url) {
     if (runtime.generating || runtime.switching || runtime.resetting) {
       return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — one moment…' : 'Wait for the current reply to finish first.' });
     }
+    cancelAutoContinue();
     const hadMessages = conversation.messages.some((m) => m.role === 'user' || m.role === 'assistant');
     if (hadMessages) archiveChat();
     saveHistory();
@@ -1974,15 +1991,20 @@ async function handleApi(req, res, url) {
         if (!/^https?:$/.test(u.protocol)) return sendJson(res, 400, { error: 'Only http and https links can be downloaded.' });
         let r = null;
         try {
-          r = await fetch(u.href, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher' } });
+          r = await fetch(u.href, {
+            redirect: 'follow',
+            signal: AbortSignal.timeout(600000),
+            headers: { 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher' },
+          });
         } catch (e) {
           return sendJson(res, 502, { error: 'Could not fetch that link: ' + e.message });
         }
         if (!r.ok) return sendJson(res, 502, { error: 'The link returned HTTP ' + r.status + '.' });
         const len = Number(r.headers.get('content-length'));
-        if (Number.isFinite(len) && len > MAX_UPLOAD_BYTES) return sendJson(res, 413, { error: 'That file is too large (500 MB max).' });
-        const buf = Buffer.from(await r.arrayBuffer());
-        if (buf.length > MAX_UPLOAD_BYTES) return sendJson(res, 413, { error: 'That file is too large (500 MB max).' });
+        if (Number.isFinite(len) && len > MAX_UPLOAD_BYTES) {
+          try { if (r.body) await r.body.cancel(); } catch { /* ignore */ }
+          return sendJson(res, 413, { error: 'That file is too large (500 MB max).' });
+        }
         let name = typeof body.name === 'string' ? body.name.trim() : '';
         if (!name) {
           const cd = r.headers.get('content-disposition') || '';
@@ -1993,9 +2015,36 @@ async function handleApi(req, res, url) {
         if (!extOf(name)) { const ext = extFromMime(r.headers.get('content-type')); if (ext) name += '.' + ext; }
         fs.mkdirSync(dir, { recursive: true });
         const target = uniqueFilePath(dir, name);
-        fs.writeFileSync(target, buf);
+        // Stream straight to disk (.part then rename) so even large videos never
+        // sit in memory and a failed/stopped download never leaves a half file
+        // posing as a finished download.
+        const part = target + '.part';
+        let size = 0;
+        let fd = null;
+        try {
+          fd = fs.openSync(part, 'w');
+          if (r.body) {
+            for await (const chunk of r.body) {
+              const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+              size += buf.length;
+              if (size > MAX_UPLOAD_BYTES) {
+                const err = new Error('That file is too large (500 MB max).');
+                err.httpStatus = 413;
+                throw err;
+              }
+              fs.writeSync(fd, buf);
+            }
+          }
+          fs.closeSync(fd); fd = null;
+          fs.renameSync(part, target);
+        } catch (e) {
+          if (fd != null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+          try { fs.rmSync(part, { force: true }); } catch { /* ignore */ }
+          if (e && e.httpStatus) return sendJson(res, e.httpStatus, { error: e.message });
+          return sendJson(res, 502, { error: 'Download failed: ' + (e && e.message ? e.message : e) });
+        }
         log(`Saved ${path.basename(target)} to ${dir}`);
-        return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size: buf.length });
+        return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size });
       }
       return sendJson(res, 400, { error: 'Nothing to download.' });
     } catch (e) {
@@ -2041,6 +2090,7 @@ async function handleApi(req, res, url) {
     if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
     const merged = { ...settings, ...body, currentId: settings.currentId };
     settings = store.normalizeSettings(merged);
+    if (body.autoContinue === false) cancelAutoContinue();
     saveSettings();
     log('Settings saved.');
     broadcast();

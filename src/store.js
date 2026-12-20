@@ -18,7 +18,15 @@ const THEMES_DIR = path.join(DATA_DIR, 'themes');
 // own background.
 const THEME_PRESETS = ['white', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs', 'color', 'image'];
 const DEFAULT_THEME_COLOR = '#ffffff';
-const THEME_VERSION = 4;
+const THEME_VERSION = 5;
+// Accent colours that belonged to the old room presets (or the old Claude
+// default). If one of these is sitting in an explicit themeAccent it was an
+// inherited preset colour, not a deliberate pick, so migration clears it and
+// lets the accent follow the background again.
+const LEGACY_ACCENTS = new Set([
+  '#d97757', '#e3c58f', '#94b3d6', '#9cc09b', '#d99aa8', '#8fb3a8', '#82b6c9',
+  '#cdb385', '#e0a05a', '#a7bccb', '#d6c97a', '#b3a4d6', '#e58f9d', '#c59bf0',
+]);
 function defaultDownloadDir() {
   return path.join(os.homedir() || process.env.USERPROFILE || '.', 'Downloads');
 }
@@ -115,13 +123,19 @@ function saveAccounts(accounts) {
 function normalizeSettings(raw) {
   const base = readJson(SETTINGS_FILE, {});
   const s = { ...DEFAULT_SETTINGS, ...(base && typeof base === 'object' ? base : {}), ...(raw && typeof raw === 'object' ? raw : {}) };
-  // One-time migrations. Version 4 makes the clean white theme the default and
-  // moves anyone still on the old built-in Claude/sunset default over to it.
-  // Explicit custom colours, images and accents are kept; they can still pick
-  // the Claude look again from Settings.
+  // One-time migrations. Version 4 made the clean white theme the default and
+  // moved anyone still on the old built-in Claude/sunset default over to it.
+  // Version 5 goes further: legacy room presets (deadmall, overcast, hall,
+  // pool, ...), the Claude/sunset default and explicit accents that were just
+  // inherited preset colours are all reset to the clean white default with a
+  // neutral automatic accent, so nothing stays stuck on the old sunset orange.
+  // Accents the user really chose (anything outside the old preset palette)
+  // and custom background images stay as they are.
   const storedVersion = Number((base && typeof base === 'object' && base.themeVersion) || 0);
   if (storedVersion < THEME_VERSION) {
     const legacyRooms = ['hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs'];
+    const accentKey = String(s.themeAccent || '').toLowerCase();
+    const accentWasPresetDefault = LEGACY_ACCENTS.has(accentKey);
     if (storedVersion < 3) {
       if (legacyRooms.includes(s.themePreset)) {
         s.themePreset = 'claude';
@@ -138,6 +152,30 @@ function normalizeSettings(raw) {
         if (s.themeColor === '#262624') s.themeColor = DEFAULT_THEME_COLOR;
         if (String(s.themeAccent || '').toLowerCase() === '#d97757') s.themeAccent = 'auto';
       }
+    }
+    if (storedVersion < 5) {
+      const oldLook = legacyRooms.includes(s.themePreset) || ['claude', 'paper', 'slate', 'moss', 'rose'].includes(s.themePreset);
+      if (oldLook && s.themePreset !== 'image') {
+        // Someone still sitting on an old preset look (or the old dark Claude
+        // room) starts fresh on the clean white default. Explicit custom
+        // backgrounds ('color' / 'image') are left untouched; a custom colour
+        // they picked earlier is remembered as their custom swatch.
+        const colorKey = String(s.themeColor || '').toLowerCase();
+        const presetColors = ['#262624', '#0c1211', '#f6f5f2', '#2b2823', '#1f252d', '#1f2a22', '#2b2126'];
+        const keptCustom = /^#[0-9a-f]{6}$/i.test(colorKey) && !presetColors.includes(colorKey) ? colorKey : '';
+        s.themePreset = DEFAULT_SETTINGS.themePreset;
+        s.themeColor = keptCustom || DEFAULT_THEME_COLOR;
+        s.themeDim = 0;
+        s.themeBlur = 0;
+        s.themeImage = '';
+        s.themeImageName = '';
+        s.themeImageMime = '';
+      }
+      if (accentWasPresetDefault) s.themeAccent = 'auto';
+      if (s.themePreset === 'white' || s.themePreset === 'color') {
+        if (s.themeDim === 30) s.themeDim = 0;
+      }
+      if (s.themePreset === 'white' && String(s.themeColor || '').toLowerCase() === '#f6f5f2') s.themeColor = DEFAULT_THEME_COLOR;
     }
   }
   s.chatsCollapsed = !!s.chatsCollapsed;

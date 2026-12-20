@@ -100,8 +100,9 @@ Message box
       * Background: Clean white (default), Claude warm charcoal + terracotta,
         Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
         custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
-        Custom colours open a built-in colour studio with a wheel, hex field
-        and palette.
+        Custom colours open a built-in colour studio with a hue slider, hex
+        field and palette, and picking a background makes the accent follow it
+        automatically until you choose a different accent.
       * Dim and Blur sliders for the background.
       * Accent, sidebar & logo colour: Auto (picked from the background or
         custom colour), swatches, or your own accent from the colour studio.
@@ -135,10 +136,11 @@ GOOD TO KNOW
   is exposed to the network. The Localhost button opens the custom localhost
   page at http://127.0.0.1:8787/local in your browser.
 - The app reuses accounts and profiles from the old Claude Switcher if present.
-  If you had an old dark-room scene saved (hall, pool, overcast...) it is
-  switched once to the new Claude look on upgrade - all scenes are still in
-  Settings if you want to pick one again. Custom colours, images and accents
-  are kept.
+  On upgrade, anyone still on an old preset look (the old dark Claude room,
+  Dead mall, Pool, Overcast...) starts once on the Clean white default with a
+  neutral accent, so nothing stays stuck on the old sunset orange. Custom
+  background colours, your own images and accents you picked yourself are
+  kept, and every scene is still in Settings if you want it back.
 - Usage limits are read from the claude.ai page text. If a limit banner is
   worded unusually and is not detected, the raw text shows up in the Activity
   log.
