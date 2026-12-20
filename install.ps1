@@ -19,6 +19,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$script:CasNoAnim = [bool]$NoAnim
 
 # Whatever happens (Ctrl+C, failed download, locked file), never leave the
 # console stuck in the animated alternate screen.
@@ -48,6 +49,9 @@ try {
 
 $script:CasEsc      = [string][char]27
 $script:CasAnim     = $false
+$script:CasAltUp    = $false
+$script:CasCancelReg = $false
+$script:CasCancelHandler = $null
 $script:CasUtf8     = $false
 $script:CasEnc      = $null
 $script:CasHasMode  = $false
@@ -57,7 +61,6 @@ $script:CasHeight   = 0
 $script:CasFrame    = 0
 $script:CasTitle    = 'Claude Auto Switcher'
 $script:CasVersion  = ''
-$script:CasStepNow  = ''
 $script:CasNoAnim   = $false
 $script:CasMode     = 'load'
 $script:CasBurstPos = @()
@@ -106,7 +109,6 @@ $script:CasFaceOrder = $null
 $script:CasFaceZ = $null
 $script:CasFaceCol = $null
 $script:CasFaceGlyph = $null
-$script:CasFaceShade = $null
 $script:CasFaceMinX = $null; $script:CasFaceMaxX = $null
 $script:CasFaceMinY = $null; $script:CasFaceMaxY = $null
 $script:CasFont = $null
@@ -139,6 +141,45 @@ public static extern bool SetConsoleMode(System.IntPtr hConsoleHandle, uint dwMo
     }
   } catch {}
   return $false
+}
+
+function Write-CasLeaveAlt {
+  # Leave the alternate screen and make the cursor + wrap visible again.
+  try {
+    if ($script:CasAltUp) {
+      $script:CasAltUp = $false
+      [Console]::Out.Write($script:CasEsc + '[0m' + $script:CasEsc + '[?7h' + $script:CasEsc + '[?25h' + $script:CasEsc + '[?1049l')
+      [Console]::Out.Flush()
+    }
+  } catch {}
+}
+
+function Register-CasCancelGuard {
+  # Ctrl+C stops the pipeline without running finally blocks; restore the
+  # terminal right here so the window is never left blank or cursorless.
+  if ($script:CasCancelReg) { return }
+  try {
+    $script:CasCancelHandler = [ConsoleCancelEventHandler]{
+      param($casSender, $casEvent)
+      try {
+        if ($script:CasAltUp) {
+          $casEsc = [string][char]27
+          [Console]::Out.Write($casEsc + '[0m' + $casEsc + '[?7h' + $casEsc + '[?25h' + $casEsc + '[?1049l')
+          [Console]::Out.Flush()
+          $script:CasAltUp = $false
+        }
+        if ($script:CasHasMode) {
+          try {
+            $casH = [CasNative.Native]::GetStdHandle(-11)
+            [void][CasNative.Native]::SetConsoleMode($casH, $script:CasModeOrig)
+          } catch {}
+          $script:CasHasMode = $false
+        }
+      } catch {}
+    }
+    [Console]::CancelKeyPress += $script:CasCancelHandler
+    $script:CasCancelReg = $true
+  } catch {}
 }
 
 function Restore-CasConsoleMode {
@@ -210,7 +251,6 @@ function Initialize-CasEngine {
   $script:CasFaceZ = New-Object 'double[]' 6
   $script:CasFaceCol = New-Object 'int[]' 6
   $script:CasFaceGlyph = New-Object 'char[]' 6
-  $script:CasFaceShade = New-Object 'double[]' 6
   $script:CasFaceMinX = New-Object 'int[]' 6
   $script:CasFaceMaxX = New-Object 'int[]' 6
   $script:CasFaceMinY = New-Object 'int[]' 6
@@ -223,7 +263,7 @@ function Initialize-CasEngine {
     @(103, 232, 249), @(59, 130, 246), @(167, 139, 250),
     @(240, 171, 252), @(224, 242, 254), @(99, 102, 241)
   )
-  $script:CasRamp = @([char]0x2581, [char]0x2582, [char]0x2583, [char]0x2584, [char]0x2585, [char]0x2586, [char]0x2587, [char]0x2588)
+  # Glyph ramp is chosen by Set-CasGlyphs (UTF-8 vs ASCII fallback).
   # Precomputed progress-bar fill gradient (cyan -> violet -> pink), 64 steps.
   $ramp = New-Object 'int[]' 64
   for ($i = 0; $i -lt 64; $i++) {
@@ -281,25 +321,6 @@ function Clear-CasGrid {
   if ($null -eq $script:CasCh) { return }
   [Array]::Clear($script:CasCh, 0, $script:CasCh.Length)
   [Array]::Clear($script:CasCol, 0, $script:CasCol.Length)
-}
-
-function Set-CasCell {
-  param([int]$X, [int]$Y, [string]$Ch, [int]$Rgb)
-  if ($Y -lt 0 -or $Y -ge $script:CasHeight -or $X -lt 0 -or $X -ge $script:CasWidth) { return }
-  if ([string]::IsNullOrEmpty($Ch)) { return }
-  $i = $Y * $script:CasWidth + $X
-  $script:CasCh[$i] = [char]$Ch[0]
-  $script:CasCol[$i] = [int]$Rgb
-}
-
-function Set-CasCellSoft {
-  param([int]$X, [int]$Y, [string]$Ch, [int]$Rgb)
-  if ($Y -lt 0 -or $Y -ge $script:CasHeight -or $X -lt 0 -or $X -ge $script:CasWidth) { return }
-  if ([string]::IsNullOrEmpty($Ch)) { return }
-  $i = $Y * $script:CasWidth + $X
-  if ($script:CasCh[$i] -ne $script:CasZero) { return }
-  $script:CasCh[$i] = [char]$Ch[0]
-  $script:CasCol[$i] = [int]$Rgb
 }
 
 function Draw-CasText {
@@ -373,7 +394,13 @@ function Test-CasResize {
     $nh = [Console]::WindowHeight
     if ($nw -gt 0 -and $nh -gt 0 -and ($nw -ne $script:CasWidth -or $nh -ne $script:CasHeight)) {
       if ($nw -lt 46 -or $nh -lt 14) { Stop-CasAnimation; return $false }
+      $wasMode = $script:CasMode
       Initialize-CasGrid -Width $nw -Height $nh
+      if ($wasMode -eq 'celebrate' -or $wasMode -eq 'ready') {
+        # Recompute burst origins + confetti for the new size.
+        $script:CasMode = $wasMode
+        Initialize-CasCelebration
+      }
     }
     return $true
   } catch { return $true }
@@ -389,7 +416,7 @@ function Blit-CasGrid {
   $ch = $script:CasCh; $col = $script:CasCol; $zero = $script:CasZero
   $curFg = -1
   $defaultFg = Cas-Pack 208 218 246
-  $celebrating = ($script:CasMode -eq 'celebrate' -or $script:CasMode -eq 'finale')
+  $celebrating = ($script:CasMode -eq 'celebrate')
   $t = $script:CasFrame * 0.045
   for ($y = 0; $y -lt $h; $y++) {
     $v = $y / [double][Math]::Max(1, $h - 1)
@@ -680,7 +707,7 @@ function Render-CasCube {
   $lx = -0.38; $ly = 0.62; $lz = 0.69
   $faceV = $script:CasFaceV; $faceC = $script:CasFaceC
   $faceZ = $script:CasFaceZ; $faceCol = $script:CasFaceCol
-  $faceG = $script:CasFaceGlyph; $faceS = $script:CasFaceShade
+  $faceG = $script:CasFaceGlyph
   $minXs = $script:CasFaceMinX; $maxXs = $script:CasFaceMaxX
   $minYs = $script:CasFaceMinY; $maxYs = $script:CasFaceMaxY
   $w = $script:CasWidth; $h = $script:CasHeight
@@ -707,7 +734,6 @@ function Render-CasCube {
     $fc = $faceC[$fi]
     $faceCol[$fi] = Cas-Pack ([int]($fc[0] * $bright + 255 * $spec)) ([int]($fc[1] * $bright + 255 * $spec)) ([int]($fc[2] * $bright + 255 * $spec))
     $shade = $bright + $spec
-    $faceS[$fi] = $shade
     $g = $full
     if ($shade -lt 0.80) { $g = $darkG }
     if ($shade -lt 0.66) { $g = $medG }
@@ -1317,7 +1343,7 @@ function Show-CasPanel {
     $w = $script:CasWidth; $h = $script:CasHeight
     Clear-CasGrid
     $mode = $script:CasMode
-    $celebrating = ($mode -eq 'celebrate' -or $mode -eq 'finale' -or $mode -eq 'ready')
+    $celebrating = ($mode -eq 'celebrate' -or $mode -eq 'ready')
     $celeF = $script:CasCeleFrame
     $cx = [int][Math]::Floor($w / 2); $cy = $script:CasCy; $size = $script:CasSize
     Draw-CasSky
@@ -1462,11 +1488,13 @@ function Start-CasAnimation {
     $script:CasParts = @(); $script:CasPartsB = @(); $script:CasPartsC = @()
     $script:CasConfetti = @(); $script:CasBurstPos = @()
     $script:CasMileFrame = -1
+    Register-CasCancelGuard
+    $script:CasAltUp = $true
     [Console]::Out.Write($script:CasEsc + '[?1049h' + $script:CasEsc + '[2J' + $script:CasEsc + '[?25l' + $script:CasEsc + '[?7l')
     [Console]::Out.Flush()
     return $true
   } catch {
-    try { [Console]::Out.Write($script:CasEsc + '[0m' + $script:CasEsc + '[?7h' + $script:CasEsc + '[?25h' + $script:CasEsc + '[?1049l'); [Console]::Out.Flush() } catch {}
+    Write-CasLeaveAlt
     $script:CasAnim = $false
     Restore-CasEncoding
     Restore-CasConsoleMode
@@ -1475,12 +1503,7 @@ function Start-CasAnimation {
 }
 
 function Stop-CasAnimation {
-  try {
-    if ($script:CasAnim) {
-      [Console]::Out.Write($script:CasEsc + '[0m' + $script:CasEsc + '[?7h' + $script:CasEsc + '[?25h' + $script:CasEsc + '[?1049l')
-      [Console]::Out.Flush()
-    }
-  } catch {}
+  Write-CasLeaveAlt
   $script:CasAnim = $false
   $script:CasMode = 'load'
   $script:CasCeleFrame = 0
@@ -1492,7 +1515,7 @@ function Stop-CasAnimation {
 
 function Show-CasChecklist {
   # Install-stage scene: four-step animated checklist + its own progress bar.
-  param([int[]]$States, [int]$Active = -1, [string]$Note = '', [double]$Elapsed = 0)
+  param([int[]]$States, [string]$Note = '', [double]$Elapsed = 0)
   if (-not $script:CasAnim) { return }
   try {
     if (-not (Test-CasResize)) { return }
@@ -1517,8 +1540,13 @@ function Show-CasChecklist {
     $availRows = $availBot - $availTop + 1
     $fullH = $n * 2 + 2
     $compact = $false
+    $framed = $true
     if ($availRows -lt $fullH) { $compact = $true; $fullH = $n + 2 }
-    if ($fullH -gt $availRows) { $fullH = [Math]::Max(3, $availRows) }
+    if ($fullH -gt $availRows) {
+      # Not even room for a compact framed box: drop the frame so every step still shows.
+      $framed = $false
+      $fullH = [Math]::Max($n, [Math]::Min($availRows, $n + 1))
+    }
     $boxY = $availTop + [int][Math]::Floor(($availRows - $fullH) / 2)
     if ($boxY -lt 0) { $boxY = 0 }
     $boxH = $fullH
@@ -1532,30 +1560,42 @@ function Show-CasChecklist {
     }
     $botY = $boxY + $boxH - 1
     $rightX = $boxX + $boxW - 1
-    # Border.
-    for ($x = $boxX + 1; $x -lt $rightX; $x++) {
-      $ch[$boxY * $w + $x] = [char]$horiz; $col[$boxY * $w + $x] = $lineCol
-      $ch[$botY * $w + $x] = [char]$horiz; $col[$botY * $w + $x] = $lineCol
+    # Border (omitted on very short terminals so all four steps fit).
+    if ($framed) {
+      for ($x = $boxX + 1; $x -lt $rightX; $x++) {
+        $ch[$boxY * $w + $x] = [char]$horiz; $col[$boxY * $w + $x] = $lineCol
+        $ch[$botY * $w + $x] = [char]$horiz; $col[$botY * $w + $x] = $lineCol
+      }
+      for ($y = $boxY + 1; $y -lt $botY; $y++) {
+        $ch[$y * $w + $boxX] = [char]$vert; $col[$y * $w + $boxX] = $lineCol
+        $ch[$y * $w + $rightX] = [char]$vert; $col[$y * $w + $rightX] = $lineCol
+      }
+      if ($botY -gt $boxY) {
+        $ch[$boxY * $w + $boxX] = [char]$corner[0]; $col[$boxY * $w + $boxX] = $lineCol
+        $ch[$boxY * $w + $rightX] = [char]$corner[1]; $col[$boxY * $w + $rightX] = $lineCol
+        $ch[$botY * $w + $boxX] = [char]$corner[2]; $col[$botY * $w + $boxX] = $lineCol
+        $ch[$botY * $w + $rightX] = [char]$corner[3]; $col[$botY * $w + $rightX] = $lineCol
+      }
     }
-    for ($y = $boxY + 1; $y -lt $botY; $y++) {
-      $ch[$y * $w + $boxX] = [char]$vert; $col[$y * $w + $boxX] = $lineCol
-      $ch[$y * $w + $rightX] = [char]$vert; $col[$y * $w + $rightX] = $lineCol
-    }
-    if ($botY -gt $boxY) {
-      $ch[$boxY * $w + $boxX] = [char]$corner[0]; $col[$boxY * $w + $boxX] = $lineCol
-      $ch[$boxY * $w + $rightX] = [char]$corner[1]; $col[$boxY * $w + $rightX] = $lineCol
-      $ch[$botY * $w + $boxX] = [char]$corner[2]; $col[$botY * $w + $boxX] = $lineCol
-      $ch[$botY * $w + $rightX] = [char]$corner[3]; $col[$botY * $w + $rightX] = $lineCol
+    $rowFirst = $boxY + 1
+    $rowLast = $botY - 1
+    $safeL = $boxX + 3
+    $safeR = $rightX - 3
+    $stateRight = $rightX - 3
+    if (-not $framed) {
+      $rowFirst = $boxY
+      $rowLast = $botY
+      $safeL = 2
+      $safeR = $rightX - 3
+      $stateRight = $rightX - 1
     }
     $spin = $script:CasSpinChars[[int][Math]::Floor($f / 3) % $script:CasSpinChars.Count]
     $pendingIco = 'o'
     if ($script:CasUtf8) { $pendingIco = [string][char]0x25CB } else { $pendingIco = 'o' }
-    $safeL = $boxX + 3
-    $safeR = $rightX - 3
     for ($i = 0; $i -lt $n; $i++) {
       $st = 0; if ($i -lt $States.Length) { $st = $States[$i] }
-      $ty = $boxY + 1 + $(if ($compact) { $i } else { $i * 2 })
-      if ($ty -ge $botY) { break }
+      $ty = $rowFirst + $(if ($compact) { $i } else { $i * 2 })
+      if ($ty -gt $rowLast) { break }
       $ico = [string]$pendingIco; $icoCol = Cas-Pack 84 100 142
       $labCol = Cas-Pack 128 144 178
       $stateTxt = 'queued'; $stCol = Cas-Pack 84 100 142
@@ -1575,13 +1615,13 @@ function Show-CasChecklist {
       $label = Limit-CasText -Text $label -Max $maxLab
       Draw-CasText -X $safeL -Y $ty -Text $ico -Rgb $icoCol
       Draw-CasText -X ($safeL + 2) -Y $ty -Text $label -Rgb $labCol
-      $stx = $rightX - 3 - $stateTxt.Length
+      $stx = $stateRight - $stateTxt.Length
       if ($stx -gt ($safeL + 2 + $label.Length)) {
         Draw-CasText -X $stx -Y $ty -Text $stateTxt -Rgb $stCol
       }
       if (-not $compact) {
         $dy = $ty + 1
-        if ($dy -lt $botY) {
+        if ($dy -le $rowLast) {
           $det = ''
           if ($i -lt $script:CasStepDetails.Length) { $det = $script:CasStepDetails[$i] }
           $det = Limit-CasText -Text $det -Max ($boxW - 10)
@@ -1684,7 +1724,7 @@ for ($tryN = 1; $tryN -le 2; $tryN++) {
     $apiAr = $apiReq.BeginGetResponse($null, $null)
     $apiSw = [System.Diagnostics.Stopwatch]::StartNew()
     $lastApiDraw = -1000L
-    while (-not $apiAr.IsCompleted) {
+    while (-not $apiAr.IsCompleted -and $apiSw.ElapsedMilliseconds -lt 30000) {
       if ($script:CasAnim) {
         [void]$apiAr.AsyncWaitHandle.WaitOne(14)
         if (($apiSw.ElapsedMilliseconds - $lastApiDraw) -ge 58) {
@@ -1695,6 +1735,7 @@ for ($tryN = 1; $tryN -le 2; $tryN++) {
         [void]$apiAr.AsyncWaitHandle.WaitOne(60)
       }
     }
+    if (-not $apiAr.IsCompleted) { throw 'GitHub took too long to answer. Check your connection and run the command again.' }
     $apiResp = $apiReq.EndGetResponse($apiAr)
     $apiReader = New-Object System.IO.StreamReader($apiResp.GetResponseStream())
     try { $apiJson = $apiReader.ReadToEnd() } finally { $apiReader.Close() }
@@ -1850,6 +1891,9 @@ try {
     }
   }
   if ($dlErr) { throw $dlErr }
+  if ($total -gt 0 -and $bytesDone -lt $total) {
+    throw ("The download ended early (" + (Get-CasMb $bytesDone) + " of " + (Get-CasMb $total) + " MB). Check your connection and run the command again.")
+  }
   $outStream.Flush()
   $downloadOk = $true
 } catch {
@@ -1863,6 +1907,7 @@ try {
 $sw.Stop()
 if (-not $downloadOk) {
   Stop-CasAnimation
+  try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
   if ($dlErr) { throw $dlErr }
   throw 'The download did not complete.'
 }
@@ -1890,6 +1935,8 @@ try {
 } catch { $startedCheck = $false }
 if ($startedCheck) {
   Update-CasChecklist -Note 'Unpacking release package...' -Force
+} else {
+  Write-Host 'Unpacking package...'
 }
 $downloadsDir = $null
 $downloadsCopy = ''
@@ -1913,6 +1960,7 @@ try {
   # 5. Install into %LOCALAPPDATA%\ClaudeSwitcher\app (user data stays in %LOCALAPPDATA%\ClaudeSwitcher).
   $script:CasCheckStates[1] = 1
   if ($startedCheck) { Update-CasChecklist -Note 'Installing Claude Auto Switcher into your app folder...' -Force }
+  else { Write-Host 'Installing the app...' }
   $installDir = Join-Path $env:LOCALAPPDATA 'ClaudeSwitcher\app'
   New-Item -ItemType Directory -Force -Path $installDir | Out-Null
   $dstExe = Join-Path $installDir 'Claude Auto Switcher.exe'
@@ -1958,6 +2006,7 @@ try {
 
   $script:CasCheckStates[2] = 1
   if ($startedCheck) { Update-CasChecklist -Note 'Saving a ready-to-open copy to your Downloads folder...' -Force }
+  else { Write-Host 'Saving a copy to your Downloads folder...' }
   $downloadsDir = Get-CasDownloadsDir
   if ($downloadsDir) {
     $downloadsCopy = Join-Path $downloadsDir 'Claude Auto Switcher.exe'
@@ -1972,20 +2021,30 @@ try {
 
   # 5c. Launch (last checklist item) and close the animated stage.
   $script:CasCheckStates[3] = 1
-  if ($startedCheck) { Update-CasChecklist -Note 'Opening Claude Auto Switcher...' -Force }
+  $launchNote = 'Opening Claude Auto Switcher...'
+  if ($NoLaunch) { $launchNote = 'Installation complete. Skipping launch (-NoLaunch).' }
+  if ($startedCheck) { Update-CasChecklist -Note $launchNote -Force }
+  else { Write-Host $launchNote }
   if (-not $NoLaunch) {
     Start-Process -FilePath $dstExe
   }
   $script:CasCheckStates[3] = 2
   if ($startedCheck) {
-    Update-CasChecklist -Note 'Ready. Claude Auto Switcher is opening...' -Force
-    [System.Threading.Thread]::Sleep(200)
-    # READY finale plays in the same alt-screen pass, so the terminal never flickers.
-    Show-CasReady -Frames 26
-    Stop-CasAnimation
+    if ($NoLaunch) {
+      Update-CasChecklist -Note 'Installation complete.' -Force
+      [System.Threading.Thread]::Sleep(180)
+      Stop-CasAnimation
+    } else {
+      Update-CasChecklist -Note 'Ready. Claude Auto Switcher is opening...' -Force
+      [System.Threading.Thread]::Sleep(200)
+      # READY finale plays in the same alt-screen pass, so the terminal never flickers.
+      Show-CasReady -Frames 26
+      Stop-CasAnimation
+    }
   }
 } catch {
   Stop-CasAnimation
+  try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
   throw
 } finally {
   Stop-CasAnimation

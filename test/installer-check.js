@@ -166,7 +166,11 @@ foreach ($sz in @(@(88, 24), @(60, 18), @(48, 14))) {
   }
   $script:CasMode = 'load'; $script:CasFrame = 520
   Show-CasChecklist -States @(2, 2, 1, 0) -Note 'Saving a ready-to-open copy to your Downloads folder...' -Elapsed 1.2
-  if ((GridText).Trim().Length -lt 60) { Write-Output ("SMALL_CHECK_EMPTY=" + $sz[0]); Fail 31 }
+  $smallChk = GridText
+  if ($smallChk.Trim().Length -lt 60) { Write-Output ("SMALL_CHECK_EMPTY=" + $sz[0]); Fail 31 }
+  foreach ($stepWord in @('Unpacking package', 'Installing the app', 'Saving Downloads copy', 'Launching app')) {
+    if ($smallChk.IndexOf($stepWord) -lt 0) { Write-Output ("SMALL_CHECK_MISSING=" + $sz[0] + "x" + $sz[1] + ":" + $stepWord); Fail 34 }
+  }
 }
 Write-Output ("ERRORS=" + $script:CasErrors)
 if ($script:CasErrors -ne 0) { Fail 32 }
