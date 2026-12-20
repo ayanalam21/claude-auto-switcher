@@ -557,14 +557,33 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
   let lastEmit = 0;
   let limitCheckAt = 0;
   let emptySince = 0;
+  let connFails = 0;
+  let missingSince = 0;
+  let hardLimitAt = 0;
 
   while (Date.now() - start < timeoutMs) {
     if (headers.aborted) return { ok: false, aborted: true, text: lastText };
     await cdp.sleep(300);
 
     let st;
-    try { st = await cdp.evalInPage(port, target, js(chatStateFn)); } catch { continue; }
-    if (!st) continue;
+    try {
+      st = await cdp.evalInPage(port, target, js(chatStateFn));
+      connFails = 0;
+    } catch (e) {
+      const msg = String((e && e.message) || '');
+      // A closed/navigated tab or a dead browser is not "still waiting".
+      if (/CDP|websocket|socket|ECONN|Target|No target|Session|context|navigated|closed/i.test(msg)) connFails += 1;
+      if (connFails >= 5 && Date.now() - lastChange > 8500) {
+        return { ok: false, reason: 'disconnected', text: lastText, sawReply, error: msg };
+      }
+      continue;
+    }
+    if (!st) {
+      if (!missingSince) missingSince = Date.now();
+      if (Date.now() - missingSince > 9000) return { ok: false, reason: 'disconnected', text: lastText, sawReply };
+      continue;
+    }
+    missingSince = 0;
 
     // Only trust a bubble that appeared after the send snapshot.
     if (st.assistantCount > before.assistantCount) {
@@ -604,6 +623,20 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       try { det = await detect(port, target); } catch { /* ignore */ }
       if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
         return { ok: false, limited: true, detection: det, reason: det.state };
+      }
+    }
+
+    // While streaming, watch rarely for a hard limit screen taking over the page.
+    if (sawReply && st.streaming && Date.now() - start > 4000 && Date.now() - hardLimitAt > 3500) {
+      hardLimitAt = Date.now();
+      let det = null;
+      try { det = await detect(port, target); } catch { /* ignore */ }
+      if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
+        if (det.text && det.text.length < 4000) {
+          const block = det.text.split(' | ').find((x) => /limit|reset|usage|out of|upgrade|expired/i.test(x));
+          if (block && block.length <= 360) det.detail = block.trim();
+        }
+        return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
       }
     }
   }

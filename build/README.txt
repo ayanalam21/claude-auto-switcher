@@ -32,7 +32,8 @@ QUICK START
    in the sidebar). Type in the message box at the bottom and press Enter.
 5. When the active account hits a usage limit or its login expires:
      - the app saves the conversation,
-     - marks that account "Limited" (with its reset time) or "Needs login",
+     - marks that account "Out of usage · resets <time>" or "Needs login",
+     - shows a notification banner + Windows notification with the reset time,
      - silently switches to the next available account,
      - opens a fresh chat there and sends the conversation history plus your
        pending message as a handoff, so Claude picks up where it left off.
@@ -78,7 +79,12 @@ Top bar
   - Chat title (blank on a new chat).
   - Account & status pill in the centre ("Main · Ready" / "Switching…").
   - Activity log button on the right.
-  - A thin accent loading bar under the bar while Claude is starting a reply.
+  - A thin loading bar under the bar while Claude is starting a reply.
+  - A notification banner drops down under the bar when a reply is done, when
+    an account runs out of usage (with the reset time), when all accounts are
+    out of usage, and when the app switches accounts with the handoff. The
+    same events also trigger a Windows notification and a soft chime; each one
+    stays in the Activity log too.
 
 Message box
   - Enter sends, Shift+Enter makes a new line.
@@ -97,7 +103,8 @@ Message box
     downloadable file links get quick Download chips, and every reply has a
     "Download reply" button. Everything is saved into your download folder.
   - Gear icon opens Settings:
-      * Background: Clean white (default), Claude warm charcoal + terracotta,
+      * Background: Clean white (default), Glass (frosted translucent panels
+        over your real desktop wallpaper), Claude warm charcoal + terracotta,
         Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
         custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
         Custom colours open a built-in colour studio with a hue slider, hex
@@ -108,6 +115,9 @@ Message box
         custom colour), swatches, or your own accent from the colour studio.
       * Sound: when Claude finishes (Chime + say "Done", Chime only, Silent)
         and a toggle for soft interface sounds.
+      * Desktop notifications: Windows notification + chime when Claude
+        finishes, an account runs out of usage, or the app switches accounts
+        with the handoff.
       * Switching & handoff: "Continue in a new chat after switching" opens a
         fresh chat on the next account and carries the conversation over by
         itself when an account runs out; "Save a handoff copy" writes a .md
@@ -135,6 +145,15 @@ GOOD TO KNOW
 - The app talks to its own window over 127.0.0.1:8787 (localhost only); nothing
   is exposed to the network. The Localhost button opens the custom localhost
   page at http://127.0.0.1:8787/local in your browser.
+- The live connection heals itself: if Windows sleeps or the link blips, the
+  app reconnects and re-syncs without "Failed to fetch" pop-ups. If Claude's
+  background page drops mid-answer, it reopens a fresh chat and resends the
+  handoff automatically once.
+- One-command install/update: run
+  irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
+  It installs to %LOCALAPPDATA%\ClaudeSwitcher\app, opens the app, and leaves a
+  ready-to-open Claude Auto Switcher.exe in your Downloads folder so you can
+  double-click it again any time from File Explorer.
 - The app reuses accounts and profiles from the old Claude Switcher if present.
   On upgrade, anyone still on an old preset look (the old dark Claude room,
   Dead mall, Pool, Overcast...) starts once on the Clean white default with a

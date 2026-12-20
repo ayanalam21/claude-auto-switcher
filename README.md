@@ -5,7 +5,10 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 - **Custom chat window.** The app opens its own chromeless window (a Chrome `--app` window pointed at the local server) with a conversation view, message box, account sidebar and settings. You never chat on claude.ai directly.
 - **One isolated Chrome profile per account.** Each account runs in a background (headless) Chrome process with its own profile, so sessions never mix. The same data folder as the old switcher is reused (`%LOCALAPPDATA%\ClaudeSwitcher`), so existing signed-in profiles are picked up.
 - **Claude email OR Google accounts.** Add an account, pick its type, and a normal Chrome window opens at claude.ai for the one-time sign-in (`Continue with Google` works because it is real, non-automated Chrome). It closes itself once signed in.
-- **Auto-switch on usage limit.** The active account's background page is checked every few seconds for usage-limit messages and expired logins. When one appears, the app marks that account as limited (until the reset time shown on the page, or a fallback cooldown), moves to the next usable account round-robin, opens a fresh chat there, and sends the conversation transcript plus the pending message as a handoff prompt. The reply streams back into the app's chat window.
+- **Auto-switch on usage limit.** The active account's background page is checked every few seconds for usage-limit messages and expired logins. When one appears, the app marks that account as out of usage with its reset time (or a fallback cooldown), moves to the next usable account round-robin, opens a fresh chat there, and sends the conversation transcript plus the pending message as a handoff prompt. The reply streams back into the app's chat window.
+- **Clear notices + notifications.** A banner appears under the top bar (with a Windows notification and soft chime) when a reply is done, an account runs out of usage (showing when it resets), every account is out of usage, or the app switches accounts with the handoff. Accounts in the sidebar show “Out of usage · resets <time>”.
+- **Glass theme.** Settings → Background includes Glass, which frosts translucent glossy panels over a copy of your real Windows desktop wallpaper (with a glossy aurora fallback when no wallpaper is available).
+- **Self-healing connection.** The UI retries transient fetch failures instead of showing “Failed to fetch”, keeps the event stream alive with heartbeats, and resyncs state after sleep/drops. If Claude's background page drops mid-answer, the app reopens a fresh chat and resends the handoff automatically once.
 - **Waiting messages are delivered later.** If every account is out of usage, the message stays pending and is sent automatically when a limit window ends or an account is signed in again.
 - **History sync is tracked per account.** The app knows how much of the conversation each live Claude page has seen; only accounts with a fresh page get the handoff prompt, so follow-up messages on the same account are sent as plain messages.
 - **Fallback to a normal window.** If headless Chrome can't load or send on claude.ai for an account, the app retries that account in a normal Chrome process (still driven in the background; the UI stays the same).
@@ -20,7 +23,25 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `dist\Claude-Auto-Switcher-2.0.0-win-x64.zip` (about 37 MB) — it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `dist\Claude-Auto-Switcher-2.0.0-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+
+Or send the one-command installer:
+
+```powershell
+irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
+```
+
+It resolves the latest release, shows a full-terminal cube download animation, installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command.
+
+## Tests
+
+```powershell
+node test\mock-test.js
+node test\feature-check.js
+node test\switch-check.js
+node test\ui-check.js
+node test\motion-check.js
+```
 
 ## How the pieces work
 

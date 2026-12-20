@@ -16,7 +16,7 @@ const THEMES_DIR = path.join(DATA_DIR, 'themes');
 // look; paper/slate/moss/rose are flat alternatives; hall..vhs are the legacy
 // liminal rooms kept for anyone who picked one; color = custom colour; image =
 // own background.
-const THEME_PRESETS = ['white', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs', 'color', 'image'];
+const THEME_PRESETS = ['white', 'glass', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs', 'color', 'image'];
 const DEFAULT_THEME_COLOR = '#ffffff';
 const THEME_VERSION = 5;
 // Accent colours that belonged to the old room presets (or the old Claude
@@ -57,6 +57,7 @@ const DEFAULT_SETTINGS = {
   switchOnExpired: true,
   doneSound: 'voice',
   uiSounds: true,         // subtle synthesized click/toggle sounds
+  notifyDesktop: true,    // Windows notification when a reply is done or an account runs out
   chatsCollapsed: false,
   chatSortDesc: true,
   downloadDir: '',        // empty = the user's Downloads folder
@@ -183,6 +184,7 @@ function normalizeSettings(raw) {
   s.autoContinue = s.autoContinue !== false;
   s.handoffSaveFile = s.handoffSaveFile !== false;
   s.uiSounds = s.uiSounds !== false;
+  s.notifyDesktop = s.notifyDesktop !== false;
   s.downloadDir = typeof s.downloadDir === 'string' ? s.downloadDir.replace(/[\x00-\x1f]/g, '').trim().slice(0, 400) : '';
   s.themeVersion = THEME_VERSION;
   s.checkIntervalMs = Math.max(1000, Math.min(30000, Number(s.checkIntervalMs) || DEFAULT_SETTINGS.checkIntervalMs));

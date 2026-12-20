@@ -256,6 +256,81 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     await cdp.sleep(300);
     console.log('Downloads checks OK');
 
+    // Resilience: a transient fetch failure is retried automatically instead
+    // of surfacing "Failed to fetch"; a lasting outage gets a clear message.
+    const retryOut = JSON.parse(await evalIn(`(async () => {
+      const of = window.fetch;
+      let n = 0;
+      window.fetch = function (...a) {
+        if (n++ < 2) return Promise.reject(new TypeError('Failed to fetch'));
+        return of.apply(this, a);
+      };
+      let ok = null, err = '';
+      try { ok = await api('GET', '/api/ping', null, { retries: 2, retryDelay: 20 }); }
+      catch (e) { err = e.message; }
+      let finalErr = '';
+      window.fetch = function () { return Promise.reject(new TypeError('Failed to fetch')); };
+      try { await api('POST', '/api/chat/send', { text: 'x' }, { retries: 0 }); }
+      catch (e) { finalErr = e.message; }
+      window.fetch = of;
+      return JSON.stringify({ ok, err, finalErr, attempts: n });
+    })()`));
+    console.log('api retry:', JSON.stringify(retryOut), 'raw attempts:', retryOut.attempts);
+    if (!retryOut.ok || !retryOut.ok.app) throw new Error('transient fetch failure was not retried: ' + JSON.stringify(retryOut));
+    if (/Failed to fetch/i.test(retryOut.finalErr) || !/Connection to the app blipped/i.test(retryOut.finalErr)) throw new Error('connection error message is not clear: ' + retryOut.finalErr);
+
+    // Notice rail: renders account-switch / limit notifications with reset time.
+    const noticeState = JSON.parse(JSON.stringify(st2));
+    noticeState.notice = { id: 987654, kind: 'switched', title: 'Main is out of usage — switched to Backup', body: 'Out until 9:30 PM. Handoff sent to a fresh chat on Backup.', at: Date.now() };
+    await evalIn(`(function(){ window.__holdState = true; (window.__origOnState || onState)(${JSON.stringify(noticeState)}); })()`);
+    await cdp.sleep(250);
+    const noticeUi = JSON.parse(await evalIn(`JSON.stringify({
+      hidden: document.querySelector('#noticeRail').hidden,
+      cls: document.querySelector('#noticeRail').className,
+      title: document.querySelector('#noticeTitle').textContent,
+      body: document.querySelector('#noticeBody').textContent,
+      ico: !!document.querySelector('#noticeIco svg'),
+    })`));
+    console.log('notice rail:', JSON.stringify(noticeUi));
+    if (noticeUi.hidden || !/switched/.test(noticeUi.cls) || !/Main is out of usage/.test(noticeUi.title) || !/Out until 9:30 PM/.test(noticeUi.body) || !noticeUi.ico) throw new Error('notice rail did not render: ' + JSON.stringify(noticeUi));
+    await shot('switcher-notice.png');
+    await evalIn(`document.querySelector('#noticeClose').click()`);
+    await cdp.sleep(150);
+    if (!(await evalIn(`document.querySelector('#noticeRail').hidden`))) throw new Error('notice rail did not dismiss');
+    await evalIn(`(function(){ seenNoticeId = 0; window.__holdState = false; (window.__origOnState || onState)(${JSON.stringify(st2)}); })()`);
+    await cdp.sleep(250);
+
+    // Glass theme: frosted panels over the desktop wallpaper / glossy fallback.
+    const setGlass = await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ themePreset: 'glass', themeAccent: 'auto' }) });
+    if (!setGlass.ok) throw new Error('could not switch to glass theme');
+    await cdp.sleep(900);
+    const glassUi = JSON.parse(await evalIn(`JSON.stringify({
+      cls: document.documentElement.classList.contains('theme-glass'),
+      roomBg: document.querySelector('#room').style.backgroundImage,
+      sideBg: getComputedStyle(document.querySelector('.sidebar')).backgroundColor,
+      sideBlur: getComputedStyle(document.querySelector('.sidebar')).backdropFilter || getComputedStyle(document.querySelector('.sidebar')).webkitBackdropFilter,
+      mainBg: getComputedStyle(document.querySelector('.main')).backgroundColor,
+      mainBlur: getComputedStyle(document.querySelector('.main')).backdropFilter || getComputedStyle(document.querySelector('.main')).webkitBackdropFilter,
+      accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+      presets: Array.from(document.querySelectorAll('#bgPresets .swatch')).map((b) => b.dataset.preset),
+    })`));
+    console.log('glass ui:', JSON.stringify(glassUi));
+    if (!glassUi.cls) throw new Error('glass theme class missing');
+    if (!/blur\(/.test(glassUi.sideBlur) || !/blur\(/.test(glassUi.mainBlur)) throw new Error('glass panels are not frosted: ' + JSON.stringify(glassUi));
+    if (!/translucent|rgba\(/.test(glassUi.sideBg) && !/rgba\(/.test(glassUi.sideBg)) throw new Error('sidebar in glass mode is not translucent: ' + glassUi.sideBg);
+    if (!/wallpaper|gradient/.test(glassUi.roomBg)) throw new Error('glass background has neither wallpaper nor glossy fallback: ' + glassUi.roomBg);
+    if (!glassUi.presets.includes('glass') || glassUi.presets[0] !== 'white') throw new Error('glass preset missing from settings: ' + glassUi.presets.join(','));
+    await shot('switcher-glass.png');
+    await evalIn('document.querySelector("#settingsBtn").click()');
+    await cdp.sleep(500);
+    await shot('switcher-glass-settings.png');
+    await evalIn('document.querySelector("#setCancel").click()');
+    await cdp.sleep(200);
+    await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ themePreset: 'white', themeAccent: 'auto' }) });
+    await cdp.sleep(700);
+    if (await evalIn(`document.documentElement.classList.contains('theme-glass')`)) throw new Error('glass theme class stuck after leaving glass');
+    console.log('Glass + retry + notice checks OK');
+
     // open settings modal
     await evalIn('document.querySelector("#settingsBtn").click()');
     await cdp.sleep(300);

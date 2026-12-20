@@ -61,6 +61,9 @@ function connect(port, targetId, wsUrl) {
       const id = c.nextId++;
       const timer = setTimeout(() => {
         if (c.pending.has(id)) { c.pending.delete(id); reject(new Error('CDP timeout: ' + method)); }
+        // A request that timed out usually means the pipe went stale (sleep, crashed
+        // tab, reset connection). Drop it so the next call opens a fresh session.
+        try { if (ws.readyState === 1) ws.close(); } catch { /* ignore */ }
       }, 30000);
       c.pending.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
@@ -74,9 +77,27 @@ function connect(port, targetId, wsUrl) {
 }
 
 async function send(port, target, method, params) {
-  const c = connect(port, target.id, target.webSocketDebuggerUrl);
-  await c.ready;
-  return c.send(method, params);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const c = connect(port, target.id, target.webSocketDebuggerUrl);
+    try {
+      await c.ready;
+      return await c.send(method, params);
+    } catch (e) {
+      lastErr = e;
+      const msg = String((e && e.message) || '');
+      // Stale socket / closed connection: reconnect once instead of surfacing
+      // a bogus failure to the UI. Timeouts are real and should be reported.
+      if (attempt === 0 && /not open|connection closed|websocket error|socket/i.test(msg) && !/timeout/i.test(msg)) {
+        conns.delete(c.key);
+        try { if (c.ws && c.ws.readyState === 1) c.ws.close(); } catch { /* ignore */ }
+        await sleep(150);
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr;
 }
 
 async function evalInPage(port, target, expression) {
@@ -197,6 +218,24 @@ async function waitForPort(profileDir, timeoutMs) {
   return null;
 }
 
+// Like waitForPort, but gives up quickly if the spawned Chrome exited right away
+// (which happens when another Chrome still holds the profile's single-instance lock).
+async function waitForPortOrExit(profileDir, timeoutMs, proc) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const p = readActivePort(profileDir);
+    if (p && (await isAlive(p))) return p;
+    if (proc && proc.exitCode !== null) {
+      await sleep(350);
+      const p2 = readActivePort(profileDir);
+      if (p2 && (await isAlive(p2))) return p2;
+      return null;
+    }
+    await sleep(200);
+  }
+  return null;
+}
+
 /**
  * Version of the installed Chrome/Edge (from the versioned folder next to the exe).
  * Used to give the headless profile a normal browser User-Agent â€” claude.ai sits
@@ -258,16 +297,17 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
   try { fs.rmSync(portFile, { force: true }); } catch { /* ignore */ }
 
   let proc = spawnBrowser(exe, profileDir, startUrl, !!opts.hidden);
-  let actual = await waitForPort(profileDir, 25000);
+  let actual = await waitForPortOrExit(profileDir, 12000, proc);
 
   if (!actual) {
-    // Probably a browser left over from an older app version is holding this profile
-    // (single-instance per user-data-dir, no DevToolsActivePort). Close it and retry.
+    // Probably a browser left over from an older app version (or one still
+    // shutting down) is holding this profile (single-instance per user-data-dir,
+    // no DevToolsActivePort). Close it and retry.
     killProfileBrowsers(profileDir);
-    await sleep(900);
+    await sleep(700);
     try { fs.rmSync(portFile, { force: true }); } catch { /* ignore */ }
     proc = spawnBrowser(exe, profileDir, startUrl, !!opts.hidden);
-    actual = await waitForPort(profileDir, 25000);
+    actual = await waitForPortOrExit(profileDir, 25000, proc);
   }
   if (!actual) throw new Error('Browser started but its debugging port did not come up. Is this profile already open somewhere else?');
 
@@ -315,6 +355,9 @@ async function closeBrowser(port) {
   if (l && l.proc && l.proc.pid && (await isAlive(port))) {
     try { process.kill(l.proc.pid); } catch { /* ignore */ }
   }
+  // Give a closing browser a moment to release the profile's single-instance lock
+  // so an immediate relaunch doesn't bounce off it.
+  await sleep(350);
   LAUNCHED.delete(port);
 }
 

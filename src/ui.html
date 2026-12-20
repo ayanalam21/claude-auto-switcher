@@ -1211,6 +1211,113 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
   .set-head{padding:16px 14px 13px 16px}
   .settings-modal .modal-actions{padding:12px 16px 14px}
 }
+/* ============================== glass theme ============================== */
+.bg-hint{margin:-4px 0 12px;font-size:11.5px;line-height:1.5;color:var(--faint)}
+.bg-hint strong{color:var(--muted);font-weight:600}
+/* Frosted translucent panels floating over the desktop wallpaper. */
+html.theme-glass #room{background-color:#0d1322}
+html.theme-glass #room::before{
+  filter:blur(calc(var(--room-blur,0px) + .5px)) saturate(1.35) brightness(.92);
+  transform:scale(1.06);
+}
+html.theme-glass #room::after{
+  background:
+    radial-gradient(ellipse 70% 55% at 16% 0%, rgba(150,205,255,.16), rgba(150,205,255,0) 68%),
+    radial-gradient(ellipse 55% 45% at 92% 100%, rgba(255,166,206,.12), rgba(255,166,206,0) 70%),
+    linear-gradient(180deg, rgba(8,13,26,.10), rgba(7,10,20,.34));
+  opacity:calc(.42 + var(--room-dim,0) * .01);
+}
+html.theme-glass .sidebar{
+  background:rgba(15,21,35,.30);
+  backdrop-filter:blur(30px) saturate(165%);-webkit-backdrop-filter:blur(30px) saturate(165%);
+  border-right-color:rgba(255,255,255,.10);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.045), 14px 0 44px -28px rgba(0,0,0,.7);
+}
+html.theme-glass .main{
+  background:rgba(11,16,28,.20);
+  backdrop-filter:blur(28px) saturate(150%);-webkit-backdrop-filter:blur(28px) saturate(150%);
+}
+html.theme-glass .topbar{
+  background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0));
+  border-bottom-color:rgba(255,255,255,.07);
+}
+html.theme-glass .composer-box,
+html.theme-glass .hero-composer .composer-box{
+  background:rgba(255,255,255,.12);
+  backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);
+  border-color:rgba(255,255,255,.24);
+  box-shadow:0 20px 55px -24px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.34);
+}
+html.theme-glass .composer-box:focus-within{
+  background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.38);
+  box-shadow:0 22px 60px -24px rgba(0,0,0,.78), 0 0 0 3px rgba(255,255,255,.10), inset 0 1px 0 rgba(255,255,255,.4);
+}
+html.theme-glass .msg.user .bubble{
+  background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.2);
+  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 10px 26px -18px rgba(0,0,0,.6);
+}
+html.theme-glass .acc-pop,
+html.theme-glass .chat-menu,
+html.theme-glass .model-menu,
+html.theme-glass .settings-modal,
+html.theme-glass .modal,
+html.theme-glass .drawer,
+html.theme-glass .cstudio{
+  background:rgba(17,23,38,.74) !important;
+  backdrop-filter:blur(34px) saturate(170%);-webkit-backdrop-filter:blur(34px) saturate(170%);
+  border-color:rgba(255,255,255,.14) !important;
+}
+html.theme-glass .settings-modal{
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--accent-rgb),.15), transparent 58%),
+    rgba(17,23,38,.72) !important;
+}
+html.theme-glass .overlay{background:rgba(5,9,18,.42)}
+html.theme-glass .drawer-back{background:rgba(5,9,18,.38)}
+html.theme-glass .composer-box textarea{background:transparent}
+html.theme-glass .toast{
+  background:rgba(17,23,38,.82);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);
+  border-color:rgba(255,255,255,.16);
+}
+html.theme-glass .folder-box{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
+html.theme-glass .folder-box:focus-within{background:rgba(255,255,255,.13)}
+html.theme-glass .notice-rail{background:rgba(18,25,42,.66);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-color:rgba(255,255,255,.16)}
+html.theme-glass .top-load{
+  background:linear-gradient(90deg,rgba(255,255,255,0),#ffffff 50%,rgba(255,255,255,0));
+  height:2.5px;box-shadow:0 0 14px rgba(255,255,255,.45);
+}
+
+/* ============================== notice rail ============================== */
+.notice-rail{
+  position:relative;z-index:3;flex:none;display:flex;align-items:center;gap:10px;
+  margin:9px 16px 0;padding:9px 9px 9px 11px;border-radius:13px;
+  border:1px solid var(--accent-border);background:var(--paper-solid);color:var(--ink);
+  font-size:12.5px;line-height:1.5;box-shadow:0 10px 26px -20px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.4);
+  animation:noticeIn .3s cubic-bezier(.2,.85,.25,1.05) backwards;
+}
+.notice-rail[hidden]{display:none}
+.notice-ico{
+  width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;
+  background:var(--accent);color:#fff;box-shadow:0 4px 10px -4px rgba(var(--accent-rgb),.8);
+}
+.notice-ico svg{width:14px;height:14px;display:block}
+.notice-txt{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px}
+.notice-txt b{font-weight:650;color:var(--ink)}
+.notice-txt span{color:var(--muted);font-size:12px;opacity:.95}
+.notice-x{
+  width:24px;height:24px;flex:none;display:grid;place-items:center;border:0;border-radius:7px;
+  background:transparent;color:var(--faint);font-size:15px;line-height:1;
+}
+.notice-x:hover{background:rgba(var(--ov),.08);color:var(--ink)}
+.notice-rail.limit,.notice-rail.exhausted{
+  border-color:rgba(223,177,115,.38);background:rgba(223,177,115,.11);
+}
+.notice-rail.limit .notice-ico,.notice-rail.exhausted .notice-ico{background:var(--amber);color:#231a0c}
+.notice-rail.expired{border-color:rgba(230,144,132,.4);background:rgba(230,144,132,.11)}
+.notice-rail.expired .notice-ico{background:var(--red);color:#2a0e0b}
+.notice-rail.switched .notice-ico{background:var(--green);color:#0c1f13}
+@keyframes noticeIn{from{opacity:0;transform:translate3d(0,-10px,0) scale(.985)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition-duration:.001ms !important}
   .cursor-glow,.main::before{display:none}
@@ -1327,6 +1434,11 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
     <div class="top-load" id="topLoad" hidden aria-hidden="true"></div>
 
     <div class="banner" id="banner" hidden></div>
+    <div class="notice-rail" id="noticeRail" role="status" aria-live="polite" hidden>
+      <span class="notice-ico" id="noticeIco" aria-hidden="true"></span>
+      <div class="notice-txt"><b id="noticeTitle"></b><span id="noticeBody"></span></div>
+      <button class="notice-x" id="noticeClose" type="button" aria-label="Dismiss notification">×</button>
+    </div>
 
     <section class="stage empty" id="stage">
       <div class="hero" id="hero">
@@ -1447,6 +1559,7 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
     </div>
     <div class="section-title first"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 15.5l4.6-4.2 3.6 3.2 3.7-4.4 5.1 5.4"/><circle cx="9" cy="9.2" r="1.3"/></svg></span>Appearance</div>
     <div class="swatches" id="bgPresets" role="group" aria-label="Background presets"></div>
+    <div class="bg-hint" id="bgPresetHint">Tip: pick <strong>Glass</strong> to see your desktop wallpaper through glossy, frosted panels.</div>
     <div class="row2">
       <div class="field">
         <label for="bgColorBtn">Custom colour</label>
@@ -1493,6 +1606,10 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
     <div class="srow">
       <div class="srow-txt"><strong>Interface sounds</strong><span>Soft clicks and chimes for buttons, saves and downloads.</span></div>
       <label class="tgl" title="Interface sounds"><input type="checkbox" id="sUiSounds"><span class="tgl-track"></span></label>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Desktop notifications</strong><span>Windows notification + sound when Claude finishes, an account runs out of usage, or the app switches accounts with the handoff.</span></div>
+      <label class="tgl" title="Desktop notifications"><input type="checkbox" id="sNotifyDesktop"><span class="tgl-track"></span></label>
     </div>
     <div class="section-title">Switching &amp; handoff</div>
     <div class="srow">
@@ -1668,16 +1785,41 @@ function toast(msg, isErr) {
   toast._t = setTimeout(() => { t.className = 'toast' + (isErr ? ' error' : ''); }, 3600);
 }
 
-async function api(method, url, body) {
-  const res = await fetch(url, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  let j = null;
-  try { j = await res.json(); } catch (e) { /* ignore */ }
-  if (!res.ok) throw new Error((j && j.error) || ('Request failed (' + res.status + ')'));
-  return j;
+async function api(method, url, body, opts) {
+  const o = opts || {};
+  const retries = o.retries != null ? o.retries : (method === 'GET' ? 2 : 0);
+  const delay = o.retryDelay != null ? o.retryDelay : 220;
+  let lastErr = null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+        cache: 'no-store',
+      });
+      let j = null;
+      try { j = await res.json(); } catch (e) { /* ignore */ }
+      if (!res.ok) {
+        if (res.status >= 500 && attempt < retries) {
+          await new Promise((r) => setTimeout(r, delay * (attempt + 1)));
+          continue;
+        }
+        throw new Error((j && j.error) || ('Request failed (' + res.status + ')'));
+      }
+      return j;
+    } catch (e) {
+      const msg = String((e && e.message) || '');
+      const network = (e && e.name === 'TypeError') || /failed to fetch|networkerror|load failed|fetch failed|internet disconnected/i.test(msg);
+      if (!network) throw e;
+      lastErr = e;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, delay * (attempt + 1)));
+        continue;
+      }
+      throw new Error('Connection to the app blipped — it reconnects by itself. Try that again in a second.');
+    }
+  }
 }
 
 // Every download (attachments, replies, code blocks, links) is saved by the app
@@ -1722,7 +1864,10 @@ function shortStatus(a) {
   if (a.loginPending || a.Status === 'login') return { cls: 'login', label: 'Signing in' };
   switch (a.Status) {
     case 'ready': return { cls: 'ready', label: 'Ready' };
-    case 'limited': return { cls: 'limited', label: 'Limited' };
+    case 'limited': {
+      const until = a.LimitedUntil ? fmtWhen(a.LimitedUntil) : '';
+      return { cls: 'limited', label: 'Out of usage' + (until ? ' · resets ' + until : '') };
+    }
     case 'expired': return { cls: 'expired', label: 'Needs login' };
     case 'unknown': return { cls: 'idle', label: 'Not checked yet' };
     default: return { cls: 'idle', label: a.Status || 'Idle' };
@@ -2709,9 +2854,20 @@ async function sendMessage() {
   if (!(state.accounts || []).length) { toast('Add an account first.', true); return; }
   sendingMsg = true;
   refreshComposer();
+  let sendKey = '';
   try {
-    const payload = { text, attachments: ready.map((p) => p.id) };
-    await api('POST', '/api/chat/send', payload);
+    // Reuse the same client id for an identical retry so a send that reached the
+    // server right as the connection blipped is never delivered twice.
+    const attIds = ready.map((p) => p.id);
+    sendKey = text + '\u0000' + attIds.join(',');
+    const prevSend = window.__lastSend;
+    const clientId = prevSend && prevSend.key === sendKey && Date.now() - prevSend.at < 120000 && prevSend.unconfirmed
+      ? prevSend.id
+      : 'send-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    window.__lastSend = { key: sendKey, id: clientId, at: Date.now(), unconfirmed: true };
+    const payload = { text, attachments: attIds, clientId };
+    await api('POST', '/api/chat/send', payload, { retries: 3, retryDelay: 500 });
+    window.__lastSend.unconfirmed = false;
     ta.value = '';
     autoGrow();
     discardAllPending();
@@ -3273,6 +3429,14 @@ const ROOM_PRESETS = {
     auto: '#3d3b37',
     bg: 'none',
   },
+  glass: {
+    label: 'Glass',
+    swatch: 'linear-gradient(135deg,#dff4ff 0 22%,#8ed4ff 22% 45%,#263b68 45% 72%,#ffb2d8 72% 100%)',
+    color: '#0d1322',
+    accent: '#a8dfff',
+    auto: '#a8dfff',
+    bg: 'radial-gradient(ellipse 70% 60% at 14% 6%, #6fb8ff 0%, rgba(111,184,255,0) 60%), radial-gradient(ellipse 60% 55% at 88% 94%, #ff9bd0 0%, rgba(255,155,208,0) 62%), radial-gradient(ellipse 80% 70% at 70% 20%, #7ef0e2 0%, rgba(126,240,226,0) 60%), linear-gradient(155deg, #17274d 0%, #0e1730 48%, #241633 100%)',
+  },
   claude: {
     label: 'Claude',
     swatch: 'linear-gradient(135deg,#d97757 0 42%,#262624 42% 100%)',
@@ -3373,8 +3537,8 @@ const ROOM_PRESETS = {
     bg: 'linear-gradient(180deg, rgba(255,110,160,.20) 0%, rgba(255,110,160,0) 24%), radial-gradient(ellipse 66% 34% at 50% 104%, rgba(90,220,255,.22), rgba(90,220,255,0) 72%), repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, rgba(0,0,0,0) 1px 4px), linear-gradient(180deg,#25163a 0%, #150d24 55%, #0a0612 100%)',
   },
 };
-const BG_PRESET_ORDER = ['white', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs'];
-const ROOM_BG_URL_RE = /^url\((["']?)(\/api\/theme\/image\?[^)"']*)\1\)$/;
+const BG_PRESET_ORDER = ['white', 'glass', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs'];
+const ROOM_BG_URL_RE = /^url\((["']?)(\/api\/(?:theme\/image|wallpaper)\?[^)"']*)\1\)$/;
 
 function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -3461,12 +3625,37 @@ let surfaceSigLast = '';
  * from the chosen room colour, so the whole UI visibly follows the colour
  * scheme instead of sitting underneath fixed charcoal-grey panels.
  */
-function applySurfaceVars(hex, isImage, tintHex) {
+function applySurfaceVars(hex, isImage, tintHex, isGlass) {
 
-  const sig = String(hex) + '|' + (isImage ? 'image' : '') + '|' + String(tintHex || '');
+  const sig = String(hex) + '|' + (isImage ? 'image' : '') + '|' + String(tintHex || '') + '|' + (isGlass ? 'glass' : '');
   if (sig === surfaceSigLast) return;
   surfaceSigLast = sig;
   const root = document.documentElement.style;
+  if (isGlass) {
+    // Frosted dark-glass surfaces: the wallpaper stays visible underneath.
+    root.colorScheme = 'dark';
+    root.setProperty('--ov', '255,255,255');
+    root.setProperty('--bg', 'rgba(11,16,28,.34)');
+    root.setProperty('--side-bg', 'rgba(15,21,35,.42)');
+    root.setProperty('--side-solid', 'rgba(15,21,35,.82)');
+    root.setProperty('--paper-solid', 'rgba(20,27,46,.68)');
+    root.setProperty('--paper', 'rgba(255,255,255,.12)');
+    root.setProperty('--paper-2', 'rgba(255,255,255,.07)');
+    root.setProperty('--sheet', 'rgba(13,19,34,.74)');
+    root.setProperty('--field', 'rgba(255,255,255,.075)');
+    root.setProperty('--field-hover', 'rgba(255,255,255,.12)');
+    root.setProperty('--bubble', 'rgba(255,255,255,.16)');
+    root.setProperty('--line', 'rgba(255,255,255,.11)');
+    root.setProperty('--line2', 'rgba(255,255,255,.19)');
+    root.setProperty('--ink', '#f3f6fd');
+    root.setProperty('--muted', '#bdc9df');
+    root.setProperty('--faint', '#92a0bd');
+    root.setProperty('--green', '#9be3b4');
+    root.setProperty('--amber', '#f2c57f');
+    root.setProperty('--red', '#ff9d90');
+    root.setProperty('--shadow', '0 24px 70px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.3)');
+    return;
+  }
   if (isImage) {
     root.colorScheme = 'dark';
     root.setProperty('--ov', '255,255,255');
@@ -3587,6 +3776,8 @@ let themeSigLast = '';
 function applyTheme(s) {
   if (!s) return;
   const root = document.documentElement;
+  const isGlass = s.themePreset === 'glass';
+  root.classList.toggle('theme-glass', isGlass);
   const preset = Object.prototype.hasOwnProperty.call(ROOM_PRESETS, s.themePreset) && s.themePreset !== 'color' && s.themePreset !== 'image' ? s.themePreset : '';
   const room = $('#room');
   let colorHex = '#f6f5f2';
@@ -3599,7 +3790,14 @@ function applyTheme(s) {
     if (room.dataset.bg) { room.dataset.bg = ''; room.style.backgroundImage = ''; }
   } else if (preset) {
     colorHex = ROOM_PRESETS[preset].color;
-    const bg = ROOM_PRESETS[preset].bg;
+    let bg = ROOM_PRESETS[preset].bg;
+    if (preset === 'glass') {
+      // Frost over the real desktop wallpaper when we have it, otherwise a
+      // glossy aurora fallback so Glass still looks like glass.
+      const wp = /^\/api\/wallpaper\?v=[\w.-]+$/.test(String(s.wallpaperUrl || '')) ? String(s.wallpaperUrl) : '';
+      if (wp) bg = 'url("' + wp + '")';
+      colorHex = '#0d1322';
+    }
     if (room.dataset.bg !== bg) {
       room.dataset.bg = bg;
       if (bg === 'none') room.style.backgroundImage = '';
@@ -3609,16 +3807,17 @@ function applyTheme(s) {
   const accentPref = typeof s.themeAccent === 'string' && HEX_RE.test(s.themeAccent) ? s.themeAccent.toLowerCase() : 'auto';
   let tintHex = '#d97757';
   if (accentPref !== 'auto') tintHex = accentPref;
+  else if (preset === 'glass') tintHex = '#5aa7ff';
   else if (preset) tintHex = ROOM_PRESETS[preset].accent || '#d97757';
   else if (s.themePreset === 'color' && HEX_RE.test(s.themeColor || '')) { const a = deriveAccent(colorHex); tintHex = rgbToHex(a[0], a[1], a[2]); }
-  applySurfaceVars(colorHex, s.themePreset === 'image' && !!s.themeImage, tintHex);
+  applySurfaceVars(colorHex, s.themePreset === 'image' && !!s.themeImage, tintHex, isGlass);
   root.style.setProperty('--room-color', colorHex);
   const dim = Math.max(0, Math.min(85, Number.isFinite(Number(s.themeDim)) ? Number(s.themeDim) : 0));
   const blur = Math.max(0, Math.min(24, Number.isFinite(Number(s.themeBlur)) ? Number(s.themeBlur) : 0));
   root.style.setProperty('--room-dim', String(dim / 100));
   root.style.setProperty('--room-blur', blur + 'px');
 
-  const sig = [s.themePreset, colorHex, accentPref, s.themeImage].join('|');
+  const sig = [s.themePreset, colorHex, accentPref, s.themeImage, s.wallpaperUrl].join('|');
   if (sig === themeSigLast) return;
   themeSigLast = sig;
 
@@ -3648,7 +3847,7 @@ function applyTheme(s) {
 
 function maybeApplyTheme(s) {
   if (!s) return;
-  const sig = [s.themePreset, s.themeColor, s.themeAccent, s.themeDim, s.themeBlur, s.themeImage].join('|');
+  const sig = [s.themePreset, s.themeColor, s.themeAccent, s.themeDim, s.themeBlur, s.themeImage, s.wallpaperUrl].join('|');
   if (sig === themeSigLast && $('#room').dataset.bgSig === sig) return;
   $('#room').dataset.bgSig = sig;
   applyTheme(s);
@@ -4024,6 +4223,7 @@ function syncSettingsModal() {
   const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v; };
   const chk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
   chk('#sUiSounds', s.uiSounds !== false);
+  chk('#sNotifyDesktop', s.notifyDesktop !== false);
   chk('#sAutoContinue', s.autoContinue !== false);
   chk('#sHandoffFile', s.handoffSaveFile !== false);
   set('#sDownloadDir', s.downloadDir || '');
@@ -4162,6 +4362,7 @@ $('#saveSettings').addEventListener('click', async () => {
       requestNonePrompt: $('#sReqNone').value,
       doneSound: $('#sDoneSound').value,
       uiSounds: $('#sUiSounds').checked,
+      notifyDesktop: $('#sNotifyDesktop').checked,
       autoContinue: $('#sAutoContinue').checked,
       handoffSaveFile: $('#sHandoffFile').checked,
       downloadDir: $('#sDownloadDir').value,
@@ -4274,6 +4475,114 @@ function playDoneSound() {
   playChime();
   if (mode === 'voice') setTimeout(speakDone, 150);
 }
+
+// Distinct, soft synthesized tones for the other notifications: a warning
+// fall for out-of-usage, a rising sparkle for a successful switch.
+function playNoticeTone(kind) {
+  if (!state || !state.settings || state.settings.uiSounds === false) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const seqs = {
+      limit: [[523.25, 0], [392, 0.14], [311.13, 0.28]],
+      exhausted: [[440, 0], [349.23, 0.15], [293.66, 0.30], [220, 0.47]],
+      expired: [[392, 0], [329.63, 0.16], [261.63, 0.32]],
+      switched: [[523.25, 0], [659.25, 0.09], [783.99, 0.18], [1046.5, 0.27]],
+    };
+    const notes = seqs[kind] || [[660, 0]];
+    const t = ctx.currentTime + 0.02;
+    for (const [f, off] of notes) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = kind === 'switched' ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(f, t + off);
+      g.gain.setValueAtTime(0.0001, t + off);
+      g.gain.exponentialRampToValueAtTime(kind === 'switched' ? 0.09 : 0.12, t + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + off + 0.3);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + off); o.stop(t + off + 0.34);
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ---------------- notices: in-app rail + Windows desktop notifications
+
+const NOTICE_ICONS = {
+  done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  limit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.8 20h18.4L12 3z"/><path d="M12 9.5v4.5M12 17.2v.3"/></svg>',
+  exhausted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.8 20h18.4L12 3z"/><path d="M12 9.5v4.5M12 17.2v.3"/></svg>',
+  expired: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
+  switched: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',
+};
+
+let seenNoticeId = 0;
+let noticeHideTimer = null;
+let firstStateSeen = false;
+let seenTurnKey = '';
+let notifyAsked = false;
+
+function hideNotice() {
+  const rail = $('#noticeRail');
+  if (rail) rail.hidden = true;
+  clearTimeout(noticeHideTimer);
+  noticeHideTimer = null;
+}
+
+function desktopNotify(n) {
+  try {
+    if (!state || !state.settings || state.settings.notifyDesktop === false) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const dn = new Notification(n.title || 'Claude Auto Switcher', {
+      body: n.body || '',
+      tag: 'claude-auto-switcher-' + n.kind,
+      renotify: true,
+      silent: true,
+    });
+    dn.onclick = () => { try { window.focus(); dn.close(); hideNotice(); } catch (e) { /* ignore */ } };
+  } catch (e) { /* notifications unavailable */ }
+}
+
+function askNotifyPermission() {
+  if (notifyAsked) return;
+  notifyAsked = true;
+  try {
+    if ('Notification' in window && Notification.permission === 'default') {
+      const p = Notification.requestPermission();
+      if (p && p.catch) p.catch(() => {});
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function showNotice(n, opts) {
+  const rail = $('#noticeRail');
+  if (!rail || !n) return;
+  const o = opts || {};
+  rail.className = 'notice-rail ' + (n.kind || 'info');
+  const ico = $('#noticeIco');
+  if (ico) ico.innerHTML = NOTICE_ICONS[n.kind] || NOTICE_ICONS.switched;
+  const ti = $('#noticeTitle'), bo = $('#noticeBody');
+  if (ti) ti.textContent = n.title || 'Claude Auto Switcher';
+  if (bo) bo.textContent = n.body || '';
+  rail.hidden = false;
+  try { rail.style.animation = 'none'; void rail.offsetWidth; rail.style.animation = ''; } catch (e) { /* ignore */ }
+  clearTimeout(noticeHideTimer);
+  noticeHideTimer = setTimeout(hideNotice, n.kind === 'done' ? 10000 : 24000);
+  if (o.sound && n.kind !== 'done') playNoticeTone(n.kind);
+  if (o.desktop) desktopNotify(n);
+}
+
+function handleNotice(s, isFirst) {
+  const n = s && s.notice;
+  if (!n || !n.id) return;
+  if (isFirst) {
+    seenNoticeId = n.id;
+    if (Date.now() - (n.at || 0) < 45000) showNotice(n, { sound: false, desktop: false });
+    return;
+  }
+  if (n.id <= seenNoticeId) return;
+  seenNoticeId = n.id;
+  showNotice(n, { sound: true, desktop: true });
+}
+
 function uiBlip(kind) {
   if (!state || !state.settings || state.settings.uiSounds === false) return;
   const ctx = ensureAudio();
@@ -4299,9 +4608,11 @@ function uiBlip(kind) {
 document.addEventListener('pointerdown', (ev) => {
   const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
   if (b && !b.disabled && !b.classList.contains('cs-swatch')) uiBlip('tap');
+  askNotifyPermission();
 }, true);
 document.addEventListener('pointerdown', ensureAudio, { once: true });
 document.addEventListener('keydown', ensureAudio, { once: true });
+$('#noticeClose').addEventListener('click', hideNotice);
 
 function isLoadingNow(s) {
   if (!s) return false;
@@ -4316,28 +4627,31 @@ function isLoadingNow(s) {
 }
 
 let loadingLast = false;
-let loadingWasOn = false;
 function updateLoadingUi(s) {
   const now = isLoadingNow(s);
   const top = $('#topLoad');
   if (top) top.hidden = !now;
-  if (now === loadingLast) return;
   loadingLast = now;
-  if (now) {
-    loadingWasOn = true;
-  } else if (loadingWasOn) {
-    loadingWasOn = false;
-    playDoneSound();
-  }
 }
 
 // ---------------- events / boot
 
 function onState(s) {
+  const first = !firstStateSeen;
+  firstStateSeen = true;
   state = s;
   // Keep the live widget from overwriting what the user is typing in the sidebar search.
   render();
   updateLoadingUi(s);
+  handleNotice(s, first);
+  const lt = s && s.lastTurn;
+  if (lt && lt.kind === 'done') {
+    const key = [lt.kind, lt.at, lt.accountId].join('|');
+    if (key !== seenTurnKey) {
+      seenTurnKey = key;
+      if (!first) playDoneSound();
+    }
+  }
   if (!firstRunShown && state && state.accounts && state.accounts.length === 0 && !accModalOpen) {
     firstRunShown = true;
     openAccModal(null);
@@ -4359,13 +4673,55 @@ function render() {
   if (drawerOpen) renderLogs();
 }
 
+let sse = null;
+let sseRetry = 0;
+let sseLastAt = 0;
+let sseRetryTimer = null;
+let sseEverOpened = false;
+
+function resyncState() {
+  api('GET', '/api/state', null, { retries: 3, retryDelay: 450 }).then((j) => { if (j) onState(j); }).catch(() => {});
+}
+
 function connect() {
-  const es = new EventSource('/api/events');
+  clearTimeout(sseRetryTimer);
+  try { if (sse) sse.close(); } catch (e) { /* ignore */ }
+  sseLastAt = Date.now();
+  let es;
+  try { es = new EventSource('/api/events'); } catch (e) { return; }
+  sse = es;
+  es.onopen = () => {
+    const wasDown = sseEverOpened || sseRetry > 0;
+    sseEverOpened = true;
+    sseRetry = 0;
+    sseLastAt = Date.now();
+    if (wasDown) resyncState();
+  };
   es.onmessage = (ev) => {
+    sseLastAt = Date.now();
     try { onState(JSON.parse(ev.data)); } catch (e) { /* ignore */ }
   };
-  es.onerror = () => { /* browser retries automatically */ };
+  es.addEventListener('ping', () => { sseLastAt = Date.now(); });
+  es.onerror = () => {
+    // EventSource retries CONNECTING on its own; if the server briefly refused
+    // the connection and the browser gave up (CLOSED), reconnect manually.
+    if (es.readyState === 2) {
+      sseRetry += 1;
+      const wait = Math.min(8000, 900 * sseRetry);
+      sseRetryTimer = setTimeout(connect, wait);
+    }
+  };
 }
+
+// Keep the live link honest: if no event or heartbeat has arrived for a while
+// (sleep / resume / dropped socket), rebuild the stream and resync once.
+setInterval(() => {
+  if (document.hidden) return;
+  if (!sse || sse.readyState === 2 || Date.now() - sseLastAt > 45000) {
+    connect();
+    resyncState();
+  }
+}, 15000);
 
 (function initUiGlow() {
   const g = $('#uiGlow');

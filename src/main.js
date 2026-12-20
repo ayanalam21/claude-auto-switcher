@@ -21,7 +21,7 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
@@ -38,6 +38,7 @@ const MAX_ATTACHMENTS = 20;
 const THEMES_DIR = store.THEMES_DIR;
 const MAX_THEME_BYTES = 12 * 1024 * 1024;
 const THEME_EXT_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif' };
+const WALLPAPER_FILE = path.join(store.DATA_DIR, 'wallpaper.jpg');
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(THEMES_DIR, { recursive: true });
@@ -89,9 +90,21 @@ const runtime = {
   currentChatId: conversation.currentChatId || null, // history entry open in the conversation
   primeTimer: null,   // pending auto-continue timer after an idle account switch
   lastDeadName: '',
+  notice: null,       // latest banner/desktop notification { id, kind, title, body, at }
+  noticeSeq: 0,
+  lastTurn: null,     // how the last reply ended { kind, accountId, accountName, at, chars }
+  sendSeen: new Map(), // clientId -> messageId so a retried send never duplicates
   seq: Date.now(),
   bootAt: Date.now(),
 };
+
+/** Record a user-facing notification (in-app banner + desktop notification + chime). */
+function notice(kind, title, body, extra = {}) {
+  runtime.noticeSeq += 1;
+  runtime.notice = { id: runtime.noticeSeq, kind, title, body, at: Date.now(), ...extra };
+  log(`${title}${body ? ' — ' + body : ''}`, kind === 'done' ? 'info' : 'warn');
+  broadcast();
+}
 
 // Collision-proof ids: Date.now() is the base, but a restarted app must never
 // mint the same ids as messages already stored in chat-history.json.
@@ -254,6 +267,61 @@ function uniqueFilePath(dir, name) {
   return target;
 }
 
+/** Cache the desktop's own wallpaper so the Glass theme can frost over it. */
+function wallpaperUrl() {
+  try {
+    const st = fs.statSync(WALLPAPER_FILE);
+    if (st.size > 4096) return '/api/wallpaper?v=' + Math.round(st.mtimeMs);
+  } catch { /* none yet */ }
+  return '';
+}
+
+function wallpaperMime() {
+  try {
+    const fd = fs.openSync(WALLPAPER_FILE, 'r');
+    const b = Buffer.alloc(12);
+    fs.readSync(fd, b, 0, 12, 0);
+    fs.closeSync(fd);
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+    if (b.toString('ascii', 0, 3) === 'GIF') return 'image/gif';
+    if (b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  } catch { /* ignore */ }
+  return 'image/jpeg';
+}
+
+function wallpaperCandidates() {
+  const out = [];
+  try {
+    const r = spawnSync('reg', ['query', 'HKCU\\Control Panel\\Desktop', '/v', 'WallPaper'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    const m = /WallPaper\s+REG_\w+\s+(.+)/i.exec(String(r.stdout || ''));
+    if (m && m[1]) out.push(m[1].trim());
+  } catch { /* ignore */ }
+  const themes = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Themes');
+  const cached = path.join(themes, 'CachedFiles');
+  try {
+    for (const f of fs.readdirSync(cached)) {
+      if (/\.(jpe?g|png|bmp|webp|gif)$/i.test(f)) out.push(path.join(cached, f));
+    }
+  } catch { /* ignore */ }
+  out.push(path.join(themes, 'TranscodedWallpaper'));
+  return out;
+}
+
+/** Copy the desktop wallpaper (no screenshots of windows) into the data folder. */
+function syncWallpaper() {
+  const tmp = WALLPAPER_FILE + '.tmp';
+  for (const src of wallpaperCandidates()) {
+    try {
+      const st = fs.statSync(src);
+      if (!st.isFile() || st.size < 8192 || st.size > 48 * 1024 * 1024) continue;
+      fs.copyFileSync(src, tmp);
+      fs.renameSync(tmp, WALLPAPER_FILE);
+      return true;
+    } catch { /* try next */ }
+  }
+  return false;
+}
+
 const EXT_BY_MIME = (() => {
   const out = {};
   for (const [e, m] of Object.entries(MIME_BY_EXT)) if (!out[m]) out[m] = e;
@@ -384,6 +452,7 @@ function publicSettings() {
   const out = { ...settings };
   out.themeBgUrl = settings.themePreset === 'image' && settings.themeImage
     ? 'url("/api/theme/image?v=' + encodeURIComponent(settings.themeImage) + '")' : '';
+  out.wallpaperUrl = wallpaperUrl();
   out.downloadDirResolved = downloadsDir();
   return out;
 }
@@ -400,6 +469,8 @@ function publicState() {
     currentId,
     settings: publicSettings(),
     switching: runtime.switching,
+    notice: runtime.notice,
+    lastTurn: runtime.lastTurn,
     generating: runtime.generating,
     phase: runtime.phase || '',
     resetting: runtime.resetting || '',
@@ -462,6 +533,35 @@ async function ensureClaudeTab(port, url = claude.CLAUDE_URL) {
   return target;
 }
 
+function fmtReset(iso) {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '';
+  const now = new Date();
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + time;
+}
+
+function noticeNoUsable() {
+  if (!accounts.length) return;
+  if (accounts.some((a) => a.Status === 'expired' || a.Status === 'login')) {
+    notice('expired', 'No usable account left', 'Sign in to an account (or add another one) to keep the chat going.');
+    return;
+  }
+  const nextReset = accounts
+    .filter((a) => a.Status === 'limited' && a.LimitedUntil)
+    .map((a) => new Date(a.LimitedUntil).getTime())
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => a - b)[0];
+  notice('exhausted', 'All accounts are out of usage', nextReset
+    ? `The next limit resets at ${fmtReset(nextReset)} — your message goes through automatically after that.`
+    : 'Waiting for a usage limit to reset.');
+}
+
+function markTurnDone(acc, text) {
+  runtime.lastTurn = { kind: 'done', accountId: acc.Id, accountName: acc.Name, at: Date.now(), chars: (text || '').length };
+  notice('done', `Done — ${acc.Name} finished answering`, '');
+}
+
 function markAccountDead(acc, det) {
   if (det.state === 'limited') {
     const now = Date.now();
@@ -471,14 +571,20 @@ function markAccountDead(acc, det) {
     acc.LimitedUntil = reset.toISOString();
     acc.LastLimitDetail = (det.detail || '').slice(0, 300);
     runtime.views[acc.Id] = { state: 'limited', detail: det.detail || '', url: det.url || '' };
-    if (changed) log(`${acc.Name}: out of usage${det.detail ? ' — ' + det.detail : ''} (resets ${reset.toLocaleTimeString()})`, 'warn');
+    if (changed) {
+      log(`${acc.Name}: out of usage${det.detail ? ' — ' + det.detail : ''} (resets ${reset.toLocaleTimeString()})`, 'warn');
+      notice('limit', `${acc.Name} is out of usage`, `Out until ${fmtReset(reset)}${det.detail ? ' — ' + det.detail : ''}`);
+    }
   } else {
     const changed = acc.Status !== 'expired';
     acc.Status = 'expired';
     acc.LimitedUntil = null;
     acc.LastLimitDetail = (det.detail || 'Sign-in required').slice(0, 300);
     runtime.views[acc.Id] = { state: 'expired', detail: det.detail || '', url: det.url || '' };
-    if (changed) log(`${acc.Name}: session expired — needs a re-login`, 'warn');
+    if (changed) {
+      log(`${acc.Name}: session expired — needs a re-login`, 'warn');
+      notice('expired', `${acc.Name} needs a sign-in`, det.detail ? String(det.detail).slice(0, 200) : 'The session expired.');
+    }
   }
   saveAccounts();
 }
@@ -711,6 +817,7 @@ async function switchAwayFrom(deadAcc, det) {
               : 'All accounts are out of usage. Waiting for a limit to reset…',
             'warn'
           );
+          noticeNoUsable();
         }
         return false;
       }
@@ -747,6 +854,15 @@ async function switchAwayFrom(deadAcc, det) {
       // Idle switch (no unanswered message waiting): automatically open a new chat
       // on the next account and seed it with the handoff so the thread continues.
       const auto = !pendingUserMessage() && settings.autoContinue;
+      const head = det.state === 'limited'
+        ? `${deadAcc.Name} is out of usage — switched to ${next.Name}`
+        : `${deadAcc.Name} needs a sign-in — switched to ${next.Name}`;
+      const hand = auto
+        ? `Handoff sent to a fresh chat on ${next.Name}.`
+        : pendingUserMessage()
+          ? `Sending your waiting message on ${next.Name} with the handoff.`
+          : `Your next message on ${next.Name} carries the chat over.`;
+      notice('switched', head, (det.state === 'limited' && deadAcc.LimitedUntil ? `Out until ${fmtReset(deadAcc.LimitedUntil)}. ` : '') + hand);
       addSystem(`Switched to ${next.Name} — ${why}.` + (auto
         ? ' Carrying the conversation over to a fresh chat…'
         : ' The conversation carries over with your next message.'));
@@ -817,13 +933,13 @@ function cancelAutoContinue() {
   runtime.primeTimer = null;
 }
 
-function scheduleAutoContinue(acc, deadName) {
+function scheduleAutoContinue(acc, deadName, opts) {
   clearTimeout(runtime.primeTimer);
   const gen = runtime.primeGen = (runtime.primeGen || 0) + 1;
   runtime.primeTimer = setTimeout(() => {
     runtime.primeTimer = null;
     if (runtime.primeGen !== gen) return;
-    primeConversation(acc.Id, deadName).catch((e) => log('Auto-continue failed: ' + (e && e.message ? e.message : e), 'error'));
+    primeConversation(acc.Id, deadName, opts).catch((e) => log('Auto-continue failed: ' + (e && e.message ? e.message : e), 'error'));
   }, 700);
 }
 
@@ -831,7 +947,8 @@ function scheduleAutoContinue(acc, deadName) {
  * After an idle account switch, open a fresh chat on the new account and seed it
  * with the handoff prompt so the conversation keeps going without the user typing.
  */
-async function primeConversation(accId, deadName) {
+async function primeConversation(accId, deadName, opts) {
+  const options = opts || {};
   if (!settings.autoContinue) return;
   const cur = findAccount(accId);
   if (!cur || currentId !== accId) return;
@@ -865,7 +982,7 @@ async function primeConversation(accId, deadName) {
       return;
     }
     const h = buildHandoff({ source: 'store', messages: prior }, settings);
-    saveHandoffCopy(deadName || runtime.lastDeadName || 'previous account', cur.Name, prior, h);
+    if (!options.skipSave) saveHandoffCopy(deadName || runtime.lastDeadName || 'previous account', cur.Name, prior, h);
     const filesToSend = [];
     const used = new Set();
     for (let i = priorMsgs.length - 1; i >= 0 && filesToSend.length < MAX_ATTACHMENTS; i--) {
@@ -919,6 +1036,7 @@ async function primeConversation(accId, deadName) {
       const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
       runtime.synced = { accountId: cur.Id, count: knownCount };
       if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
+      markTurnDone(cur, stream.text);
       return;
     }
     if (stream.aborted) {
@@ -935,9 +1053,49 @@ async function primeConversation(accId, deadName) {
       await switchAwayFrom(cur, det);
       return;
     }
+    if ((stream.reason === 'disconnected' || stream.reason === 'empty reply') && !(runtime.disconnectRetryAt && runtime.disconnectRetryAt[cur.Id] && Date.now() - runtime.disconnectRetryAt[cur.Id] < 90000)) {
+      runtime.disconnectRetryAt = runtime.disconnectRetryAt || {};
+      runtime.disconnectRetryAt[cur.Id] = Date.now();
+      asst.streaming = false;
+      if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
+      for (let i = conversation.messages.length - 1; i >= 0; i--) {
+        const m = conversation.messages[i];
+        if (m.role !== 'system') break;
+        if (/^Conversation carried over to /.test(String(m.text || ''))) conversation.messages.splice(i, 1);
+      }
+      log(`${cur.Name}: connection to the Claude page dropped during the handoff — reopening a fresh chat and retrying automatically.`, 'warn');
+      await shutdownHiddenBrowser(cur);
+      delete runtime.modes[cur.Id];
+      cur.Port = null;
+      runtime.synced = { accountId: null, count: 0 };
+      broadcast();
+      scheduleAutoContinue(cur, deadName, { skipSave: true });
+      return;
+    }
     addSystem(`Could not continue the conversation on ${cur.Name} (${stream.reason || 'no answer'}).`);
   } catch (e) {
-    log('Auto-continue failed: ' + (e && e.message ? e.message : e), 'error');
+    const msg = String((e && e.message) || e);
+    const canRetry = /CDP|websocket|socket|Target closed|No target|Session closed|context/i.test(msg)
+      && !(runtime.disconnectRetryAt && runtime.disconnectRetryAt[cur.Id] && Date.now() - runtime.disconnectRetryAt[cur.Id] < 90000);
+    if (canRetry) {
+      runtime.disconnectRetryAt = runtime.disconnectRetryAt || {};
+      runtime.disconnectRetryAt[cur.Id] = Date.now();
+      for (let i = conversation.messages.length - 1; i >= 0; i--) {
+        const m = conversation.messages[i];
+        if (m.role === 'assistant' && m.streaming) { conversation.messages.splice(i, 1); continue; }
+        if (m.role !== 'system') break;
+        if (/^Conversation carried over to /.test(String(m.text || ''))) conversation.messages.splice(i, 1);
+      }
+      log(`${cur.Name}: connection to the Claude page dropped during the handoff — reopening a fresh chat and retrying automatically.`, 'warn');
+      try { await shutdownHiddenBrowser(cur); } catch { /* ignore */ }
+      delete runtime.modes[cur.Id];
+      cur.Port = null;
+      runtime.synced = { accountId: null, count: 0 };
+      broadcast();
+      scheduleAutoContinue(cur, deadName, { skipSave: true });
+    } else {
+      log('Auto-continue failed: ' + msg, 'error');
+    }
   } finally {
     runtime.generating = false;
     runtime.phase = '';
@@ -973,6 +1131,7 @@ async function runTurn() {
           log(`${cur.Name} is out of usage — switching to the next account.`, 'warn');
           if (await switchAwayFrom(cur, { state: 'limited', detail: cur.LastLimitDetail || '' })) continue;
         }
+        noticeNoUsable();
         addSystem(accounts.some((a) => a.Status === 'limited')
           ? 'Every account is out of usage right now. Your message will go through automatically once a limit resets.'
           : 'No usable account is available right now. Sign in to an account (or add one) to continue.');
@@ -1128,6 +1287,7 @@ async function runTurn() {
           }).catch(() => {});
         }
         saveConversation();
+        markTurnDone(cur, stream.text);
         break;
       }
 
@@ -1156,6 +1316,24 @@ async function runTurn() {
         break;
       }
 
+      if ((stream.reason === 'disconnected' || stream.reason === 'empty reply') && !(runtime.disconnectRetryAt && runtime.disconnectRetryAt[cur.Id] && Date.now() - runtime.disconnectRetryAt[cur.Id] < 90000)) {
+        // The background Claude page went away mid-answer (crash, sleep, CDP
+        // timeout). Don't leave the user with an error: rebuild the page in a
+        // fresh chat and resend with the handoff automatically, once.
+        runtime.disconnectRetryAt = runtime.disconnectRetryAt || {};
+        runtime.disconnectRetryAt[cur.Id] = Date.now();
+        log(`${cur.Name}: connection to the Claude page dropped — reopening a fresh chat and retrying automatically.`, 'warn');
+        await shutdownHiddenBrowser(cur);
+        try {
+          const lp = await cdp.livePort(store.profileDir(cur.Id));
+          if (lp) await cdp.closeBrowser(lp);
+        } catch { /* ignore */ }
+        delete runtime.modes[cur.Id];
+        cur.Port = null;
+        runtime.synced = { accountId: null, count: 0 };
+        broadcast();
+        continue;
+      }
       if (stream.reason === 'timeout') {
         addSystem('Claude did not finish answering in time. Try sending again.');
       } else {
@@ -1612,10 +1790,23 @@ async function handleApi(req, res, url) {
   if (method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, publicState());
 
   if (method === 'GET' && url.pathname === '/api/events') {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    req.socket && req.socket.setKeepAlive && req.socket.setKeepAlive(true, 15000);
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 1200\n');
     res.write(`data: ${JSON.stringify(publicState())}\n\n`);
     sseClients.add(res);
-    req.on('close', () => sseClients.delete(res));
+    const beat = setInterval(() => {
+      try { res.write(`event: ping\ndata: ${Date.now()}\n\n`); } catch { clearInterval(beat); sseClients.delete(res); }
+    }, 15000);
+    const drop = () => { clearInterval(beat); sseClients.delete(res); };
+    req.on('close', drop);
+    req.on('aborted', drop);
+    res.on('error', drop);
     return;
   }
 
@@ -1781,14 +1972,17 @@ async function handleApi(req, res, url) {
 
   // ---------------- chat
   if (method === 'POST' && url.pathname === '/api/chat/send') {
-    if (runtime.generating || runtime.switching || runtime.resetting) {
-      return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — send again in a second.' : 'Claude is still answering — give it a moment.' });
-    }
     const body = await readBody(req);
+    if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+    // A send retried after a dropped connection must not be delivered twice.
+    const clientId = typeof body.clientId === 'string' && /^[A-Za-z0-9._-]{8,90}$/.test(body.clientId) ? body.clientId : '';
+    const seenBefore = clientId ? runtime.sendSeen.get(clientId) : null;
+    if (seenBefore && Date.now() - seenBefore.at < 600000) {
+      return sendJson(res, 200, { ok: true, duplicate: true, message: { id: seenBefore.msgId, role: 'user', text: typeof body.text === 'string' ? body.text.trim() : '' } });
+    }
     if (runtime.generating || runtime.switching || runtime.resetting) {
       return sendJson(res, 409, { error: runtime.resetting ? 'Opening a chat — send again in a second.' : 'Claude is still answering — give it a moment.' });
     }
-    if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
     const text = typeof body.text === 'string' ? body.text.trim() : '';
     const rawAtts = Array.isArray(body.attachments) ? body.attachments : [];
     const attachments = [];
@@ -1811,6 +2005,10 @@ async function handleApi(req, res, url) {
     };
     if (attachments.length) msg.attachments = attachments;
     conversation.messages.push(msg);
+    if (clientId) {
+      runtime.sendSeen.set(clientId, { msgId: msg.id, at: Date.now() });
+      for (const [k, v] of runtime.sendSeen) if (Date.now() - v.at > 600000) runtime.sendSeen.delete(k);
+    }
     saveConversation();
     broadcast();
     runTurn().catch((e) => log('runTurn crashed: ' + e.message, 'error'));
@@ -2068,6 +2266,23 @@ async function handleApi(req, res, url) {
     }
   }
 
+  // ---------------- desktop wallpaper (Glass theme)
+  if (method === 'GET' && url.pathname === '/api/wallpaper') {
+    let st = null;
+    try { st = fs.statSync(WALLPAPER_FILE); } catch { /* try a fresh copy */ }
+    if ((!st || !st.size) && syncWallpaper()) {
+      try { st = fs.statSync(WALLPAPER_FILE); } catch { st = null; }
+    }
+    if (!st || !st.isFile() || !st.size) return sendJson(res, 404, { error: 'No wallpaper yet.' });
+    res.writeHead(200, {
+      'Content-Type': wallpaperMime(),
+      'Content-Length': st.size,
+      'Cache-Control': 'no-cache',
+    });
+    if (method === 'HEAD') return res.end();
+    return fs.createReadStream(WALLPAPER_FILE).pipe(res);
+  }
+
   // ---------------- background / theme image
   if (url.pathname === '/api/theme/image') {
     if (method === 'GET' || method === 'HEAD') return serveThemeImage(req, res);
@@ -2093,6 +2308,7 @@ async function handleApi(req, res, url) {
     if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
     const merged = { ...settings, ...body, currentId: settings.currentId };
     settings = store.normalizeSettings(merged);
+    if (settings.themePreset === 'glass') { try { syncWallpaper(); } catch { /* ignore */ } }
     if (body.autoContinue === false) cancelAutoContinue();
     saveSettings();
     log('Settings saved.');
@@ -2122,6 +2338,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Long-lived local connections (SSE + slow downloads) must not be cut off by
+// Node's default 5s keep-alive race while the app window sat idle.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.requestTimeout = 0;
+server.timeout = 0;
+
 // ------------------------------------------------------------------ boot
 
 async function bootstrap() {
@@ -2141,6 +2364,7 @@ async function bootstrap() {
   }
   saveAccounts();
   sweepUploads(true);
+  if (settings.themePreset === 'glass') { try { syncWallpaper(); } catch { /* ignore */ } }
 
   // Bring the active account's background page up so it can be watched.
   const cur = findAccount(currentId);

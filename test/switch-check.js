@@ -42,7 +42,8 @@ function freePort() {
 }
 
 // ---- mock Claude page: composer, attachment upload chips, streaming reply ----
-function pageHtml() {
+function pageHtml(state) {
+  const slowMs = Number(state && state.slowMs) || 90;
   return [
     '<!doctype html><html><head><meta charset="utf-8"><title>Mock Claude</title>',
     '<style>body{background:#1a1a18;color:#eee;font:14px sans-serif;padding:20px}',
@@ -125,7 +126,7 @@ function pageHtml() {
     '      clearInterval(iv);',
     '      setTimeout(function () { stop.remove(); busy = false; window.__done = (window.__done || 0) + 1; }, 250);',
     '    }',
-    '  }, 90);',
+    '  }, ' + slowMs + ');',
     '}',
     'ed.addEventListener("keydown", function (e) {',
     '  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }',
@@ -159,7 +160,7 @@ function startMock() {
         return res.end('{}');
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(pageHtml());
+      res.end(pageHtml(state));
     });
   });
   return new Promise((resolve) => {
@@ -205,12 +206,15 @@ async function runScenario(name, opts) {
   const A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   const B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
   const mock = await startMock();
+  if (opts.disconnect) mock.state.slowMs = 260;
   const origin = 'http://127.0.0.1:' + mock.port;
   const mockUrl = origin + '/new';
   const PORT = await freePort();
   const BASE = 'http://127.0.0.1:' + PORT;
   let child = null;
   let fdOut = null, fdErr = null;
+  let sseReq = null, sseRes = null;
+  const notices = [];
   const profileA = path.join(DATA, 'profiles', A);
   const profileB = path.join(DATA, 'profiles', B);
 
@@ -276,6 +280,29 @@ async function runScenario(name, opts) {
     const appUp = await waitFor(async () => (await fetch(BASE + '/api/ping')).ok, 15000, 'app ping');
     check('app started', !!appUp);
 
+    // Watch the live event stream for in-app/desktop notifications.
+    sseReq = http.get(BASE + '/api/events', (res) => {
+      sseRes = res;
+      let buf = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        buf += chunk;
+        let idx;
+        while ((idx = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          for (const line of block.split('\n')) {
+            if (line.indexOf('data: ') !== 0) continue;
+            try {
+              const j = JSON.parse(line.slice(6));
+              if (j.notice && !notices.some((n) => n.id === j.notice.id)) notices.push(j.notice);
+            } catch { /* ignore */ }
+          }
+        }
+      });
+    });
+    sseReq.on('error', () => {});
+
     const state = () => fetch(BASE + '/api/state').then((r) => r.json());
     const portA = await cdp.ensureBrowser(profileA, null, mockUrl, { hidden: true });
     await waitFor(async () => {
@@ -321,7 +348,28 @@ async function runScenario(name, opts) {
       check('autoContinue off: no handoff copy saved', files.filter((f) => /^handoff-/.test(f)).length === 0, files);
       check('autoContinue off: conversation untouched except the switch note', st2.conversation.length === 3 && st2.conversation[2].role === 'system', st2.conversation.map((m) => [m.role, String(m.text || '').slice(0, 60)]));
       check('autoContinue off: switch note explains the next message carries over', /The conversation carries over with your next message\./.test(String(st2.conversation[2] && st2.conversation[2].text)), st2.conversation[2]);
+      const limN = notices.find((n) => n.kind === 'limit');
+      const swN = notices.find((n) => n.kind === 'switched');
+      check('autoContinue off: notified Main is out of usage with reset time', !!limN && /Main is out of usage/.test(limN.title) && /Out until/.test(limN.body), notices);
+      check('autoContinue off: notified switch + waiting message carries over', !!swN && /switched to Backup/.test(swN.title) && /Your next message on Backup carries the chat over/.test(swN.body), swN);
       return;
+    }
+
+    if (opts.disconnect) {
+      // Let the app send the handoff to Backup, then kill Backup's background
+      // browser mid-answer. The app must recover by itself in a fresh chat.
+      const first = await waitFor(async () => {
+        if (mock.state.sends.length < 1) return null;
+        try {
+          const lp = await cdp.livePort(profileB);
+          if (!lp) return null;
+          const s0 = await state();
+          if (!s0.generating) return null;
+          await cdp.closeBrowser(lp);
+          return mock.state.sends[0];
+        } catch { return null; }
+      }, 60000, 'first handoff send on Backup');
+      check('disconnect: first handoff send started before the browser dropped', !!first && String(first.text || '').indexOf('[Continuation handoff]') === 0, first && String(first.text || '').slice(0, 80));
     }
 
     const expectReply = opts.pending ? 'Here is the shorter intro you asked for.' : 'Sure, continuing from the handoff.';
@@ -347,9 +395,15 @@ async function runScenario(name, opts) {
     check('generation finished', st.generating === false && !st.switching);
 
     const mockState = mock.state;
-    check('exactly one message sent to Claude on Backup', mockState.sends.length === 1, mockState.sends.map((s) => ({ startPath: s.startPath, files: s.files, text: String(s.text || '').slice(0, 50) })));
-    const send = mockState.sends[0] || {};
+    const wantSends = opts.disconnect ? 2 : 1;
+    check(`exactly ${wantSends} message(s) sent to Claude on Backup`, mockState.sends.length === wantSends, mockState.sends.map((s) => ({ startPath: s.startPath, files: s.files, text: String(s.text || '').slice(0, 50) })));
+    const send = mockState.sends[mockState.sends.length - 1] || {};
     const sent = String(send.text || '');
+    if (opts.disconnect) {
+      check('disconnect: retry was sent from a fresh /new chat', mockState.sends.every((s) => s.startPath === '/new') && send.pageId && send.pageId !== mockState.sends[0].pageId, mockState.sends.map((s) => ({ startPath: s.startPath, pageId: s.pageId })));
+      check('disconnect: retry carries the full handoff again', sent.indexOf('[Continuation handoff]') === 0 && sent.indexOf('<transcript>') >= 0 && sent.indexOf('User: Explain how a turbocharger works in two sentences.') >= 0, sent.slice(0, 300));
+      check('disconnect: no error note left in the conversation', !msgs.some((m) => m.role === 'system' && /connection|disconnected|Failed to fetch/i.test(String(m.text || '')) && !/reopening/i.test(String(m.text || ''))), msgs.filter((m) => m.role === 'system').map((m) => m.text));
+    }
     check('sent from a fresh /new chat', send.startPath === '/new', send.startPath);
     check('handoff prompt sent', sent.indexOf('[Continuation handoff]') === 0, sent.slice(0, 80));
     check('handoff carries transcript', sent.indexOf('<transcript>') >= 0 && sent.indexOf('User: Explain how a turbocharger works in two sentences.') >= 0 && sent.indexOf('Assistant: A turbocharger uses exhaust gas') >= 0, sent.slice(0, 600));
@@ -385,6 +439,16 @@ async function runScenario(name, opts) {
     check('conversation persisted with handoff reply', convDisk.messages.some((m) => m.role === 'assistant' && m.accountName === 'Backup' && m.text === expectReply), convDisk.messages.length);
     const accDisk = JSON.parse(fs.readFileSync(path.join(DATA, 'accounts.json'), 'utf8'));
     check('accounts persisted (Main limited)', accDisk.find((a) => a.Id === A).Status === 'limited');
+
+    // notifications: out of usage + switch handoff + reply done
+    await sleep(150);
+    const limN = notices.find((n) => n.kind === 'limit');
+    const swN = notices.find((n) => n.kind === 'switched');
+    const doneN = notices.find((n) => n.kind === 'done');
+    check('notified: Main out of usage with reset time', !!limN && /Main is out of usage/.test(limN.title) && /Out until/.test(limN.body), notices);
+    check('notified: switched to Backup with handoff', !!swN && /switched to Backup/.test(swN.title) && /(Handoff sent to a fresh chat on Backup|Sending your waiting message on Backup with the handoff)/.test(swN.body), swN);
+    check('notified: Backup finished answering', !!doneN && /Backup finished answering/.test(doneN.title), doneN);
+    check('state: lastTurn records the finished reply', st.lastTurn && st.lastTurn.kind === 'done' && st.lastTurn.accountName === 'Backup', st.lastTurn);
   } catch (e) {
     failures++;
     console.log('FAIL- scenario ' + name + ' crashed: ' + (e && e.stack ? e.stack : e));
@@ -395,6 +459,8 @@ async function runScenario(name, opts) {
       if (err.trim()) console.log('--- app stderr tail ---\n' + err.split('\n').slice(-15).join('\n'));
     } catch { /* ignore */ }
   } finally {
+    try { if (sseReq) sseReq.destroy(); } catch { /* ignore */ }
+    try { if (sseRes) sseRes.destroy(); } catch { /* ignore */ }
     try { if (child) child.kill(); } catch { /* ignore */ }
     closeFd(fdOut); closeFd(fdErr);
     await sleep(500);
@@ -412,9 +478,12 @@ async function runScenario(name, opts) {
 }
 
 (async () => {
-  await runScenario('auto-continue', { autoContinue: true });
-  await runScenario('pending-message', { autoContinue: true, pending: true });
-  await runScenario('auto-continue-off', { autoContinue: false });
+  const only = process.argv.slice(2);
+  const want = (n) => !only.length || only.includes(n);
+  if (want('auto-continue')) await runScenario('auto-continue', { autoContinue: true });
+  if (want('pending-message')) await runScenario('pending-message', { autoContinue: true, pending: true });
+  if (want('auto-continue-off')) await runScenario('auto-continue-off', { autoContinue: false });
+  if (want('disconnect-recover')) await runScenario('disconnect-recover', { autoContinue: true, disconnect: true });
   console.log(failures ? '\nSWITCH CHECK FAILED (' + failures + ')' : '\nSWITCH CHECK OK');
   process.exit(failures ? 1 : 0);
 })().catch((e) => {

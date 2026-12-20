@@ -91,6 +91,7 @@ async function api(pathname, method = 'GET', body, headers) {
     check('migration: blur/dim reset to clean', s0.themeBlur === 0 && s0.themeDim === 0, [s0.themeBlur, s0.themeDim]);
     check('migration: version persisted on disk', JSON.parse(fs.readFileSync(path.join(DATA, 'switcher-config.json'), 'utf8')).themeVersion === 5);
     check('defaults: autoContinue + handoffSaveFile + sounds on', s0.autoContinue === true && s0.handoffSaveFile === true && s0.uiSounds !== false, s0);
+    check('defaults: desktop notifications on', s0.notifyDesktop !== false, s0.notifyDesktop);
 
     // ---- 2. settings round-trips + accent behaviour
     let r = await api('/api/settings', 'POST', { themePreset: 'color', themeColor: '#16324a', themeAccent: 'auto' });
@@ -111,6 +112,19 @@ async function api(pathname, method = 'GET', body, headers) {
     r = await api('/api/settings', 'POST', { downloadDir: DL_DIR });
     const disk = JSON.parse(fs.readFileSync(path.join(DATA, 'switcher-config.json'), 'utf8'));
     check('settings: file persisted', disk.downloadDir === DL_DIR && disk.themePreset === 'white' && disk.themeVersion === 5, disk);
+
+    // ---- 2b. Glass theme + desktop wallpaper endpoint + desktop notification toggle
+    r = await api('/api/settings', 'POST', { themePreset: 'glass', themeAccent: 'auto' });
+    check('settings: glass theme saved with wallpaper url', r.status === 200 && r.j.settings.themePreset === 'glass' && /^\/api\/wallpaper\?v=/.test(r.j.settings.wallpaperUrl || ''), r.j.settings);
+    if (process.platform === 'win32') {
+      const wr = await fetch(BASE + '/api/wallpaper');
+      const wbuf = Buffer.from(await wr.arrayBuffer());
+      check('wallpaper endpoint serves the desktop wallpaper', wr.status === 200 && /^image\//.test(wr.headers.get('content-type') || '') && wbuf.length > 4096, { status: wr.status, type: wr.headers.get('content-type'), bytes: wbuf.length });
+    }
+    r = await api('/api/settings', 'POST', { notifyDesktop: false });
+    check('settings: desktop notifications toggle saved', r.j.settings.notifyDesktop === false && JSON.parse(fs.readFileSync(path.join(DATA, 'switcher-config.json'), 'utf8')).notifyDesktop === false, r.j.settings.notifyDesktop);
+    r = await api('/api/settings', 'POST', { notifyDesktop: true, themePreset: 'white', themeAccent: 'auto' });
+    check('settings: back to white + notifications on', r.j.settings.themePreset === 'white' && r.j.settings.notifyDesktop === true, r.j.settings);
 
     // ---- 3. download API: text (with unique naming)
     r = await api('/api/download', 'POST', { text: 'print("hi")\n', name: 'claude-code-1.py' });
