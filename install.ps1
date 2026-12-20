@@ -23,7 +23,7 @@ $script:CasNoAnim = [bool]$NoAnim
 
 # Whatever happens (Ctrl+C, failed download, locked file), never leave the
 # console stuck in the animated alternate screen.
-trap { Stop-CasAnimation; throw }
+trap { Stop-CasAnimation; throw $_.Exception }
 
 # ---- GitHub repo ----
 $Owner = 'ayanalam21'
@@ -1726,13 +1726,14 @@ for ($tryN = 1; $tryN -le 2; $tryN++) {
     $lastApiDraw = -1000L
     while (-not $apiAr.IsCompleted -and $apiSw.ElapsedMilliseconds -lt 30000) {
       if ($script:CasAnim) {
-        [void]$apiAr.AsyncWaitHandle.WaitOne(14)
+        $apiWait = $null; try { $apiWait = $apiAr.AsyncWaitHandle } catch {}
+        if ($apiWait) { [void]$apiWait.WaitOne(12) } else { [System.Threading.Thread]::Sleep(10) }
         if (($apiSw.ElapsedMilliseconds - $lastApiDraw) -ge 58) {
           Show-CasPanel -Marquee -Stage 'fetching latest release'
           $lastApiDraw = $apiSw.ElapsedMilliseconds
         }
       } else {
-        [void]$apiAr.AsyncWaitHandle.WaitOne(60)
+        [System.Threading.Thread]::Sleep(50)
       }
     }
     if (-not $apiAr.IsCompleted) { throw 'GitHub took too long to answer. Check your connection and run the command again.' }
@@ -1820,8 +1821,9 @@ try {
     if ($null -eq $ar) { $ar = $inStream.BeginRead($buf, 0, $buf.Length, $null, $null) }
     if (-not $ar.IsCompleted) {
       if ($script:CasAnim) {
-        $wait = $inStream.AsyncWaitHandle
-        [void]$wait.WaitOne(14)
+        # Wait on the read's own handle when it has one; ConnectStream itself has none.
+        $readWait = $null; try { $readWait = $ar.AsyncWaitHandle } catch {}
+        if ($readWait) { [void]$readWait.WaitOne(12) } else { [System.Threading.Thread]::Sleep(10) }
         $nowMs = $sw.ElapsedMilliseconds
         if (($nowMs - $lastFrame) -ge 72) {
           $r0 = $sw.Elapsed.TotalMilliseconds
@@ -1835,7 +1837,7 @@ try {
           $lastFrame = $sw.ElapsedMilliseconds
         }
       } else {
-        [void]$inStream.AsyncWaitHandle.WaitOne(60)
+        [System.Threading.Thread]::Sleep(40)
       }
       continue
     }
