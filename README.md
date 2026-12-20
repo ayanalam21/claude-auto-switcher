@@ -7,7 +7,8 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 - **Claude email OR Google accounts.** Add an account, pick its type, and a normal Chrome window opens at claude.ai for the one-time sign-in (`Continue with Google` works because it is real, non-automated Chrome). It closes itself once signed in.
 - **Auto-switch on usage limit.** The active account's background page is checked every few seconds for usage-limit messages and expired logins. When one appears, the app marks that account as out of usage with its reset time (or a fallback cooldown), moves to the next usable account round-robin, opens a fresh chat there, and sends the conversation transcript plus the pending message as a handoff prompt. The reply streams back into the app's chat window.
 - **Clear notices + notifications.** A banner appears under the top bar (with a Windows notification and soft chime) when a reply is done, an account runs out of usage (showing when it resets), every account is out of usage, or the app switches accounts with the handoff. Accounts in the sidebar show “Out of usage · resets <time>”.
-- **Glass theme.** Settings → Background includes Glass, which puts clear tinted glass panels over a copy of your real Windows desktop wallpaper (with a glossy aurora fallback when no wallpaper is available). The wallpaper stays sharp; only menus and pop-ups get a whisper of frost.
+- **Glass theme.** Settings → Background includes Glass, which puts vivid tinted glass panels over a sharp copy of your real Windows desktop wallpaper (with a glossy aurora fallback when no wallpaper is available). Panels keep zero blur and carry a soft text halo so every label stays readable over bright wallpapers; only menus, popovers and pop-ups get a whisper of frost.
+- **Every control is custom.** No stock browser widgets anywhere: custom Model and Effort dropdowns with roving keyboard focus, custom sliders with live gradient fill, custom switches, custom number steppers, a custom confirmation dialog, floating tooltips (native title popups are swapped out), button ripples, and a custom Settings studio.
 - **Self-healing connection.** The UI retries transient fetch failures instead of showing “Failed to fetch”, keeps the event stream alive with heartbeats, and resyncs state after sleep/drops. If Claude's background page drops mid-answer, the app reopens a fresh chat and resends the handoff automatically once.
 - **Waiting messages are delivered later.** If every account is out of usage, the message stays pending and is sent automatically when a limit window ends or an account is signed in again.
 - **History sync is tracked per account.** The app knows how much of the conversation each live Claude page has seen; only accounts with a fresh page get the handoff prompt, so follow-up messages on the same account are sent as plain messages.
@@ -31,7 +32,7 @@ Or send the one-command installer:
 irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
 ```
 
-It resolves the latest release, shows a full-terminal cube download animation, installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command.
+It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, synthwave floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines.
 
 ## Tests
 
@@ -52,7 +53,7 @@ node test\motion-check.js
 | `src/cdp.js` | Chrome finder/launcher (headless or visible), debugging ports, raw CDP over Node's built-in `fetch` + `WebSocket`. |
 | `src/handoff.js` | Reset-time parsing and the handoff prompt builder (transcript + pending request). |
 | `src/store.js` | Accounts/settings persistence in the old switcher's data folder and `accounts.json` format. |
-| `src/ui.html` | The chat client UI: sidebar accounts, conversation thread, composer, activity drawer, add/edit account and settings modals. Embedded into the exe at build time. |
+| `src/ui.html` | The chat client UI: sidebar accounts, conversation thread, composer, activity drawer, add/edit account and settings modals. All controls (dropdowns, sliders, switches, steppers, confirm dialog, tooltips) are custom-drawn. Embedded into the exe at build time. |
 | `build/build.js` | esbuild bundle → Node single-executable blob → rcedit icon/version → postject inject → PE subsystem set to Windows GUI (no console window) → release zip. |
 | `build/make-icon.js` | Generates `build/icon.ico` (orange tile, two arrows). |
 | `test/mock-test.js` | Offline smoke test against a fake Claude page in headless Chrome (send via Enter and via Send button, reply streaming, DOM scrape, limit detect + reset parsing, ready, login detect). |

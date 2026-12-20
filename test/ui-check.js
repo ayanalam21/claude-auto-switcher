@@ -361,6 +361,66 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     console.log('after new chat, messages:', await evalIn('document.querySelectorAll("#thread .msg").length'), 'hero hidden:', await evalIn('document.querySelector("#hero").hidden'));
     await shot('switcher-empty.png');
 
+    // Custom controls: no native selects, custom confirm dialog, custom
+    // number steppers, floating tooltip and button ripples.
+    const customUi = JSON.parse(await evalIn(`JSON.stringify({
+      selects: document.querySelectorAll('select').length,
+      triggers: document.querySelectorAll('.cs-trigger').length,
+      lists: document.querySelectorAll('.cs-list').length,
+      numSteppers: document.querySelectorAll('.num-stepper').length,
+      numStepBtns: document.querySelectorAll('.num-step').length,
+      confirmOverlay: !!document.querySelector('#confirmOverlay'),
+      tip: !!document.querySelector('#casTip'),
+    })`));
+    console.log('custom controls:', JSON.stringify(customUi));
+    if (customUi.selects !== 0) throw new Error('native <select> controls should be gone: ' + JSON.stringify(customUi));
+    if (customUi.triggers !== 2 || customUi.lists !== 2 || customUi.numSteppers !== 3 || customUi.numStepBtns !== 6) {
+      throw new Error('custom dropdowns/steppers missing: ' + JSON.stringify(customUi));
+    }
+    if (!customUi.confirmOverlay || !customUi.tip) throw new Error('custom confirm/tooltip layer missing');
+    const confirmFlow = JSON.parse(await evalIn(`(async () => {
+      const p1 = uiConfirm({ title: 'Remove Main?', body: 'body', confirmLabel: 'Remove account', cancelLabel: 'Keep it', danger: true });
+      await new Promise((r) => setTimeout(r, 70));
+      const open = document.querySelector('#confirmOverlay').classList.contains('show');
+      const focused = document.activeElement && document.activeElement.id;
+      const title = document.querySelector('#confirmTitle').textContent;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const escVal = await p1;
+      const p2 = uiConfirm({ title: 'Remove Main?', body: 'body', confirmLabel: 'Remove account' });
+      await new Promise((r) => setTimeout(r, 70));
+      document.querySelector('#confirmOk').click();
+      const okVal = await p2;
+      return JSON.stringify({ open, focused, title, escVal, okVal, closed: !document.querySelector('#confirmOverlay').classList.contains('show') });
+    })()`));
+    console.log('confirm flow:', JSON.stringify(confirmFlow));
+    if (!confirmFlow.open || confirmFlow.focused !== 'confirmCancel' || confirmFlow.title !== 'Remove Main?' ||
+        confirmFlow.escVal !== false || confirmFlow.okVal !== true || !confirmFlow.closed) {
+      throw new Error('custom confirm dialog misbehaved: ' + JSON.stringify(confirmFlow));
+    }
+    const micro = JSON.parse(await evalIn(`(function () {
+      const tipEl = document.querySelector('#settingsBtn');
+      tipEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      const tip = document.querySelector('#casTip');
+      const tipShown = tip.classList.contains('show') && tip.textContent.length > 0 && !tipEl.hasAttribute('title');
+      tipEl.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      const tipHidden = !tip.classList.contains('show') && tipEl.hasAttribute('title');
+      const btn = document.querySelector('#newChatBtn');
+      const r = btn.getBoundingClientRect();
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+      const rip = !!btn.querySelector('.rip');
+      const stepper = document.querySelector('#sChars');
+      const before = Number(stepper.value);
+      stepper.closest('.num-stepper').querySelectorAll('.num-step')[1].click();
+      const after = Number(stepper.value);
+      stepper.value = String(before);
+      return JSON.stringify({ tipShown, tipHidden, rip, stepDelta: after - before });
+    })()`));
+    console.log('micro-interactions:', JSON.stringify(micro));
+    if (!micro.tipShown || !micro.tipHidden || !micro.rip || micro.stepDelta !== 1000) {
+      throw new Error('custom tooltip/ripple/stepper missing: ' + JSON.stringify(micro));
+    }
+    console.log('Custom controls checks OK');
+
     ws.close();
     console.log('UI CHECK DONE');
   } catch (e) {

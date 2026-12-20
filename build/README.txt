@@ -99,12 +99,21 @@ Message box
     Silent).
   - Attach photos, videos (MP4 etc.), audio, PDFs or any file with the + button,
     by pasting an image or by dropping the file onto the window. Attachments
-    show inline (images click to enlarge). Replies with code blocks or
-    downloadable file links get quick Download chips, and every reply has a
-    "Download reply" button. Everything is saved into your download folder.
+    show inline (images click to enlarge, with a Save pill on the corner and
+    an automatic file card if a preview cannot load). Replies format fenced
+    code into copyable code panels and links into real links. Replies with
+    code blocks or downloadable file links get quick Download chips, and every
+    reply has a "Download reply" button. Everything is saved into your
+    download folder.
+  - Every control is custom-drawn - there are no stock browser widgets:
+    Model and Effort use custom animated dropdowns with full keyboard
+    navigation; sliders fill with an accent gradient; switches, segmented
+    buttons, colour swatches, number steppers, confirm dialogs, floating
+    tooltips and button ripples are all part of the app's own look.
   - Gear icon opens Settings:
-      * Background: Clean white (default), Glass (crisp glass panels showing
-        your real desktop wallpaper), Claude warm charcoal + terracotta,
+      * Background: Clean white (default), Glass (tinted glass panels over
+        your real desktop wallpaper with the wallpaper kept completely sharp),
+        Claude warm charcoal + terracotta,
         Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
         custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
         Custom colours open a built-in colour studio with a hue slider, hex
@@ -151,6 +160,14 @@ GOOD TO KNOW
   handoff automatically once.
 - One-command install/update: run
   irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
+  It plays an animated terminal showcase while it works: a spinning shaded 3D
+  cube in a retro starfield with comets, data rain, a synthwave floor grid,
+  live speed/ETA readout, throughput sparkline and a comet-headed progress bar
+  that bursts fireworks at milestones. When the download finishes, fireworks,
+  confetti and a big block-letter DONE celebration play, then an animated
+  install checklist, then a READY finale. Prefer no animation? Add -NoAnim
+  (or set NO_COLOR) for plain progress lines; redirected output falls back
+  automatically.
   It installs to %LOCALAPPDATA%\ClaudeSwitcher\app, opens the app, and leaves a
   ready-to-open Claude Auto Switcher.exe in your Downloads folder so you can
   double-click it again any time from File Explorer.
