@@ -35,6 +35,12 @@ for (const marker of [
   check('install.ps1 contains ' + marker, text.includes(marker));
 }
 check('install.ps1 has no leftover chunk markers', !text.includes('@@CHUNK'));
+{
+  const stopIdx = text.indexOf("Get-Process -Name 'Claude Auto Switcher'");
+  const dlIdx = text.indexOf('$asset.browser_download_url');
+  check('installer keeps the running app open until the download starts', stopIdx > dlIdx && dlIdx > 0);
+  check('installer does not close the app before downloading', !text.includes('Stop any running copy'));
+}
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cas-installer-check-'));
 const harness = path.join(tmp, 'harness.ps1');
