@@ -77,7 +77,7 @@ async function api(pathname, method = 'GET', body, headers) {
   await new Promise((r) => fix.listen(FIX_PORT, '127.0.0.1', r));
 
   const child = spawn(process.execPath, ['src/main.js', '--no-shell'], {
-    cwd: ROOT, env: { ...process.env, SWITCHER_PORT: String(PORT), SWITCHER_DATA_DIR: DATA, SWITCHER_UPDATE_URL: `http://127.0.0.1:${FIX_PORT}/latest` }, stdio: 'ignore',
+    cwd: ROOT, env: { ...process.env, SWITCHER_PORT: String(PORT), SWITCHER_DATA_DIR: DATA, SWITCHER_UPDATE_URL: `http://127.0.0.1:${FIX_PORT}/latest`, SWITCHER_ALLOW_LOCAL_DOWNLOAD: '1' }, stdio: 'ignore',
   });
   try {
     let up = false;
@@ -194,7 +194,7 @@ async function api(pathname, method = 'GET', body, headers) {
     r = await api('/api/data/open', 'POST', {});
     check('data folder: open endpoint reports the data dir', r.status === 200 && r.j.ok && path.resolve(r.j.dir) === path.resolve(DATA), r.j);
     r = await api('/api/update');
-    check('update check: reports a newer release from the releases feed', r.status === 200 && r.j.ok && r.j.latest === '9.9.9' && r.j.updateAvailable === true && r.j.current === '2.0.12' && /install\.ps1/.test(r.j.installCommand || ''), r.j);
+    check('update check: reports a newer release from the releases feed', r.status === 200 && r.j.ok && r.j.latest === '9.9.9' && r.j.updateAvailable === true && r.j.current === '2.0.13' && /install\.ps1/.test(r.j.installCommand || ''), r.j);
     global.__fixLatestDown = true;
     r = await api('/api/update?force=1');
     check('update check: reports a GitHub error cleanly', r.status === 200 && r.j.ok === false && /GitHub replied 500/.test(r.j.error || '') && !r.j.updateAvailable, r.j);

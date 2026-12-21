@@ -64,6 +64,14 @@ jobs:
             Write-Host "$($_.Name)  sha256=$hash"
           }
           Get-ChildItem $out | Format-Table Name, Length
+          # Fail loudly if a build script still stamps an old version: the
+          # installer selects the zip by tag, so a stale name would be invisible.
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $zips = @(Get-ChildItem $out -Filter *.zip)
+          if ($zips.Count -lt 2) { throw "Expected a full and a lite zip, found $($zips.Count)." }
+          foreach ($z in $zips) {
+            if ($z.Name -notlike "*$($pkg.version)*") { throw "Zip $($z.Name) does not contain version $($pkg.version)." }
+          }
 
       - name: Verify tag matches package.json
         shell: pwsh
@@ -81,4 +89,19 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'release-out'
           $files = Get-ChildItem $out | Where-Object { $_.Extension -in '.zip', '.sha256' } | ForEach-Object { $_.FullName }
           if (-not $files) { throw 'No release files were produced by the build.' }
-          gh release create $tag $files --title "Claude Auto Switcher $tag" --generate-notes
+          # Create as a draft so /releases/latest never exposes a partial asset
+          # set, then upload, verify, and publish. Re-runs reuse the draft.
+          gh release view $tag --json isDraft 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --draft --title "Claude Auto Switcher $tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }
+          }
+          gh release upload $tag $files --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the release assets.' }
+          $assets = (gh release view $tag --json assets | ConvertFrom-Json).assets
+          foreach ($f in $files) {
+            $name = Split-Path $f -Leaf
+            if (-not ($assets | Where-Object { $_.name -eq $name })) { throw "Release asset $name is missing." }
+          }
+          gh release edit $tag --draft=false
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release.' }

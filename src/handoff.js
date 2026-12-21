@@ -50,7 +50,12 @@ function parseReset(text, now = new Date()) {
         const d = new Date(now);
         d.setHours(hh, mm, 0, 0);
         if (tomorrow) d.setDate(d.getDate() + 1);
-        else if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+        else if (d.getTime() <= now.getTime()) {
+          // A banner that still says "resets at 3:00 PM" a few seconds after
+          // 3:00 must mean "now", not tomorrow. Only roll forward when the
+          // clock time is genuinely in the past (e.g. overnight).
+          if (now.getTime() - d.getTime() > 15 * 60000) d.setDate(d.getDate() + 1);
+        }
         if (!best || d.getTime() < best.getTime()) best = d;
       }
       if (best) return best;

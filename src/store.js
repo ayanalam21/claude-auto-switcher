@@ -30,7 +30,9 @@ const LEGACY_ACCENTS = new Set([
 function defaultDownloadDir() {
   return path.join(os.homedir() || process.env.USERPROFILE || '.', 'Downloads');
 }
-const THEME_IMAGE_RE = /^[a-f0-9]{8,40}\.[a-z0-9]{2,5}$/;
+const THEME_IMAGE_RE = /^[a-f0-9]{8,40}\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+const THEME_IMAGE_MIMES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif' };
+const ACCOUNT_ID_RE = /^[A-Za-z0-9_-]{4,64}$/;
 
 function asBool(v, dflt) {
   if (typeof v === 'boolean') return v;
@@ -107,10 +109,10 @@ function readJson(file, fallback) {
   }
 }
 
-function writeJsonAtomic(file, data) {
+function writeJsonAtomic(file, data, compact) {
   ensureDirs();
   const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(tmp, compact ? JSON.stringify(data) : JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmp, file);
 }
 
@@ -118,7 +120,7 @@ function normalizeAccount(raw) {
   const a = raw || {};
   const now = new Date().toISOString();
   return {
-    Id: a.Id || crypto.randomBytes(16).toString('hex'),
+    Id: (typeof a.Id === 'string' && ACCOUNT_ID_RE.test(a.Id)) ? a.Id : crypto.randomBytes(16).toString('hex'),
     Name: a.Name || 'Account',
     Email: a.Email || '',
     Type: a.Type === 'google' ? 'google' : 'claude',
@@ -228,7 +230,11 @@ function normalizeSettings(raw) {
   }
   if (!hasThemeFile) s.themeImage = '';
   s.themeImageName = typeof s.themeImageName === 'string' ? s.themeImageName.slice(0, 150) : '';
-  s.themeImageMime = typeof s.themeImageMime === 'string' ? s.themeImageMime.slice(0, 80) : '';
+  // Never trust a caller-supplied MIME type: it comes from the file extension allowlist.
+  {
+    const ext = s.themeImage ? String(s.themeImage).split('.').pop().toLowerCase() : '';
+    s.themeImageMime = hasThemeFile ? (THEME_IMAGE_MIMES[ext] || '') : '';
+  }
   s.themeAccent = typeof s.themeAccent === 'string' && /^#[0-9a-f]{6}$/i.test(s.themeAccent) ? s.themeAccent.toLowerCase() : 'auto';
   s.themeDim = Math.max(0, Math.min(85, Math.round(Number.isFinite(Number(s.themeDim)) ? Number(s.themeDim) : 0)));
   s.themeBlur = Math.max(0, Math.min(24, Math.round(Number.isFinite(Number(s.themeBlur)) ? Number(s.themeBlur) : 0)));
@@ -251,7 +257,11 @@ function saveSettings(settings) {
 }
 
 function profileDir(id) {
-  return path.join(PROFILES_DIR, id);
+  if (typeof id !== 'string' || !ACCOUNT_ID_RE.test(id)) throw new Error('Invalid account id');
+  const root = path.resolve(PROFILES_DIR);
+  const dir = path.resolve(root, id);
+  if (dir !== root && !dir.startsWith(root + path.sep)) throw new Error('Invalid account profile path');
+  return dir;
 }
 
 module.exports = {
@@ -259,5 +269,5 @@ module.exports = {
   THEME_PRESETS, DEFAULT_THEME_COLOR, THEME_IMAGE_RE,
   DEFAULT_SETTINGS, DEFAULT_HANDOFF, DEFAULT_REQUEST_PENDING, DEFAULT_REQUEST_NONE,
   ensureDirs, loadAccounts, saveAccounts, loadSettings, saveSettings, normalizeSettings, profileDir, normalizeAccount,
-  defaultDownloadDir,
+  defaultDownloadDir, writeJsonAtomic,
 };

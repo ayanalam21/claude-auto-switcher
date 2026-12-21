@@ -21,8 +21,8 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.0.12';
-const APP_VERSION = 13;
+const APP_VERSION_NAME = '2.0.13';
+const APP_VERSION = 14;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -73,7 +73,9 @@ function archiveChat() {
     history.unshift({ id: id || crypto.randomBytes(12).toString('hex'), title, updatedAt: Date.now(), messages: stored });
   }
 }
-function saveHistory() { fs.writeFileSync(historyFile,JSON.stringify(history)); }
+function saveHistory() {
+  try { store.writeJsonAtomic(historyFile, history, true); } catch (e) { log('Could not save chat history: ' + e.message, 'error'); }
+}
 const uploads = loadUploads();
 
 const runtime = {
@@ -225,7 +227,7 @@ function loadUploads() {
 }
 
 function saveUploads() {
-  try { fs.writeFileSync(UPLOADS_INDEX, JSON.stringify(uploads), 'utf8'); } catch { /* ignore */ }
+  try { store.writeJsonAtomic(UPLOADS_INDEX, uploads, true); } catch { /* ignore */ }
 }
 
 function referencedUploadIds() {
@@ -310,6 +312,25 @@ function wallpaperCandidates() {
   } catch { /* ignore */ }
   out.push(path.join(themes, 'TranscodedWallpaper'));
   return out;
+}
+
+let wallpaperCheckedAt = 0;
+/** Re-copy the desktop wallpaper when Windows has switched to a newer one. */
+function refreshWallpaperIfChanged() {
+  const now = Date.now();
+  if (now - wallpaperCheckedAt < 20000) return;
+  wallpaperCheckedAt = now;
+  let newest = 0;
+  for (const src of wallpaperCandidates()) {
+    try {
+      const st = fs.statSync(src);
+      if (st.isFile() && st.size >= 8192 && st.size <= 48 * 1024 * 1024 && st.mtimeMs > newest) newest = st.mtimeMs;
+    } catch { /* ignore */ }
+  }
+  if (!newest) return;
+  let cached = 0;
+  try { cached = fs.statSync(WALLPAPER_FILE).mtimeMs; } catch { /* none yet */ }
+  if (newest > cached + 1000 || !cached) syncWallpaper();
 }
 
 /** Copy the desktop wallpaper (no screenshots of windows) into the data folder. */
@@ -420,7 +441,7 @@ function saveConversation() {
   clearTimeout(convSaveTimer);
   convSaveTimer = setTimeout(() => {
     try {
-      fs.writeFileSync(CONV_FILE, JSON.stringify({ messages: conversation.messages, currentChatId: runtime.currentChatId || '' }));
+      store.writeJsonAtomic(CONV_FILE, { messages: conversation.messages, currentChatId: runtime.currentChatId || '' }, true);
     } catch { /* ignore */ }
   }, 250);
 }
@@ -446,11 +467,18 @@ function saveSettings() {
 }
 
 function setCurrent(id) {
+  if (!findAccount(id)) return false;
   currentId = id;
   const a = findAccount(id);
   if (a) a.LastUsedAt = new Date().toISOString();
   saveSettings();
   saveAccounts();
+  return true;
+}
+
+/** True while an automatic switch is reading from or writing to this account. */
+function switchBusyFor(id) {
+  return !!(runtime.switching && (runtime.switching.from === id || runtime.switching.to === id));
 }
 
 function publicSettings() {
@@ -619,14 +647,19 @@ function markAccountDead(acc, det) {
   if (det.state === 'limited') {
     const now = Date.now();
     const reset = parseReset(det.text, new Date(now)) || new Date(now + settings.cooldownMinutes * 60000);
+    // Repeated detection of the same banner must not push the reset further
+    // into the future (relative copy like "resets in 5 hours" would otherwise
+    // re-arm forever). Keep an existing later reset, but allow a sooner one.
+    const prev = acc.LimitedUntil ? new Date(acc.LimitedUntil).getTime() : 0;
+    const useReset = prev > now && reset.getTime() > prev ? new Date(prev) : reset;
     const changed = acc.Status !== 'limited' || !acc.LimitedUntil;
     acc.Status = 'limited';
-    acc.LimitedUntil = reset.toISOString();
+    acc.LimitedUntil = useReset.toISOString();
     acc.LastLimitDetail = (det.detail || '').slice(0, 300);
     runtime.views[acc.Id] = { state: 'limited', detail: det.detail || '', url: det.url || '' };
     if (changed) {
-      log(`${acc.Name}: out of usage${det.detail ? ' — ' + det.detail : ''} (resets ${reset.toLocaleTimeString()})`, 'warn');
-      notice('limit', `${acc.Name} is out of usage`, `Out until ${fmtReset(reset)}${det.detail ? ' — ' + det.detail : ''}`);
+      log(`${acc.Name}: out of usage${det.detail ? ' — ' + det.detail : ''} (resets ${useReset.toLocaleTimeString()})`, 'warn');
+      notice('limit', `${acc.Name} is out of usage`, `Out until ${fmtReset(useReset)}${det.detail ? ' — ' + det.detail : ''}`);
     }
   } else {
     const changed = acc.Status !== 'expired';
@@ -714,6 +747,9 @@ async function finishLogin(acc, port, target) {
   runtime.views[acc.Id] = { state: 'ready', detail: '', url: '' };
   log(`${acc.Name}: signed in${email ? ' as ' + email : ''} — ready.`);
   broadcast();
+  // A message sent before the re-login must go out now that the account is usable.
+  if (pendingUserMessage()) runtime.retryTurn = true;
+  try { await maybeRetryTurn(); } catch (e) { log('Retry failed: ' + e.message, 'error'); }
 }
 
 /** Wait for the composer, but stop early if the page turns out to be a login / limit screen. */
@@ -901,24 +937,32 @@ async function switchAwayFrom(deadAcc, det) {
         markAccountDead(next, d2.state === 'login' ? { ...d2, state: 'expired', detail: 'Sign-in required' } : d2);
         continue;
       }
+      if (!findAccount(next.Id)) {
+        log(`${next.Name} was removed during the switch — skipping.`, 'warn');
+        continue;
+      }
       setCurrent(next.Id);
       runtime.lastDeadName = deadAcc.Name;
       const why = det.state === 'limited' ? `${deadAcc.Name} is out of usage` : `${deadAcc.Name} needs a re-login`;
       // Idle switch (no unanswered message waiting): automatically open a new chat
       // on the next account and seed it with the handoff so the thread continues.
-      const auto = !pendingUserMessage() && settings.autoContinue;
+      const waiting = !!pendingUserMessage();
+      if (waiting) runtime.retryTurn = true;
+      const auto = !waiting && settings.autoContinue;
       const head = det.state === 'limited'
         ? `${deadAcc.Name} is out of usage — switched to ${next.Name}`
         : `${deadAcc.Name} needs a sign-in — switched to ${next.Name}`;
       const hand = auto
         ? `Handoff sent to a fresh chat on ${next.Name}.`
-        : pendingUserMessage()
+        : waiting
           ? `Sending your waiting message on ${next.Name} with the handoff.`
           : `Your next message on ${next.Name} carries the chat over.`;
       notice('switched', head, (det.state === 'limited' && deadAcc.LimitedUntil ? `Out until ${fmtReset(deadAcc.LimitedUntil)}. ` : '') + hand);
       addSystem(`Switched to ${next.Name} — ${why}.` + (auto
         ? ' Carrying the conversation over to a fresh chat…'
-        : ' The conversation carries over with your next message.'));
+        : waiting
+          ? ' Your waiting message will be sent automatically.'
+          : ' The conversation carries over with your next message.'));
       log(`Switched to ${next.Name}.`);
       if (auto) scheduleAutoContinue(next, deadAcc.Name);
       return true;
@@ -953,7 +997,7 @@ function isUsableNow(a) {
 }
 
 function canEverBecomeUsable() {
-  return accounts.some((a) => a.Status === 'limited' || a.Status === 'unknown' || a.Status === 'ready' || runtime.loginFlow[a.Id]);
+  return accounts.some((a) => a.Status === 'limited' || a.Status === 'unknown' || a.Status === 'ready' || a.Status === 'expired' || a.Status === 'login' || runtime.loginFlow[a.Id]);
 }
 
 /**
@@ -961,7 +1005,7 @@ function canEverBecomeUsable() {
  * (a limit window ended, the user signed in, or another account is free).
  */
 async function maybeRetryTurn() {
-  if (!runtime.retryTurn || runtime.generating || runtime.switching) return;
+  if (!runtime.retryTurn || runtime.generating || runtime.switching || runtime.resetting) return;
   if (!pendingUserMessage()) { runtime.retryTurn = false; return; }
   if (runtime.loginFlow[currentId]) return;
   let cur = findAccount(currentId);
@@ -1073,6 +1117,9 @@ async function primeConversation(accId, deadName, opts) {
       addSystem(`Could not continue the conversation on ${cur.Name}: ${typed.reason}`);
       return;
     }
+    // The handoff prompt went out on this page. Remember that before streaming
+    // so a timeout/disconnect cannot trigger a duplicate handoff later.
+    runtime.synced = { accountId: cur.Id, count: prior.length };
     addSystem(`Conversation carried over to ${cur.Name} in a fresh chat — keep going.`);
     const asst = { id: newMsgId('m'), role: 'assistant', text: '', ts: Date.now(), streaming: true, accountName: cur.Name };
     conversation.messages.push(asst);
@@ -1165,7 +1212,7 @@ async function primeConversation(accId, deadName, opts) {
 
 /** Process the pending user message: send it (with handoff if needed) and stream the reply. */
 async function runTurn() {
-  if (runtime.generating) return;
+  if (runtime.generating || runtime.resetting) return;
   runtime.generating = true;
   runtime.retryTurn = false;
   runtime.abort = { aborted: false };
@@ -1310,6 +1357,9 @@ async function runTurn() {
         break;
       }
 
+      // The prompt is on the page now. Record that immediately: a later timeout
+      // or disconnect must not make the next message re-send the whole handoff.
+      runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 };
       const asst = {
         id: newMsgId('m'),
         role: 'assistant',
@@ -1762,7 +1812,8 @@ function serveThemeImage(req, res) {
   const filePath = path.join(THEMES_DIR, name);
   let st = null;
   try { st = fs.statSync(filePath); } catch { return sendJson(res, 404, { error: 'The background image file is missing.' }); }
-  const mime = THEME_EXT_MIME[extOf(name)] || settings.themeImageMime || 'application/octet-stream';
+  const mime = THEME_EXT_MIME[extOf(name)];
+  if (!mime) return sendJson(res, 404, { error: 'No background image is set.' });
   res.writeHead(200, {
     'Content-Type': mime,
     'Content-Length': st.size,
@@ -1770,6 +1821,7 @@ function serveThemeImage(req, res) {
     'X-Content-Type-Options': 'nosniff',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Content-Disposition': 'inline',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
   });
   if (req.method === 'HEAD') return res.end();
   const stream = fs.createReadStream(filePath);
@@ -1845,27 +1897,37 @@ async function handleApi(req, res, url) {
   const method = req.method;
   // Only this machine's loopback UI may call the API. This blocks DNS
   // rebinding and cross-site form/fetch requests from random web pages.
-  const hostName = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
-  if (hostName && hostName !== '127.0.0.1' && hostName !== 'localhost' && hostName !== '::1') {
+  const hostRaw = String(req.headers.host || '').trim();
+  const hostMatch = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(hostRaw);
+  const hostName = hostMatch ? hostMatch[1].replace(/^\[|\]$/g, '').toLowerCase() : '';
+  const hostPort = hostMatch && hostMatch[2] ? Number(hostMatch[2]) : 0;
+  if (!hostMatch || (hostName !== '127.0.0.1' && hostName !== 'localhost' && hostName !== '::1') || hostPort !== APP_PORT) {
     return sendJson(res, 403, { error: 'Forbidden host.' });
   }
   if (method !== 'GET' && method !== 'HEAD') {
+    // Only this exact app origin may mutate state. Other loopback ports (a dev
+    // server, notebook, another local app) are NOT trusted: they could otherwise
+    // send a CORS "simple" POST with text/plain and drive the API blindly.
+    const allowedOrigins = new Set([
+      `http://127.0.0.1:${APP_PORT}`,
+      `http://localhost:${APP_PORT}`,
+      `http://[::1]:${APP_PORT}`,
+    ]);
     const origin = req.headers.origin;
-    if (origin) {
-      let okOrigin = false;
-      try {
-        const o = new URL(origin);
-        okOrigin = o.protocol === 'http:' && (o.hostname === '127.0.0.1' || o.hostname === 'localhost' || o.hostname === '[::1]');
-      } catch { okOrigin = false; }
-      if (!okOrigin) return sendJson(res, 403, { error: 'Forbidden origin.' });
+    if (origin !== undefined) {
+      if (!allowedOrigins.has(String(origin))) return sendJson(res, 403, { error: 'Forbidden origin.' });
     }
-    if (String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
+    const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    if (site && site !== 'same-origin' && site !== 'none') {
       return sendJson(res, 403, { error: 'Forbidden origin.' });
     }
   }
 
-  if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, pid: process.pid });
-  if (method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, publicState());
+  if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, versionName: APP_VERSION_NAME, pid: process.pid });
+  if (method === 'GET' && url.pathname === '/api/state') {
+    try { refreshWallpaperIfChanged(); } catch { /* ignore */ }
+    return sendJson(res, 200, publicState());
+  }
 
   if (method === 'GET' && url.pathname === '/api/events') {
     req.socket && req.socket.setKeepAlive && req.socket.setKeepAlive(true, 15000);
@@ -1911,9 +1973,9 @@ async function handleApi(req, res, url) {
     if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
     const acc = store.normalizeAccount({
       Id: crypto.randomBytes(16).toString('hex'),
-      Name: (body.Name || '').trim().slice(0, 80) || 'Account ' + (accounts.length + 1),
-      Email: (body.Email || '').trim().slice(0, 200),
-      Type: body.Type === 'google' ? 'google' : 'claude',
+      Name: String(body.Name != null ? body.Name : (body.name != null ? body.name : '')).trim().slice(0, 80) || 'Account ' + (accounts.length + 1),
+      Email: String(body.Email != null ? body.Email : (body.email != null ? body.email : '')).trim().slice(0, 200),
+      Type: (body.Type != null ? body.Type : body.type) === 'google' ? 'google' : 'claude',
       Status: 'login',
     });
     accounts.push(acc);
@@ -1923,7 +1985,7 @@ async function handleApi(req, res, url) {
     broadcast();
     try {
       await startLoginFlow(acc);
-      return sendJson(res, 200, { ok: true, account: acc });
+      return sendJson(res, 200, { ok: true, account: acc, login: true });
     } catch (e) {
       log(`Could not open the sign-in window for ${acc.Name}: ${e.message}`, 'error');
       broadcast();
@@ -1938,9 +2000,12 @@ async function handleApi(req, res, url) {
     if (method === 'PUT' && parts.length === 3) {
       const body = await readBody(req);
       if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
-      if (typeof body.Name === 'string' && body.Name.trim()) acc.Name = body.Name.trim().slice(0, 80);
-      if (typeof body.Email === 'string') acc.Email = body.Email.trim().slice(0, 200);
-      if (body.Type === 'google' || body.Type === 'claude') acc.Type = body.Type;
+      const pName = body.Name != null ? body.Name : body.name;
+      const pEmail = body.Email != null ? body.Email : body.email;
+      const pType = body.Type != null ? body.Type : body.type;
+      if (typeof pName === 'string' && pName.trim()) acc.Name = pName.trim().slice(0, 80);
+      if (typeof pEmail === 'string') acc.Email = pEmail.trim().slice(0, 200);
+      if (pType === 'google' || pType === 'claude') acc.Type = pType;
       saveAccounts();
       broadcast();
       return sendJson(res, 200, { ok: true, account: acc });
@@ -1948,6 +2013,7 @@ async function handleApi(req, res, url) {
 
     if (method === 'DELETE' && parts.length === 3) {
       if (runtime.generating && currentId === acc.Id) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      if (switchBusyFor(acc.Id)) return sendJson(res, 409, { error: 'Wait for the current account switch to finish first.' });
       runtime.loginFlow[acc.Id] = false;
       const live = await cdp.livePort(store.profileDir(acc.Id));
       if (live) await cdp.closeBrowser(live);
@@ -1971,6 +2037,7 @@ async function handleApi(req, res, url) {
     // next sign-in starts completely clean.
     if (method === 'POST' && parts.length === 4 && parts[3] === 'profile') {
       if (runtime.generating && currentId === acc.Id) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      if (switchBusyFor(acc.Id)) return sendJson(res, 409, { error: 'Wait for the current account switch to finish first.' });
       runtime.loginFlow[acc.Id] = false;
       const live = await cdp.livePort(store.profileDir(acc.Id));
       if (live) await cdp.closeBrowser(live);
@@ -1993,6 +2060,7 @@ async function handleApi(req, res, url) {
     // Open the visible sign-in window (first login, re-login, or after expiry)
     if (method === 'POST' && parts[3] === 'login') {
       if (runtime.generating && currentId === acc.Id) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      if (switchBusyFor(acc.Id)) return sendJson(res, 409, { error: 'Wait for the current account switch to finish first.' });
       try {
         await startLoginFlow(acc);
         return sendJson(res, 200, { ok: true });
@@ -2172,7 +2240,7 @@ async function handleApi(req, res, url) {
       broadcast();
       try {
         const cur = findAccount(currentId);
-        if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !cur.loginPending) {
+        if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !runtime.loginFlow[cur.Id]) {
           const { port, target } = await getLiveTarget(cur);
           if (port && target) {
             await claude.gotoNewChat(port, target);
@@ -2224,7 +2292,7 @@ async function handleApi(req, res, url) {
         broadcast();
         try {
           const cur = findAccount(currentId);
-          if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !cur.loginPending) {
+          if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !runtime.loginFlow[cur.Id]) {
             const { port, target } = await getLiveTarget(cur);
             if (port && target) {
               await claude.gotoNewChat(port, target);
@@ -2262,7 +2330,7 @@ async function handleApi(req, res, url) {
       broadcast();
       try {
         const cur = findAccount(currentId);
-        if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !cur.loginPending) {
+        if (cur && cur.Status !== 'expired' && cur.Status !== 'login' && !runtime.loginFlow[cur.Id]) {
           const { port, target } = await getLiveTarget(cur);
           if (port && target) {
             await claude.gotoNewChat(port, target);
@@ -2309,16 +2377,45 @@ async function handleApi(req, res, url) {
         let u = null;
         try { u = new URL(body.url.trim()); } catch { return sendJson(res, 400, { error: 'That link is not valid.' }); }
         if (!/^https?:$/.test(u.protocol)) return sendJson(res, 400, { error: 'Only http and https links can be downloaded.' });
+        // Never let a link fetch loopback/link-local addresses or this app's own
+        // API. Redirects are followed manually so each hop is checked too.
+        // (Local fixture servers are allowed only for the automated test suite.)
+        const allowLocal = process.env.SWITCHER_ALLOW_LOCAL_DOWNLOAD === '1';
+        const blocked = (t) => {
+          if (!/^https?:$/.test(t.protocol)) return true;
+          const h = String(t.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+          if (!h) return true;
+          if (!allowLocal) {
+            if (h === 'localhost' || h.endsWith('.localhost')) return true;
+            if (h === '::1' || h === '::' || /^0*:0*:0*:0*:0*:0*:0*:0*1$/.test(h)) return true;
+            if (/^127\./.test(h) || /^0\./.test(h) || /^169\.254\./.test(h)) return true;
+          }
+          const p = Number(t.port || (t.protocol === 'https:' ? 443 : 80));
+          return p === APP_PORT && !allowLocal;
+        };
+        let current = u;
         let r = null;
-        try {
-          r = await fetch(u.href, {
-            redirect: 'follow',
-            signal: AbortSignal.timeout(600000),
-            headers: { 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher' },
-          });
-        } catch (e) {
-          return sendJson(res, 502, { error: 'Could not fetch that link: ' + e.message });
+        for (let hop = 0; hop < 6; hop++) {
+          if (blocked(current)) return sendJson(res, 400, { error: 'That link points to a local or private address and cannot be downloaded.' });
+          try {
+            r = await fetch(current.href, {
+              redirect: 'manual',
+              signal: AbortSignal.timeout(600000),
+              headers: { 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher' },
+            });
+          } catch (e) {
+            return sendJson(res, 502, { error: 'Could not fetch that link: ' + e.message });
+          }
+          if ([301, 302, 303, 307, 308].includes(r.status)) {
+            const loc = r.headers.get('location');
+            try { if (r.body) await r.body.cancel(); } catch { /* ignore */ }
+            if (!loc) return sendJson(res, 502, { error: 'The link redirected without a destination.' });
+            try { current = new URL(loc, current); } catch { return sendJson(res, 502, { error: 'The link redirected to an invalid address.' }); }
+            continue;
+          }
+          break;
         }
+        if (!r || [301, 302, 303, 307, 308].includes(r.status)) return sendJson(res, 502, { error: 'Too many redirects.' });
         if (!r.ok) return sendJson(res, 502, { error: 'The link returned HTTP ' + r.status + '.' });
         const len = Number(r.headers.get('content-length'));
         if (Number.isFinite(len) && len > MAX_UPLOAD_BYTES) {
@@ -2400,6 +2497,7 @@ async function handleApi(req, res, url) {
 
   // ---------------- desktop wallpaper (Glass theme)
   if (method === 'GET' && url.pathname === '/api/wallpaper') {
+    try { refreshWallpaperIfChanged(); } catch { /* ignore */ }
     let st = null;
     try { st = fs.statSync(WALLPAPER_FILE); } catch { /* try a fresh copy */ }
     if ((!st || !st.size) && syncWallpaper()) {
@@ -2412,7 +2510,10 @@ async function handleApi(req, res, url) {
       'Cache-Control': 'no-cache',
     });
     if (method === 'HEAD') return res.end();
-    return fs.createReadStream(WALLPAPER_FILE).pipe(res);
+    const stream = fs.createReadStream(WALLPAPER_FILE);
+    stream.on('error', () => { try { res.destroy(); } catch { /* ignore */ } });
+    res.on('close', () => { try { stream.destroy(); } catch { /* ignore */ } });
+    return stream.pipe(res);
   }
 
   // ---------------- background / theme image
@@ -2497,11 +2598,19 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'",
+        'Referrer-Policy': 'no-referrer',
+      });
       return res.end(UI_HTML());
     }
     if (req.method === 'GET' && (url.pathname === '/local' || url.pathname === '/localhost')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'",
+        'Referrer-Policy': 'no-referrer',
+      });
       return res.end(LOCAL_HTML());
     }
     res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -2515,7 +2624,7 @@ const server = http.createServer(async (req, res) => {
 // Node's default 5s keep-alive race while the app window sat idle.
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
-server.requestTimeout = 0;
+server.requestTimeout = 300000;
 server.timeout = 0;
 
 // ------------------------------------------------------------------ boot
@@ -2575,7 +2684,13 @@ async function main() {
     const r = await fetch(`http://127.0.0.1:${APP_PORT}/api/ping`, { signal: AbortSignal.timeout(1000) });
     const j = await r.json();
     if (j && j.app === APP_NAME) {
-      if (j.v === APP_VERSION) {
+      // Same build, or a newer one already running: just open its window.
+      // Only an OLDER build may be closed for takeover. (A stale copy in
+      // Downloads must never be able to downgrade the running app.)
+      const remoteName = String(j.versionName || '');
+      const remoteNum = Number(j.v) || 0;
+      const sameOrNewer = remoteName ? compareVersions(remoteName, APP_VERSION_NAME) >= 0 : remoteNum >= APP_VERSION;
+      if (sameOrNewer) {
         try { await fetch(`http://127.0.0.1:${APP_PORT}/api/shell/open`, { method: 'POST', signal: AbortSignal.timeout(5000) }); } catch { /* ignore */ }
         return;
       }

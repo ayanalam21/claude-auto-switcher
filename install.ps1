@@ -22,8 +22,25 @@ $ErrorActionPreference = 'Stop'
 $script:CasNoAnim = [bool]$NoAnim
 
 # Whatever happens (Ctrl+C, failed download, locked file), never leave the
-# console stuck in the animated alternate screen.
-trap { Stop-CasAnimation; throw $_.Exception }
+# console stuck in the animated alternate screen. The guard matters because
+# this trap can fire before Stop-CasAnimation has been defined.
+trap {
+  try { if (Get-Command Stop-CasAnimation -ErrorAction SilentlyContinue) { Stop-CasAnimation } } catch {}
+  throw $_.Exception
+}
+
+# NO_COLOR is a colour switch only; it must not emit colour codes in plain mode.
+function Write-CasLine([string]$Text, [string]$Color = '') {
+  if ($Color -and -not $env:NO_COLOR) { Write-Host $Text -ForegroundColor $Color }
+  else { Write-Host $Text }
+}
+
+# Sweep leftovers from an interrupted earlier run (Ctrl+C leaves a ~35 MB zip).
+try {
+  Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter 'cas-install-*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+} catch {}
 
 # ---- GitHub repo ----
 $Owner = 'ayanalam21'
@@ -1859,7 +1876,7 @@ function Update-CasChecklist {
 # ======================================================================
 
 Write-Host ''
-Write-Host 'Claude Auto Switcher - installer' -ForegroundColor Cyan
+Write-CasLine 'Claude Auto Switcher - installer' 'Cyan'
 Write-Host "Repo: $Owner/$Repo"
 
 # 1. Find the newest published release and pick the right zip. The animation
@@ -1897,13 +1914,34 @@ for ($tryN = 1; $tryN -le 2; $tryN++) {
         [System.Threading.Thread]::Sleep(50)
       }
     }
-    if (-not $apiAr.IsCompleted) { throw 'GitHub took too long to answer. Check your connection and run the command again.' }
+    if (-not $apiAr.IsCompleted) {
+      try { $apiReq.Abort() } catch {}
+      throw 'GitHub took too long to answer. Check your connection and run the command again.'
+    }
     $apiResp = $apiReq.EndGetResponse($apiAr)
     $apiReader = New-Object System.IO.StreamReader($apiResp.GetResponseStream())
     try { $apiJson = $apiReader.ReadToEnd() } finally { $apiReader.Close() }
-    $release = $apiJson | ConvertFrom-Json
+    try { $release = $apiJson | ConvertFrom-Json }
+    catch { throw 'GitHub returned an unexpected response (a proxy or captive portal may be interfering). Try again in a minute.' }
   } catch {
     $apiErr = $_
+    $we = $_.Exception
+    if ($we -is [System.Net.WebException] -and $we.Response) {
+      $code = 0
+      try { $code = [int]$we.Response.StatusCode } catch {}
+      if ($code -eq 403 -or $code -eq 429) {
+        $resetNote = ''
+        try {
+          $rz = $we.Response.Headers['X-RateLimit-Reset']
+          if ($rz) {
+            $resetAt = [DateTimeOffset]::FromUnixTimeSeconds([long]$rz).ToLocalTime()
+            $mins = [int][Math]::Ceiling(($resetAt - [DateTimeOffset]::Now).TotalMinutes)
+            if ($mins -gt 0) { $resetNote = " It resets in about $mins minute(s)." }
+          }
+        } catch {}
+        $apiErr = 'GitHub rate limit reached (too many downloads from your network).' + $resetNote + ' Please wait and run the installer again.'
+      }
+    }
   } finally {
     try { if ($apiResp) { $apiResp.Close() } } catch {}
   }
@@ -1925,8 +1963,9 @@ try {
   if ($release.PSObject.Properties['message'] -and -not $release.PSObject.Properties['assets']) {
     throw "GitHub API error: $($release.message)"
   }
+  $verTag = ([string]$release.tag_name).TrimStart('v')
   $asset = $release.assets |
-    Where-Object { $_.name -like '*.zip' -and (($_.name -like '*lite*') -eq [bool]$Lite) } |
+    Where-Object { $_.name -like '*.zip' -and (($_.name -like '*lite*') -eq [bool]$Lite) -and ($verTag -eq '' -or $_.name -like "*$verTag*") } |
     Select-Object -First 1
   if (-not $asset) {
     throw "No matching zip found in the latest release ($($release.tag_name)). Check that the repo is public and has a release."
@@ -1977,6 +2016,7 @@ while ($dlTry -lt $dlAttempts -and -not $downloadOk) {
   $lastFrame = -1000L
   $lastSpeedT = 0L; $lastSpeedB = 0L
   $lastText = -1000L
+  $lastByteMs = $sw.ElapsedMilliseconds
   $ar = $null
   try {
     $req = [System.Net.HttpWebRequest]::Create($asset.browser_download_url)
@@ -1985,15 +2025,40 @@ while ($dlTry -lt $dlAttempts -and -not $downloadOk) {
     $req.Timeout = 30000
     $req.ReadWriteTimeout = 60000
     if ($resuming) { $req.AddRange($have) }
-    $resp = $req.GetResponse()
+    try {
+      $resp = $req.GetResponse()
+    } catch {
+      # A 416 on a resume means the local file already holds every byte
+      # (a previous attempt finished writing but failed afterwards).
+      $we = $_.Exception
+      if ($resuming -and $we -is [System.Net.WebException] -and $we.Response -and [int]$we.Response.StatusCode -eq 416) {
+        $bytesDone = $have
+        $total = $have
+        $downloadOk = $true
+        break
+      }
+      throw
+    }
     $append = $false
     if ($resuming -and [int]$resp.StatusCode -eq 206) {
+      $cr = $resp.Headers['Content-Range']
+      $crStart = -1L
+      $total = -1L
+      if ($cr -and $cr -match '^bytes\s+(\d+)-(\d+)/(\d+|\*)\s*$') {
+        $crStart = [long]$Matches[1]
+        if ($Matches[3] -ne '*') { $total = [long]$Matches[3] }
+      }
+      if ($crStart -ne $have) {
+        # Server resumed at the wrong offset (or gave no usable range): discard
+        # the partial file so the next attempt starts cleanly from zero.
+        try { $resp.Close() } catch {}
+        $resp = $null
+        try { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue } catch {}
+        throw 'The server resumed the download at an unexpected offset.'
+      }
       $append = $true
       $bytesDone = $have
-      $total = -1L
-      $cr = $resp.Headers['Content-Range']
-      if ($cr -and $cr -match '/(\d+)\s*$') { $total = [long]$Matches[1] }
-      elseif ($resp.ContentLength -gt 0) { $total = $have + [long]$resp.ContentLength }
+      if ($total -le 0 -and $resp.ContentLength -gt 0) { $total = $have + [long]$resp.ContentLength }
     } else {
       $bytesDone = 0L
       $total = -1L
@@ -2006,6 +2071,14 @@ while ($dlTry -lt $dlAttempts -and -not $downloadOk) {
     while ($true) {
     if ($null -eq $ar) { $ar = $inStream.BeginRead($buf, 0, $buf.Length, $null, $null) }
     if (-not $ar.IsCompleted) {
+      # Async reads ignore HttpWebRequest.ReadWriteTimeout, so watch for a
+      # connection that silently stopped delivering bytes (sleep/resume, VPN
+      # flap, dead proxy) and abort it so the retry/resume path takes over.
+      if (($sw.ElapsedMilliseconds - $lastByteMs) -gt 90000) {
+        try { $req.Abort() } catch {}
+        $dlErr = 'The download stalled for 90 seconds without receiving data.'
+        break
+      }
       if ($script:CasAnim) {
         # Wait on the read's own handle when it has one; ConnectStream itself has none.
         $readWait = $null; try { $readWait = $ar.AsyncWaitHandle } catch {}
@@ -2033,6 +2106,7 @@ while ($dlTry -lt $dlAttempts -and -not $downloadOk) {
     if ($n -le 0) { break }
     $outStream.Write($buf, 0, $n)
     $bytesDone += $n
+    $lastByteMs = $sw.ElapsedMilliseconds
     if ($lastSpeedT -eq 0L) { $lastSpeedB = $bytesDone - $n }
     $nowMs = $sw.ElapsedMilliseconds
     if (($nowMs - $lastSpeedT) -ge 250) {
@@ -2131,21 +2205,41 @@ if (-not $downloadOk) {
 }
 
 # 3b. Verify the published SHA-256 checksum when the release ships one next to the zip.
+# When the asset exists, verification is mandatory: a fetch/parse failure must not
+# silently fall back to installing an unverified download.
 $sumWant = ''
 $sumAsset = $null
 try { $sumAsset = $release.assets | Where-Object { $_.name -eq ($asset.name + '.sha256') } | Select-Object -First 1 } catch {}
 if ($sumAsset) {
-  try {
-    $sumReq = [System.Net.HttpWebRequest]::Create($sumAsset.browser_download_url)
-    $sumReq.UserAgent = 'claude-auto-switcher-installer'
-    $sumReq.Timeout = 30000
-    $sumResp = $sumReq.GetResponse()
+  $sumErr = 'checksum download failed'
+  for ($sumTry = 1; $sumTry -le 3; $sumTry++) {
     try {
-      $sumReader = New-Object System.IO.StreamReader($sumResp.GetResponseStream())
-      try { $sumText = $sumReader.ReadToEnd() } finally { $sumReader.Close() }
-    } finally { $sumResp.Close() }
-    if ($sumText -match '([0-9a-fA-F]{64})') { $sumWant = $Matches[1].ToLowerInvariant() }
-  } catch { $sumWant = '' }
+      $sumReq = [System.Net.HttpWebRequest]::Create($sumAsset.browser_download_url)
+      $sumReq.UserAgent = 'claude-auto-switcher-installer'
+      $sumReq.Timeout = 30000
+      $sumResp = $sumReq.GetResponse()
+      try {
+        $sumReader = New-Object System.IO.StreamReader($sumResp.GetResponseStream())
+        try { $sumText = $sumReader.ReadToEnd() } finally { $sumReader.Close() }
+      } finally { $sumResp.Close() }
+      $sumText = $sumText.Trim()
+      if ($sumText.Length -gt 0 -and [int]$sumText[0] -eq 65279) { $sumText = $sumText.Substring(1).Trim() }
+      if ($sumText -match '^([0-9a-fA-F]{64})(\s|$)') {
+        $sumWant = $Matches[1].ToLowerInvariant()
+        break
+      }
+      $sumErr = 'the published checksum file is not a valid SHA-256 value'
+    } catch {
+      $sumErr = $_.Exception.Message
+    }
+    if ($sumTry -lt 3) { [System.Threading.Thread]::Sleep(1000 * $sumTry) }
+  }
+  if (-not $sumWant) {
+    Stop-CasAnimation
+    try { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue } catch {}
+    try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    throw ('Could not verify the published SHA-256 checksum (' + $sumErr + '). Please run the installer again.')
+  }
 }
 if ($sumWant) {
   $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -2158,7 +2252,7 @@ if ($sumWant) {
     try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
     throw 'The downloaded file did not match its published SHA-256 checksum. Please run the installer again.'
   }
-  if (-not $script:CasAnim) { Write-Host 'Checksum verified (SHA-256).' -ForegroundColor Green }
+  if (-not $script:CasAnim) { Write-CasLine 'Checksum verified (SHA-256).' 'Green' }
 }
 $totalSecs = $sw.Elapsed.TotalSeconds
 if ($total -le 0) { $total = $bytesDone }
@@ -2169,7 +2263,7 @@ if ($script:CasAnim) {
   Invoke-CasCelebration -ProgressAtEnd 1 -Done $bytesDone -Total $total -Elapsed $totalSecs -Speed $avgSpeed -Stage 'download complete'
 }
 Stop-CasAnimation
-Write-Host ("Downloaded " + (Get-CasMb $bytesDone) + " MB in " + $totalSecs.ToString('0.0', (Get-CasInv)) + "s  (" + $avgSpeed.ToString('0.0', (Get-CasInv)) + " MB/s avg)") -ForegroundColor Green
+Write-CasLine ("Downloaded " + (Get-CasMb $bytesDone) + " MB in " + $totalSecs.ToString('0.0', (Get-CasInv)) + "s  (" + $avgSpeed.ToString('0.0', (Get-CasInv)) + " MB/s avg)") 'Green'
 
 # 4. Unpack the release (with an animated install checklist).
 $installSw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -2223,12 +2317,41 @@ try {
   Start-Sleep -Milliseconds 600
 
   $copied = $false
+  $newExe = $dstExe + '.new'
+  $oldExe = $dstExe + '.old'
+  try { Remove-Item -LiteralPath $newExe -Force -ErrorAction SilentlyContinue } catch {}
   for ($i = 0; $i -lt 6 -and -not $copied; $i++) {
-    try { Copy-Item -LiteralPath $srcExe -Destination $dstExe -Force; $copied = $true }
-    catch { Start-Sleep -Seconds 1 }
+    try {
+      Copy-Item -LiteralPath $srcExe -Destination $newExe -Force
+      if ((Get-Item -LiteralPath $newExe).Length -eq (Get-Item -LiteralPath $srcExe).Length) { $copied = $true }
+    } catch { Start-Sleep -Seconds 1 }
   }
-  if (-not $copied) { throw 'Could not replace the installed exe (it may still be running).' }
-  if (Test-Path -LiteralPath $srcRead) { Copy-Item -LiteralPath $srcRead -Destination (Join-Path $installDir 'README.txt') -Force }
+  if (-not $copied) {
+    try { Remove-Item -LiteralPath $newExe -Force -ErrorAction SilentlyContinue } catch {}
+    throw 'Could not write the new exe (the disk may be full or antivirus is holding the file).'
+  }
+  # Swap atomically: keep the working exe as .old until the new one is in
+  # place, and roll back if the move fails. Copy-Item -Force writes in place,
+  # so a failure mid-copy would otherwise destroy the working install.
+  $swapped = $false
+  try {
+    if (Test-Path -LiteralPath $oldExe) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $dstExe) { Move-Item -LiteralPath $dstExe -Destination $oldExe -Force }
+    Move-Item -LiteralPath $newExe -Destination $dstExe -Force
+    $swapped = $true
+  } catch {
+    try {
+      if (-not (Test-Path -LiteralPath $dstExe) -and (Test-Path -LiteralPath $oldExe)) {
+        Move-Item -LiteralPath $oldExe -Destination $dstExe -Force
+      }
+    } catch {}
+    try { Remove-Item -LiteralPath $newExe -Force -ErrorAction SilentlyContinue } catch {}
+    throw 'Could not replace the installed exe (it may still be running). The previous version was kept.'
+  }
+  if (Test-Path -LiteralPath $srcRead) {
+    try { Copy-Item -LiteralPath $srcRead -Destination (Join-Path $installDir 'README.txt') -Force }
+    catch { Write-Host 'README.txt was not updated (file in use) - continuing.' -ForegroundColor Yellow }
+  }
   $script:CasCheckStates[1] = 2
 
   # 5b. Leave a ready-to-open copy in the user's real Downloads folder so the app
@@ -2267,12 +2390,25 @@ try {
   $downloadsDir = Get-CasDownloadsDir
   if ($downloadsDir) {
     $downloadsCopy = Join-Path $downloadsDir 'Claude Auto Switcher.exe'
+    $dlNew = $downloadsCopy + '.new'
     $placed = $false
+    try { Remove-Item -LiteralPath $dlNew -Force -ErrorAction SilentlyContinue } catch {}
     for ($i = 0; $i -lt 6 -and -not $placed; $i++) {
-      try { Copy-Item -LiteralPath $dstExe -Destination $downloadsCopy -Force; $placed = $true }
-      catch { Start-Sleep -Milliseconds 700 }
+      try {
+        Copy-Item -LiteralPath $dstExe -Destination $dlNew -Force
+        if ((Get-Item -LiteralPath $dlNew).Length -eq (Get-Item -LiteralPath $dstExe).Length) {
+          Move-Item -LiteralPath $dlNew -Destination $downloadsCopy -Force
+          $placed = $true
+        }
+      } catch { Start-Sleep -Milliseconds 700 }
     }
-    if (-not $placed) { $downloadsCopy = '' }
+    if (-not $placed) {
+      # Never leave an older, launchable exe behind: launching it would try to
+      # replace the newer running app. Remove it and report the failure.
+      try { Remove-Item -LiteralPath $dlNew -Force -ErrorAction SilentlyContinue } catch {}
+      try { if (Test-Path -LiteralPath $downloadsCopy) { Remove-Item -LiteralPath $downloadsCopy -Force -ErrorAction SilentlyContinue } } catch {}
+      $downloadsCopy = ''
+    }
   }
   $script:CasCheckStates[2] = 2
 
@@ -2283,9 +2419,23 @@ try {
   if ($startedCheck) { Update-CasChecklist -Note $launchNote -Force }
   else { Write-Host $launchNote }
   if (-not $NoLaunch) {
-    Start-Process -FilePath $dstExe
+    try {
+      Start-Process -FilePath $dstExe -WorkingDirectory $installDir
+    } catch {
+      # Put the previous build back so a bad download cannot leave the user
+      # with an app that will not start.
+      try {
+        if (Test-Path -LiteralPath $oldExe) {
+          Copy-Item -LiteralPath $oldExe -Destination $dstExe -Force
+          Start-Process -FilePath $dstExe -WorkingDirectory $installDir
+        }
+      } catch {}
+      throw 'The new build could not be started. The previous version was restored.'
+    }
   }
   $script:CasCheckStates[3] = 2
+  # Launched successfully (or launch was skipped): drop the rollback copy.
+  try { if ($swapped -and (Test-Path -LiteralPath $oldExe)) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue } } catch {}
   if ($startedCheck) {
     if ($NoLaunch) {
       Update-CasChecklist -Note 'Installation complete.' -Force
@@ -2310,19 +2460,19 @@ try {
 }
 
 if ($downloadsDir -and $downloadsCopy) {
-  Write-Host "Copy saved to: $downloadsCopy" -ForegroundColor Green
+  Write-CasLine "Copy saved to: $downloadsCopy" 'Green'
 } elseif (-not $downloadsDir) {
-  Write-Host 'Could not find your Downloads folder - use the installed path above.' -ForegroundColor Yellow
+  Write-CasLine 'Could not find your Downloads folder - use the installed path above.' 'Yellow'
 } else {
-  Write-Host "Could not save a copy to $downloadsDir - use the installed path above." -ForegroundColor Yellow
+  Write-CasLine "Could not save a copy to $downloadsDir - use the installed path above." 'Yellow'
 }
-Write-Host "Installed to: $dstExe" -ForegroundColor Green
-if (-not $NoLaunch) { Write-Host 'Claude Auto Switcher is opening...' -ForegroundColor Green }
+Write-CasLine "Installed to: $dstExe" 'Green'
+if (-not $NoLaunch) { Write-CasLine 'Claude Auto Switcher is opening...' 'Green' }
 Write-Host ''
 if ($downloadsCopy) {
-  Write-Host "Done! Open 'Claude Auto Switcher' from your Downloads folder any time (or run this command again to update)." -ForegroundColor Cyan
+  Write-CasLine "Done! Open 'Claude Auto Switcher' from your Downloads folder any time (or run this command again to update)." 'Cyan'
 } else {
-  Write-Host 'Done! Run the same command again any time to update to the newest version.' -ForegroundColor Cyan
+  Write-CasLine 'Done! Run the same command again any time to update to the newest version.' 'Cyan'
 }
 
 # User data and settings live in %LOCALAPPDATA%\ClaudeSwitcher and are never touched here.

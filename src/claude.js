@@ -3,6 +3,7 @@
 // handoff prompt building and typing into the composer.
 
 const cdp = require('./cdp');
+const handoff = require('./handoff');
 
 // The real Claude site. SWITCHER_CLAUDE_URL is a test hook so the full
 // switch/handoff flow can be exercised offline against a local mock page.
@@ -354,10 +355,28 @@ const js = (fn, ...args) => `(${fn.toString()})(${args.map((a) => JSON.stringify
 function findClaudeTarget(pages) {
   let testOrigin = '';
   try { testOrigin = new URL(CLAUDE_URL).origin; } catch { /* ignore */ }
-  const isClaude = (u) => /^https:\/\/([a-z0-9-]+\.)*claude\.(ai|com)\//i.test(u) ||
-    /^https:\/\/accounts\.google\.com\//i.test(u) ||
-    (!!testOrigin && String(u || '').indexOf(testOrigin + '/') === 0);
-  return pages.find((p) => isClaude(p.url)) || null;
+  // Auth hosts must never be treated as a chat target: an old Google OAuth tab
+  // would otherwise look like "session expired" and knock a healthy account out
+  // of rotation. Only real Claude pages (or the test origin) are chat targets.
+  const isAuth = (u) => /^https:\/\/accounts\.google\.com\//i.test(u) ||
+    /^https:\/\/auth\.anthropic\.com\//i.test(u);
+  const isClaude = (u) => !isAuth(u) && (
+    /^https:\/\/([a-z0-9-]+\.)*claude\.(ai|com)\//i.test(u) ||
+    (!!testOrigin && String(u || '').indexOf(testOrigin + '/') === 0)
+  );
+  const candidates = pages.filter((p) => isClaude(p.url));
+  if (!candidates.length) return null;
+  // Prefer a real conversation over the logged-out landing page, and /new over
+  // arbitrary marketing pages. This keeps a stale landing tab from winning.
+  const score = (u) => {
+    try {
+      const p = new URL(u).pathname;
+      if (/^\/chat\//.test(p)) return 3;
+      if (p === '/new' || p === '/') return 2;
+      return 1;
+    } catch { return 0; }
+  };
+  return candidates.slice().sort((a, b) => score(b.url) - score(a.url))[0] || null;
 }
 
 async function detect(port, target) {
@@ -545,6 +564,18 @@ async function typeAndSubmit(port, target, text, opts = {}) {
 }
 
 /**
+ * True when a scraped assistant bubble is actually a usage-limit / expired
+ * notice rather than an answer. Claude sometimes renders these inside the
+ * transcript, where detect() deliberately ignores them.
+ */
+const EXPIRED_TEXT_RE = /(login expired|session expired|re-?authenticate your anthropic profile|run \/login to sign in)/i;
+function isLimitText(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length >= 400) return false;
+  return handoff.isLimitNoise(t) || EXPIRED_TEXT_RE.test(t);
+}
+
+/**
  * Poll the page while Claude answers. Calls onUpdate(text, streaming) as the reply grows.
  * Returns { ok, text } or { ok:false, limited:true, detection } when a usage limit /
  * expired session shows up instead of an answer.
@@ -611,6 +642,19 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       // longer before accepting the text (older layouts have no action bar).
       const idle = Date.now() - lastChange;
       if (!st.isNewLayout || st.hasActions || idle > 5000) {
+        if (isLimitText(lastText)) {
+          let det = null;
+          try { det = await detect(port, target); } catch { /* ignore */ }
+          if (!det || det.state === 'ok' || det.state === 'unknown') {
+            det = {
+              state: EXPIRED_TEXT_RE.test(lastText) ? 'expired' : 'limited',
+              detail: lastText.slice(0, 300),
+              text: lastText,
+              url: target.url,
+            };
+          }
+          return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
+        }
         if (onUpdate) onUpdate(lastText, false);
         return { ok: true, text: lastText };
       }
@@ -639,6 +683,19 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
         return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
       }
     }
+  }
+  if (isLimitText(lastText)) {
+    let det = null;
+    try { det = await detect(port, target); } catch { /* ignore */ }
+    if (!det || det.state === 'ok' || det.state === 'unknown') {
+      det = {
+        state: EXPIRED_TEXT_RE.test(lastText) ? 'expired' : 'limited',
+        detail: lastText.slice(0, 300),
+        text: lastText,
+        url: target.url,
+      };
+    }
+    return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
   }
   return { ok: false, reason: 'timeout', text: lastText };
 }

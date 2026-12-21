@@ -41,7 +41,7 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
   write('switcher-config.json', config);
 
   const srv = spawn(process.execPath, [path.join(ROOT, 'src', 'main.js'), '--no-shell'], {
-    env: { ...process.env, SWITCHER_DATA_DIR: DATA, SWITCHER_PORT: String(PORT) },
+    env: { ...process.env, SWITCHER_DATA_DIR: DATA, SWITCHER_PORT: String(PORT), SWITCHER_ALLOW_LOCAL_DOWNLOAD: '1' },
     stdio: 'ignore',
     windowsHide: true,
   });

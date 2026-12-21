@@ -123,9 +123,9 @@ async function getJson(port, urlPath, timeoutMs = 1500) {
   return res.json();
 }
 
-async function isAlive(port) {
+async function isAlive(port, timeoutMs = 1200) {
   try {
-    await getJson(port, '/json/version', 1200);
+    await getJson(port, '/json/version', timeoutMs);
     return true;
   } catch {
     return false;
@@ -170,7 +170,15 @@ function readActivePort(profileDir) {
 /** Port of a live browser running this exact profile dir, or null. */
 async function livePort(profileDir) {
   const p = readActivePort(profileDir);
-  if (p && (await isAlive(p))) return p;
+  if (!p) return null;
+  // A busy browser can take >1s to answer /json/version. Giving up on the first
+  // slow probe used to launch a second Chrome, kill the live one and orphan the
+  // profile, so retry with a longer timeout before declaring it dead.
+  if (await isAlive(p)) return p;
+  await sleep(500);
+  if (await isAlive(p, 3000)) return p;
+  await sleep(900);
+  if (await isAlive(p, 3000)) return p;
   return null;
 }
 
@@ -293,7 +301,12 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
   if (!exe) throw new Error('Google Chrome or Microsoft Edge is required.');
   fs.mkdirSync(profileDir, { recursive: true });
 
+  // Never delete a port file that still points at a live browser: that browser
+  // would keep running (possibly mid-answer) while this launch collides with the
+  // profile lock. Only clear a confirmed-dead/stale file.
   const portFile = path.join(profileDir, 'DevToolsActivePort');
+  const live = await livePort(profileDir);
+  if (live) return live;
   try { fs.rmSync(portFile, { force: true }); } catch { /* ignore */ }
 
   let proc = spawnBrowser(exe, profileDir, startUrl, !!opts.hidden);
@@ -311,7 +324,7 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
   }
   if (!actual) throw new Error('Browser started but its debugging port did not come up. Is this profile already open somewhere else?');
 
-  LAUNCHED.set(actual, { pid: proc.pid, proc, hidden: !!opts.hidden });
+  LAUNCHED.set(actual, { pid: proc.pid, proc, hidden: !!opts.hidden, profileDir });
   // Remember whether this browser was opened as a background/headless session
   // so a later app run that adopts the same profile knows what it is.
   try { fs.writeFileSync(path.join(profileDir, '.switcher-mode'), opts.hidden ? 'hidden' : 'visible', 'utf8'); } catch { /* ignore */ }
@@ -371,6 +384,12 @@ async function closeBrowser(port) {
   // Give a closing browser a moment to release the profile's single-instance lock
   // so an immediate relaunch doesn't bounce off it.
   await sleep(350);
+  // Remove the stale port file so a later run never talks to a recycled port.
+  if (l && l.profileDir) {
+    try {
+      if (readActivePort(l.profileDir) === port) fs.rmSync(path.join(l.profileDir, 'DevToolsActivePort'), { force: true });
+    } catch { /* ignore */ }
+  }
   LAUNCHED.delete(port);
 }
 

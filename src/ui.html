@@ -29,17 +29,19 @@
   --faint:#6b6861;
   --accent-rgb:217,119,87;
   --accent:rgb(var(--accent-rgb));
-  --accent-strong:#e58e71;
+  --accent-strong:#e08f74;
   --accent-soft:rgba(var(--accent-rgb),.16);
   --accent-border:rgba(var(--accent-rgb),.5);
-  --on-accent:#fff7f2;
+  --on-accent:#18181b;
   --logo-bg:rgb(var(--accent-rgb));
-  --logo-fg:#fff7f2;
+  --logo-fg:#18181b;
   --green:#8fbb98;
+  --green-text:#2f8f61;
   --green-soft:rgba(143,187,152,.14);
   --amber:#dfb173;
   --amber-soft:rgba(223,177,115,.14);
   --red:#e69084;
+  --red-text:#b3261e;
   --red-soft:rgba(230,144,132,.14);
   --radius:12px;
   --shadow:0 24px 70px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.25);
@@ -75,7 +77,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #room::before{
   content:"";position:absolute;inset:-32px;
   background-image:inherit;background-position:center;background-size:cover;background-repeat:no-repeat;
-  filter:blur(var(--room-blur,0px));will-change:filter;
+  filter:blur(var(--room-blur,0px));
 }
 #room::after{content:"";position:absolute;inset:0;background:#050505;opacity:var(--room-dim,0)}
 
@@ -155,8 +157,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .chats-search input::placeholder{color:var(--faint)}
 .chats-search input:focus{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
 .cs-clear{
-  position:absolute;right:6px;top:calc(50% - 3px);transform:translateY(-50%);
-  width:22px;height:22px;display:grid;place-items:center;border:0;border-radius:6px;
+  position:absolute;right:3px;top:calc(50% - 3px);transform:translateY(-50%);
+  width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;
   background:transparent;color:var(--faint);
 }
 .cs-clear:hover{background:rgba(var(--ov),.08);color:var(--ink)}
@@ -223,7 +225,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .cm-item:hover{background:rgba(var(--ov),.075)}
 .cm-item:disabled{opacity:.45;pointer-events:none}
 .cm-item svg{width:14px;height:14px;flex:none;opacity:.75}
-.cm-item.danger{color:var(--red)}
+.cm-item.danger{color:var(--red-text)}
 .cm-item.danger:hover{background:rgba(255,80,80,.13)}
 .view-all{
   align-self:flex-start;flex:none;margin:0 10px 8px;padding:4px 8px;border:0;border-radius:7px;
@@ -319,10 +321,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   background:transparent;color:var(--faint);transition:background .12s,color .12s,opacity .12s;
 }
 .ibtn:hover{background:rgba(var(--ov),.1);color:var(--ink)}
-.ibtn.danger:hover{background:var(--red-soft);color:var(--red)}
+.ibtn.danger:hover{background:var(--red-soft);color:var(--red-text)}
 .ibtn svg{width:13px;height:13px;display:block}
 .hover-only{opacity:0;pointer-events:none;transition:opacity .12s}
 .acc:hover .hover-only,.acc:focus-within .hover-only{opacity:1;pointer-events:auto}
+@media (hover:none),(pointer:coarse){.hover-only{opacity:1;pointer-events:auto}}
 .acc-empty{padding:22px 14px;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.6}
 .pill{
   display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
@@ -331,7 +334,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pill .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
 .pill.ready{color:var(--green);background:var(--green-soft)}
 .pill.limited{color:var(--amber);background:var(--amber-soft)}
-.pill.expired{color:var(--red);background:var(--red-soft)}
+.pill.expired{color:var(--red-text);background:var(--red-soft)}
 .pill.login,.pill.idle{color:var(--muted);background:rgba(var(--ov),.07)}
 
 /* ============================== main / top bar ============================== */
@@ -366,18 +369,21 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
 .pp-dot{width:6px;height:6px;border-radius:50%;flex:none}
 .pp-status.ready{color:var(--green)}
 .pp-status.limited{color:var(--amber)}
-.pp-status.expired{color:var(--red)}
+.pp-status.expired{color:var(--red-text)}
 .pp-status.login,.pp-status.idle{color:var(--muted)}
 .pp-status.busy{color:var(--accent)}
 .plan-pill .spin{width:11px;height:11px}
 .top-right{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .top-load{
   position:absolute;left:0;right:0;top:52px;height:2px;z-index:6;pointer-events:none;
-  background:linear-gradient(90deg,rgba(var(--accent-rgb),0) 0%,var(--accent) 50%,rgba(var(--accent-rgb),0) 100%);
-  background-size:45% 100%;background-repeat:no-repeat;
-  animation:slide 1.05s linear infinite;
+  background:none;overflow:hidden;
 }
-@keyframes slide{from{background-position:-60% 0}to{background-position:160% 0}}
+.top-load::after{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:45%;
+  background:linear-gradient(90deg,rgba(var(--accent-rgb),0) 0%,var(--accent) 50%,rgba(var(--accent-rgb),0) 100%);
+  animation:slide 1.05s linear infinite;will-change:transform;
+}
+@keyframes slide{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes blink{to{visibility:hidden}}
 @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
@@ -392,12 +398,18 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
   padding:9px 20px;font-size:12.5px;border-bottom:1px solid var(--line);text-align:center;line-height:1.5;
 }
 .banner b{font-weight:600}
-.banner.warn{background:rgba(223,177,115,.10);color:#e9d0a8}
-.banner.warn b{color:#f6e2c0}
-.banner.info{background:rgba(143,187,152,.10);color:#bfdcc5}
-.banner.info b{color:#d8eedc}
-.banner.busy{background:rgba(var(--accent-rgb),.12);color:#f0c4b1}
-.banner.busy b{color:#fde4d8}
+.banner.warn{background:rgba(223,177,115,.13);color:#7a5418}
+.banner.warn b{color:#5f3f0e}
+.banner.info{background:rgba(143,187,152,.14);color:#2f6b45}
+.banner.info b{color:#1f5233}
+.banner.busy{background:rgba(var(--accent-rgb),.14);color:#8f3c21}
+.banner.busy b{color:#722c15}
+html.theme-glass .banner.warn{color:#e9d0a8}
+html.theme-glass .banner.warn b{color:#f6e2c0}
+html.theme-glass .banner.info{color:#bfdcc5}
+html.theme-glass .banner.info b{color:#d8eedc}
+html.theme-glass .banner.busy{color:#f0c4b1}
+html.theme-glass .banner.busy b{color:#fde4d8}
 
 /* ============================== stage / hero ============================== */
 .stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;position:relative}
@@ -554,7 +566,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .cmp-big{
   position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
   border:1px solid rgba(255,255,255,.34);display:grid;place-items:center;color:#fff;
-  background:rgba(12,18,32,.58);backdrop-filter:blur(8px) saturate(150%);-webkit-backdrop-filter:blur(8px) saturate(150%);
+  background:rgba(12,18,32,.84);
   box-shadow:0 10px 30px -8px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.25);
   transition:transform .22s cubic-bezier(.3,1.5,.5,1),opacity .22s,background .2s;z-index:2;
 }
@@ -759,8 +771,8 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .send:active:not(:disabled){transform:scale(.94)}
 .send:disabled{background:rgba(var(--ov),.10);color:var(--faint)}
 .send svg{width:16px;height:16px;display:block}
-.send.stop{background:#4c4b47;color:var(--ink)}
-.send.stop:hover:not(:disabled){background:#5b5a56}
+.send.stop{background:#4c4b47;color:#f3f1ea}
+.send.stop:hover:not(:disabled){background:#5b5a56;color:#fff}
 .send.stop svg{width:13px;height:13px}
 .pending{display:flex;flex-wrap:wrap;gap:7px;padding:11px 12px 0}
 .pchip{
@@ -782,10 +794,10 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .pprog{height:2px;border-radius:2px;background:rgba(var(--ov),.14);overflow:hidden;margin-top:3px}
 .pprog i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s linear}
 .premove{
-  width:22px;height:22px;flex:none;border-radius:6px;border:0;background:transparent;
+  width:26px;height:26px;flex:none;border-radius:6px;border:0;background:transparent;
   color:var(--faint);display:grid;place-items:center;
 }
-.premove:hover{background:var(--red-soft);color:var(--red)}
+.premove:hover{background:var(--red-soft);color:var(--red-text)}
 .premove svg{width:12px;height:12px}
 .comp-foot{
   max-width:720px;margin:8px auto 0;padding:0 10px;display:flex;align-items:center;
@@ -824,7 +836,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   border:1px solid rgba(var(--ov),.16);background:var(--paper-solid);color:var(--ink);
   display:grid;place-items:center;
 }
-.lightbox-close:hover{background:#3d3d3a}
+.lightbox-close:hover{background:#3d3d3a;color:#f6f5f2}
 .lightbox-close svg{width:16px;height:16px}
 
 /* ============================== buttons / forms ============================== */
@@ -864,7 +876,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .log-list .entry .t{color:var(--faint);flex:none}
 .log-list .entry span:last-child{flex:1;min-width:0}
 .log-list .entry.warn{color:var(--amber)}
-.log-list .entry.error{color:var(--red)}
+.log-list .entry.error{color:var(--red-text)}
 .log-list .entry.ok{color:var(--green)}
 .log-list .empty-log{color:var(--faint);padding:6px 0}
 .drawer-foot{border-top:1px solid var(--line);padding:10px 16px;font-size:11.5px;color:var(--faint);overflow-wrap:anywhere}
@@ -914,10 +926,10 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .type-opt input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
 .type-opt .g{font-weight:800;color:#8fb7e6}
 .type-opt .c{color:var(--accent);font-weight:800}
-.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-.modal-actions #mClearProfile{margin-right:auto;color:var(--red)}
+.modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+.modal-actions #mClearProfile{margin-right:auto;color:var(--red-text)}
 .modal-actions #mClearProfile:hover:not(:disabled){background:rgba(230,144,132,.12)}
-.err{color:var(--red);font-size:12.5px;margin-top:8px;min-height:0}
+.err{color:var(--red-text);font-size:12.5px;margin-top:8px;min-height:0}
 
 /* appearance / background controls */
 .section-title{
@@ -999,7 +1011,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .upd-box[hidden]{display:none}
 .upd-box code{flex:1;min-width:0;font-family:var(--mono);font-size:11px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;user-select:all}
 .upd-ver{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);margin-left:4px}
-#sUpdateText.upd-ok{color:#2f8f61}
+#sUpdateText.upd-ok{color:var(--green-text)}
 #sUpdateText.upd-new{color:var(--accent);font-weight:600}
 .tgl{position:relative;flex:none;width:38px;height:22px;cursor:pointer}
 .tgl input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
@@ -1048,6 +1060,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),hsl(var(--cs-hue,0),100%,50%);
   touch-action:none;user-select:none;
 }
+.cs-sv:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 4px var(--accent-soft)}
 .cs-cursor{
   position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
   border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35);pointer-events:none;
@@ -1083,6 +1096,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   color:var(--ink);font-family:var(--mono);font-size:11.5px;padding:0 8px;outline:0;
 }
 .cs-row input:focus{border-color:var(--accent-border)}
+.cs-row input.bad,.cs-row input[aria-invalid="true"]{border-color:var(--red);box-shadow:0 0 0 2px var(--red-soft)}
 .cs-palette{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-bottom:10px}
 .cs-swatch{
   aspect-ratio:1;border-radius:6px;border:1px solid rgba(var(--ov),.14);padding:0;
@@ -1113,7 +1127,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   position:absolute;right:7px;top:7px;display:inline-flex;align-items:center;gap:5px;
   font-size:11px;line-height:1;font-weight:600;color:#f4f7ff;padding:6px 9px;
   border:1px solid rgba(255,255,255,.24);border-radius:999px;
-  background:rgba(10,14,24,.66);backdrop-filter:blur(6px) saturate(140%);-webkit-backdrop-filter:blur(6px) saturate(140%);
+  background:rgba(10,14,24,.9);
   box-shadow:0 6px 16px -8px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.18);
   transition:background .14s,color .14s,border-color .14s,transform .14s cubic-bezier(.3,1.4,.5,1);
 }
@@ -1131,7 +1145,10 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   transition:opacity .18s,transform .18s;z-index:80;max-width:90vw;text-align:center;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.error{border-color:rgba(230,144,132,.55);color:#f5c9c1}
+.toast.error{border-color:rgba(190,60,45,.45);color:#8f2f24;background:#f8e4e0}
+/* Visually hidden but always exposed to assistive tech. */
+.sr-only{position:absolute !important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
 
 /* ============================== motion ============================== */
 .main{overflow:hidden}
@@ -1303,8 +1320,11 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 @media (max-width:600px){
   .sidebar{width:58px}
   .brand-name,.newchat span,.nav-row .nav-label,.nav-row .nav-beta,.nav-row .nav-state,.chats-head,.hist-wrap,.chip-name,.side-foot #logBtn{display:none}
-  .side-brand{flex-wrap:wrap;justify-content:center;padding:10px 4px 4px;gap:2px}
+  .side-brand{flex-wrap:wrap;justify-content:center;padding:8px 1px 4px;gap:0}
   .side-brand .brand-mark{width:100%;justify-content:center;margin-bottom:4px}
+  .side-brand .icon-btn{width:26px;height:26px}
+  .chats-search{position:fixed;left:66px;top:8px;width:min(280px,calc(100vw - 74px));z-index:40;padding:0}
+  .chats-search input{background:var(--paper-solid);box-shadow:var(--shadow)}
   .newchat{justify-content:center;padding:9px 0;margin:2px 8px 4px}
   .side-nav{padding:2px 8px}
   .nav-row{justify-content:center;padding:8px 0}
@@ -1462,7 +1482,6 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   position:sticky;bottom:0;z-index:6;
   justify-content:space-between;align-items:center;gap:10px;margin:18px -22px 0;padding:14px 22px 16px;
   border-top:1px solid var(--line);background:var(--paper-solid);
-  backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
   box-shadow:0 -14px 26px -22px rgba(0,0,0,.5);
 }
 .settings-modal .modal-actions .btn{height:36px;padding:0 16px;border-radius:11px}
@@ -1490,7 +1509,7 @@ html.theme-glass #room::after{
     radial-gradient(ellipse 70% 55% at 16% 0%, rgba(150,205,255,.16), rgba(150,205,255,0) 68%),
     radial-gradient(ellipse 55% 45% at 92% 100%, rgba(255,166,206,.12), rgba(255,166,206,0) 70%),
     linear-gradient(180deg, rgba(8,13,26,.10), rgba(7,10,20,.34));
-  opacity:calc(.42 + var(--room-dim,0) * .01);
+  opacity:calc(.42 + var(--room-dim,0) * .58);
 }
 html.theme-glass .sidebar{
   background:rgba(15,22,38,.46);
@@ -1549,8 +1568,8 @@ html.theme-glass .settings-modal,
 html.theme-glass .modal,
 html.theme-glass .drawer,
 html.theme-glass .cstudio{
-  background:rgba(17,23,38,.92) !important;
-  backdrop-filter:blur(6px) saturate(160%);-webkit-backdrop-filter:blur(6px) saturate(160%);
+  background:rgba(17,23,38,.94) !important;
+  backdrop-filter:blur(2px) saturate(150%);-webkit-backdrop-filter:blur(2px) saturate(150%);
   border-color:rgba(255,255,255,.14) !important;
 }
 html.theme-glass .settings-modal{
@@ -1578,7 +1597,7 @@ html.theme-glass .top-load{
 
 /* ============================== notice rail ============================== */
 .notice-rail{
-  position:absolute;left:16px;right:16px;top:60px;margin:0 auto;max-width:720px;z-index:8;flex:none;display:flex;align-items:center;gap:10px;
+  position:relative;width:calc(100% - 32px);margin:8px auto 0;max-width:720px;z-index:8;flex:none;display:flex;align-items:center;gap:10px;
   padding:9px 9px 9px 11px;border-radius:13px;
   border:1px solid var(--accent-border);background:var(--paper-solid);color:var(--ink);
   font-size:12.5px;line-height:1.5;box-shadow:0 10px 26px -20px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.4);
@@ -1632,7 +1651,7 @@ html.theme-glass .top-load{
 .cas-tip.below{transform-origin:50% 0;transform:translateY(-3px) scale(.96)}
 .cas-tip.show{opacity:1;transform:none}
 /* pressed-button ripples */
-.rip-host{overflow:hidden !important}
+.rip-host{overflow:hidden !important;position:relative}
 .rip{
   position:absolute;border-radius:50%;pointer-events:none;z-index:0;
   background:radial-gradient(circle, currentColor 0%, transparent 68%);
@@ -1668,7 +1687,7 @@ html.theme-glass .top-load{
     linear-gradient(180deg,rgba(5,8,18,.92),rgba(5,8,18,.97));
 }
 .sv-grid{
-  position:absolute;left:-10%;right:-10%;top:46%;bottom:-12%;
+  position:absolute;left:-10%;right:-10%;top:calc(46% - 44px);bottom:-12%;
   background-image:linear-gradient(rgba(125,211,252,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.16) 1px,transparent 1px);
   background-size:44px 44px;
   transform:perspective(520px) rotateX(64deg);transform-origin:50% 0;
@@ -1676,12 +1695,13 @@ html.theme-glass .top-load{
   -webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 20%,#000 10%,transparent 74%);
   animation:svGrid 2.6s linear infinite;
 }
-@keyframes svGrid{to{background-position:0 44px,44px 0}}
+@keyframes svGrid{to{transform:perspective(520px) rotateX(64deg) translate3d(44px,44px,0)}}
 .sv-aurora{
   position:absolute;width:130vmin;height:130vmin;border-radius:50%;
   background:conic-gradient(from 0deg,rgba(125,211,252,0),rgba(125,211,252,.16),rgba(167,139,250,.22),rgba(244,114,182,.16),rgba(125,211,252,0));
-  filter:blur(50px);animation:spin 14s linear infinite;opacity:.8;
+  filter:blur(28px);animation:svAurora 14s ease-in-out infinite alternate;opacity:.8;
 }
+@keyframes svAurora{from{transform:scale(1);opacity:.62}to{transform:scale(1.14);opacity:.88}}
 .sv-wrap{position:relative;display:flex;flex-direction:column;align-items:center;padding:20px 24px;text-align:center}
 .sv-core{position:relative;width:220px;height:220px;display:grid;place-items:center;margin-bottom:16px}
 .sv-ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.16)}
@@ -1748,11 +1768,12 @@ html.theme-glass .top-load{
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition-duration:.001ms !important}
   .cursor-glow,.main::before,.rip,.switch-veil{display:none}
-  .top-load{background:var(--accent);background-size:100% 100%}
+  .top-load{background:var(--accent)}
+  .top-load::after{display:none}
 }
 
 /* Animation intensity chosen in Settings (Full / Subtle / Off). */
-html.anim-subtle .aura,
+html.anim-subtle .main::before,
 html.anim-subtle .brand-mark svg,
 html.anim-subtle .greet-logo,
 html.anim-subtle .greet-logo svg,
@@ -1761,17 +1782,33 @@ html.anim-subtle .upd-dot,
 html.anim-subtle .pprog i{animation:none !important}
 html.anim-off *,html.anim-off *::before,html.anim-off *::after{animation:none !important;transition-duration:.001ms !important}
 html.anim-off .cursor-glow,html.anim-off .main::before,html.anim-off .rip,html.anim-off .switch-veil{display:none !important}
-html.anim-off .top-load{background:var(--accent);background-size:100% 100%}
-/* Pause ambient loops while the window is hidden in the background. */
-html.win-hidden .aura,
-html.win-hidden .brand-mark svg,
-html.win-hidden .greet-logo,
-html.win-hidden .greet-logo svg,
-html.win-hidden .active-dot,
-html.win-hidden .upd-dot,
-html.win-hidden .pprog i,
-html.win-hidden .switch-veil *{animation-play-state:paused !important}
+html.anim-off .top-load{background:var(--accent)}
+html.anim-off .top-load::after{display:none}
+/* Pause every loop while the window is hidden in the background. */
+html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-play-state:paused !important}
 </style>
+<script>
+/* Restore the last painted theme before the first frame. The server state is
+   authoritative and replaces this as soon as /api/state arrives, but without
+   it every launch flashed the default light theme for one round-trip. */
+(function () {
+  try {
+    var raw = localStorage.getItem('cas.firstpaint');
+    if (!raw) return;
+    var d = JSON.parse(raw);
+    if (!d) return;
+    var root = document.documentElement;
+    if (d.glass) root.classList.add('theme-glass');
+    if (d.anim === 'subtle') root.classList.add('anim-subtle');
+    else if (d.anim === 'off') root.classList.add('anim-off');
+    if (d.s) root.style.colorScheme = d.s;
+    var v = d.v || {};
+    Object.keys(v).forEach(function (k) {
+      if (/^--[a-z0-9-]+$/i.test(k)) root.style.setProperty(k, v[k]);
+    });
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 <div id="room" aria-hidden="true"></div>
@@ -1849,7 +1886,7 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div class="chats-tools">
-        <button class="mini-btn" id="sortBtn" type="button" title="Newest first — click to flip" aria-label="Toggle chat sort order">
+        <button class="mini-btn" id="sortBtn" type="button" title="Newest first — click to flip" aria-label="Toggle chat sort order" aria-controls="historyList">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 7h14M5 12h9M5 17h5"/></svg>
         </button>
       </div>
@@ -1897,11 +1934,11 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
           <p class="hero-sub" id="heroSub" hidden></p>
           <div class="hero-cta" id="heroCta" hidden></div>
           <div class="hero-composer" id="heroComposer"></div>
-          <div class="suggestions" id="suggestions" aria-label="Prompt starters"></div>
+          <div class="suggestions" id="suggestions" role="group" aria-label="Prompt starters"></div>
         </div>
       </div>
       <div class="messages" id="messages">
-        <div class="thread" id="thread"></div>
+        <div class="thread" id="thread" role="log" aria-label="Conversation" aria-live="off"></div>
       </div>
     </section>
 
@@ -1991,9 +2028,9 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
 
 <!-- activity drawer -->
 <div class="drawer-back" id="drawerBack"></div>
-<aside class="drawer" id="logDrawer">
+<aside class="drawer" id="logDrawer" role="dialog" aria-modal="true" aria-labelledby="logTitle">
   <div class="drawer-head">
-    <h2>Activity</h2>
+    <h2 id="logTitle">Activity</h2>
     <button class="icon-btn" id="logClose" type="button" title="Close" aria-label="Close">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
@@ -2009,11 +2046,11 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
     <p class="sub" id="mSub">A Chrome window opens at claude.ai so you can sign in. It closes by itself once you are signed in.</p>
     <div class="field">
       <label for="mName">Label</label>
-      <input type="text" id="mName" maxlength="80" placeholder="Main, Backup, Work…" autocomplete="off" spellcheck="false">
+      <input type="text" id="mName" maxlength="80" placeholder="Main, Backup, Work…" autocomplete="off" spellcheck="false" aria-describedby="mErr">
     </div>
     <div class="field">
       <label for="mEmail">Email (optional)</label>
-      <input type="text" id="mEmail" maxlength="200" placeholder="you@gmail.com or you@yahoo.com" autocomplete="off" spellcheck="false">
+      <input type="text" id="mEmail" maxlength="200" placeholder="you@gmail.com or you@yahoo.com" autocomplete="off" spellcheck="false" aria-describedby="mErr">
     </div>
     <div class="field">
       <label>Sign-in type</label>
@@ -2023,7 +2060,7 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
       </div>
       <span class="hint" id="mHint"></span>
     </div>
-    <div class="err" id="mErr"></div>
+    <div class="err" id="mErr" role="alert"></div>
     <div class="modal-actions">
       <button class="btn ghost" id="mClearProfile" type="button" hidden>Clear browser data</button>
       <button class="btn ghost" id="mCancel" type="button">Cancel</button>
@@ -2033,14 +2070,14 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
 </div>
 
 <!-- settings modal -->
-<div class="overlay" id="setOverlay" role="dialog" aria-modal="true" aria-label="Settings">
+<div class="overlay" id="setOverlay" role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="modal wide settings-modal">
     <div class="set-head">
       <span class="set-badge" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>
       </span>
       <div class="set-head-txt">
-        <h3>Settings</h3>
+        <h3 id="setTitle">Settings</h3>
         <p class="sub">Background, accent colour, what happens when the active account runs out of usage, and how much history is carried into the next account.</p>
       </div>
       <button class="set-close" id="setClose" type="button" aria-label="Close settings" title="Close">
@@ -2172,7 +2209,7 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.0.12</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.0.13</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -2195,7 +2232,7 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
         <input type="file" id="sImportInput" accept="application/json,.json" hidden>
       </div>
     </div>
-    <div class="err" id="setErr"></div>
+    <div class="err" id="setErr" role="alert"></div>
     <div class="modal-actions">
       <button class="btn ghost" id="setCancel" type="button">Close</button>
       <button class="btn primary" id="saveSettings" type="button">Save settings</button>
@@ -2222,9 +2259,9 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
     <p class="sub">Give this conversation a name you’ll recognise in the list.</p>
     <div class="field">
       <label for="renameInput">Chat name</label>
-      <input type="text" id="renameInput" maxlength="100" placeholder="e.g. Budget spreadsheet help" autocomplete="off" spellcheck="false">
+      <input type="text" id="renameInput" maxlength="100" placeholder="e.g. Budget spreadsheet help" autocomplete="off" spellcheck="false" aria-describedby="renameErr">
     </div>
-    <div class="err" id="renameErr"></div>
+    <div class="err" id="renameErr" role="alert"></div>
     <div class="modal-actions">
       <button class="btn ghost" id="renameCancel" type="button">Cancel</button>
       <button class="btn primary" id="renameSave" type="button">Save name</button>
@@ -2237,7 +2274,7 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
   <div class="modal">
     <h3>Delete chat</h3>
     <p class="sub" id="deleteSub">This removes the chat from your list. This can’t be undone.</p>
-    <div class="err" id="deleteErr"></div>
+    <div class="err" id="deleteErr" role="alert"></div>
     <div class="modal-actions">
       <button class="btn ghost" id="deleteCancel" type="button">Keep it</button>
       <button class="btn danger" id="deleteConfirm" type="button">Delete chat</button>
@@ -2246,9 +2283,10 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
 </div>
 
 <!-- custom colour studio popover -->
-<div class="cstudio" id="colorStudio" hidden>
+<div class="cstudio" id="colorStudio" role="dialog" aria-modal="true" aria-labelledby="csTitle" hidden>
   <div class="cs-head"><strong id="csTitle">Pick a colour</strong><button type="button" class="icon-btn" id="csClose" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="cs-sv" id="csSv" tabindex="0" role="group" aria-label="Saturation and brightness. Use the arrow keys to adjust."><div class="cs-cursor" id="csCursor"></div></div>
+  <div class="cs-sv" id="csSv" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Saturation 0 percent, brightness 0 percent" aria-describedby="csSvHint"><div class="cs-cursor" id="csCursor"></div></div>
+  <span class="sr-only" id="csSvHint">Use the arrow keys to adjust saturation and brightness.</span>
   <input type="range" id="csHue" class="cs-hue" min="0" max="360" step="1" value="0" aria-label="Hue">
   <div class="cs-row"><span class="cs-prev" id="csPrev"></span><input type="text" id="csHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex colour"><span class="cs-orig" id="csOrig" title="Original colour"></span></div>
   <div class="cs-palette" id="csPalette"></div>
@@ -2296,6 +2334,9 @@ html.win-hidden .switch-veil *{animation-play-state:paused !important}
 <div class="cas-tip" id="casTip" role="tooltip"></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- Always-present live region: the visual notice rail is hidden/shown, and
+     screen readers ignore changes made inside a display:none live region. -->
+<div class="sr-only" id="srLive" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -2324,6 +2365,7 @@ let firstRunShown = false;
 let accModalOpen = false;
 let setModalOpen = false;
 let drawerOpen = false;
+let drawerOpener = null;
 let editingId = null;
 let pinned = true;
 let histExpanded = false;
@@ -2371,7 +2413,9 @@ async function api(method, url, body, opts) {
           await new Promise((r) => setTimeout(r, delay * (attempt + 1)));
           continue;
         }
-        throw new Error((j && j.error) || ('Request failed (' + res.status + ')'));
+        const err = new Error((j && j.error) || ('Request failed (' + res.status + ')'));
+        err.payload = j;
+        throw err;
       }
       return j;
     } catch (e) {
@@ -2654,8 +2698,13 @@ function greetingText() {
 let switchVeilTimer = 0, switchVeilShownAt = 0, switchVeilWasSw = false, switchVeilLastTo = null;
 function pulseClass(el, cls, ms) {
   if (!el) return;
-  el.classList.remove(cls);
-  void el.offsetWidth;
+  const rootCl = document.documentElement.classList;
+  const calm = rootCl.contains('anim-off') ||
+    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!calm) {
+    el.classList.remove(cls);
+    void el.offsetWidth; // restart the keyframes
+  }
   el.classList.add(cls);
   clearTimeout(el['_t_' + cls]);
   el['_t_' + cls] = setTimeout(() => el.classList.remove(cls), ms);
@@ -2923,7 +2972,20 @@ function refreshComposer() {
 function layoutComposer(hasConv) {
   const wrap = $('#composerWrap');
   const host = hasConv ? $('#composerDock') : $('#heroComposer');
-  if (wrap.parentNode !== host) host.appendChild(wrap);
+  if (wrap.parentNode !== host) {
+    // Moving the composer between hero and dock briefly detaches it, which
+    // blurs the textarea. Put focus and caret back so typing is never lost.
+    const input = $('#input');
+    const hadFocus = !!input && (document.activeElement === input || wrap.contains(document.activeElement));
+    const selStart = input ? input.selectionStart : null, selEnd = input ? input.selectionEnd : null;
+    host.appendChild(wrap);
+    if (hadFocus) {
+      try {
+        input.focus({ preventScroll: true });
+        if (selStart != null && selEnd != null) input.setSelectionRange(selStart, selEnd);
+      } catch (e) { /* ignore */ }
+    }
+  }
   $('#stage').classList.toggle('empty', !hasConv);
   // Keep the toast clear of the composer dock instead of covering its hint line.
   const dockH = hasConv ? ($('#composerDock').offsetHeight || 108) : 0;
@@ -3114,6 +3176,19 @@ function discardAllPending() {
   for (const item of pending.slice()) removePending(item);
   pending = [];
   renderPending();
+}
+
+/** Drop the chips for attachments that were just sent. The server already owns
+ *  those uploads (the message references them), so do NOT DELETE them. */
+function clearSentPending() {
+  for (const item of pending.slice()) {
+    item.removed = true;
+    try { if (item.xhr) item.xhr.abort(); } catch (e) { /* ignore */ }
+    dropPreview(item);
+  }
+  pending = [];
+  renderPending();
+  refreshComposer();
 }
 
 function attUrl(a) {
@@ -3308,7 +3383,12 @@ function makeCustomMedia(a, kind) {
     el.addEventListener(evName, sync);
   }
   sync();
-  wrap.appendChild(el);
+  // Video is already mounted inside .cmp-stage; moving it here would break
+  // the stage layout and hide the big play overlay.
+  if (isAudio) wrap.appendChild(el);
+  // Metadata only: attachments the user never plays should not download the
+  // whole file or spin up a decoder.
+  el.preload = 'metadata';
   el.src = isAudio ? attUrl(a) : attUrl(a) + '#t=0.1';
   wrap.__media = el;
   return wrap;
@@ -3392,7 +3472,12 @@ $('#fileInput').addEventListener('change', (ev) => {
 document.addEventListener('paste', (ev) => {
   if (!state) return;
   const el = ev.target;
-  if (el && (el.id === 'mName' || el.id === 'mEmail')) return;
+  // Only attach pasted files when the composer (or the page background) is
+  // the target; pasting an image into a rename/search/settings field must
+  // stay a normal text paste.
+  const editing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+  if (editing && el.id !== 'input') return;
+  if (el && el.closest && el.closest('#colorStudio, .overlay, .cstudio, #logDrawer')) return;
   const items = ev.clipboardData && ev.clipboardData.items;
   if (!items) return;
   const files = [];
@@ -3650,9 +3735,14 @@ function renderRichMsg(el, text, streaming) {
   el.innerHTML = richMsgHtml(text);
   // Fresh markdown (headings, code blocks, lists) eases in when the reply settles.
   if (wasStreaming && !streaming) {
-    el.classList.remove('md-settle');
-    void el.offsetWidth;
-    el.classList.add('md-settle');
+    const rootCl = document.documentElement.classList;
+    const calm = rootCl.contains('anim-off') || rootCl.contains('anim-subtle') ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!calm) {
+      el.classList.remove('md-settle');
+      void el.offsetWidth;
+      el.classList.add('md-settle');
+    }
   }
 }
 
@@ -3759,7 +3849,14 @@ function renderConversation() {
     prev = rec.wrap;
   }
   for (const [id, rec] of msgEls) {
-    if (!seen.has(id)) { rec.wrap.remove(); msgEls.delete(id); }
+    if (!seen.has(id)) {
+      // Release decoders and network buffers for media in removed messages.
+      rec.wrap.querySelectorAll('audio,video').forEach((m) => {
+        try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) {}
+      });
+      rec.wrap.remove();
+      msgEls.delete(id);
+    }
   }
   if (pinned) {
     if (stage.scrollTop !== stage.scrollHeight) stage.scrollTop = stage.scrollHeight;
@@ -3770,10 +3867,16 @@ function renderConversation() {
   }
 }
 
+let stageScrollTick = false;
 $('#stage').addEventListener('scroll', () => {
-  const el = $('#stage');
-  pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
-});
+  if (stageScrollTick) return;
+  stageScrollTick = true;
+  requestAnimationFrame(() => {
+    stageScrollTick = false;
+    const el = $('#stage');
+    pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+  });
+}, { passive: true });
 
 // ---------------- send / stop / new chat / restore
 
@@ -3808,8 +3911,9 @@ async function sendMessage() {
     window.__lastSend.unconfirmed = false;
     ta.value = '';
     autoGrow();
-    discardAllPending();
+    clearSentPending();
     pinned = true;
+    announce('Message sent. Claude is answering.');
   } catch (e) {
     toast(e.message, true);
   } finally {
@@ -3839,13 +3943,17 @@ async function doNewChat() {
   restoringLocal = true;
   pinned = true;
   setAccPop(false);
-  $('#input').value = '';
-  autoGrow();
-  discardAllPending();
   renderChrome();
   refreshComposer();
   try {
+    // Only clear the draft and attachments once the server confirms the new
+    // chat, so a dropped connection never destroys what the user typed.
     await api('POST', '/api/chat/new');
+    $('#input').value = '';
+    autoGrow();
+    discardAllPending();
+    renderChrome();
+    refreshComposer();
     toast(had || hadDraft ? 'Started a new chat' : 'Fresh chat ready');
   } catch (e) {
     toast(e.message, true);
@@ -3901,6 +4009,11 @@ function renderHistory() {
   const head = $('#chatsHead');
   const q = ($('#historySearch').value || '').trim().toLowerCase();
   const desc = state.settings.chatSortDesc !== false;
+  const sortBtn = $('#sortBtn');
+  if (sortBtn) {
+    sortBtn.title = desc ? 'Newest first — click to flip' : 'Oldest first — click to flip';
+    sortBtn.setAttribute('aria-label', desc ? 'Chat sort order: newest first. Activate to show oldest first.' : 'Chat sort order: oldest first. Activate to show newest first.');
+  }
   const all = (state.chatHistory || []).slice().sort((a, b) => desc ? (b.updatedAt || 0) - (a.updatedAt || 0) : (a.updatedAt || 0) - (b.updatedAt || 0));
   const filtered = q ? all.filter((c) => String(c.title || '').toLowerCase().includes(q)) : all;
   const collapsed = !!state.settings.chatsCollapsed && !q;
@@ -3939,10 +4052,12 @@ function renderHistory() {
     }
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'hist-item' + (activeId && c.id === activeId ? ' active' : '');
-    b.title = (c.title || 'Untitled chat') + (activeId && c.id === activeId ? ' — open now' : ' — click to open');
+    const isActive = !!(activeId && c.id === activeId);
+    b.className = 'hist-item' + (isActive ? ' active' : '');
+    if (isActive) b.setAttribute('aria-current', 'true');
+    b.title = (c.title || 'Untitled chat') + (isActive ? ' — open now' : ' — click to open');
     if (busy) b.disabled = true;
-    b.innerHTML = '<span class="hi-ico">' + ICON_CLOCK + '</span><span class="hi-title">' + esc(c.title || 'Untitled chat') + '</span>';
+    b.innerHTML = '<span class="hi-ico">' + ICON_CLOCK + '</span><span class="hi-title">' + esc(c.title || 'Untitled chat') + '</span>' + (isActive ? '<span class="sr-only"> (open now)</span>' : '');
     b.addEventListener('click', () => restoreChat(c));
     const more = document.createElement('button');
     more.type = 'button';
@@ -4344,22 +4459,31 @@ $('#mSave').addEventListener('click', async () => {
   const email = $('#mEmail').value.trim();
   const type = document.querySelector('input[name="mType"]:checked').value;
   $('#mErr').textContent = '';
-  if (!name) { $('#mErr').textContent = 'Give the account a short label.'; $('#mName').focus(); return; }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#mErr').textContent = 'That email doesn\u2019t look right — fix it or leave it empty.'; $('#mEmail').focus(); return; }
+  $('#mName').removeAttribute('aria-invalid');
+  $('#mEmail').removeAttribute('aria-invalid');
+  if (!name) { $('#mErr').textContent = 'Give the account a short label.'; $('#mName').setAttribute('aria-invalid', 'true'); $('#mName').focus(); return; }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#mErr').textContent = 'That email doesn\u2019t look right — fix it or leave it empty.'; $('#mEmail').setAttribute('aria-invalid', 'true'); $('#mEmail').focus(); return; }
   btn.disabled = true;
   try {
     if (editingId) {
-      await api('PUT', '/api/accounts/' + editingId, { name, email, type });
+      const j = await api('PUT', '/api/accounts/' + editingId, { name, email, type });
       closeAccModal();
-      toast('Saved ' + name);
+      toast('Saved ' + ((j && j.account && j.account.Name) || name));
     } else {
       const j = await api('POST', '/api/accounts', { name, email, type });
       closeAccModal();
       if (j && j.login) toast('Sign in inside the window that opened — it closes itself when done.');
-      else toast('Added ' + name);
+      else toast('Added ' + ((j && j.account && j.account.Name) || name));
     }
   } catch (e) {
-    $('#mErr').textContent = e.message;
+    // The server may have created the account and then failed to open the
+    // sign-in window. Close the modal so a retry cannot add a duplicate.
+    if (!editingId && e && e.payload && e.payload.account) {
+      closeAccModal();
+      toast('Account added, but the sign-in window could not open: ' + e.message + ' Press Sign in on the account row.', true);
+    } else {
+      $('#mErr').textContent = e.message;
+    }
   } finally {
     btn.disabled = false;
   }
@@ -4374,10 +4498,23 @@ $('#topPill').addEventListener('click', (ev) => { ev.stopPropagation(); if ((sta
 // ---------------- activity drawer
 
 function setDrawer(open) {
+  const wasOpen = drawerOpen;
   drawerOpen = open;
   $('#logDrawer').classList.toggle('open', open);
   $('#drawerBack').classList.toggle('show', open);
-  if (open) renderLogs();
+  if (open) {
+    renderLogs();
+    if (!wasOpen) {
+      drawerOpener = document.activeElement;
+      try { $('#logClose').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+  } else if (wasOpen) {
+    const op = drawerOpener;
+    drawerOpener = null;
+    if (op && op.isConnected && typeof op.focus === 'function') {
+      try { op.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+  }
 }
 
 function renderLogs() {
@@ -4590,17 +4727,52 @@ function deriveAccent(hex) {
   const [h, s, v] = rgbToHsv(rgb[0], rgb[1], rgb[2]);
   // Near-greys and near-black colours stay neutral (silver on dark, charcoal on light).
   // Never inject a hue here: that is what turned black/white into terracotta.
-  if (s < 0.08 || v < 0.05) {
+  if (s < 0.16 || v < 0.05) {
     const y = v < 0.55 ? 216 : 44;
     return [y, y, y];
   }
   // Keep the exact hue, lift saturation and brightness just enough to read as an accent.
-  const ns = Math.max(0.38, Math.min(0.78, s * 0.85 + 0.18));
+  // Slightly warm greys (0.16-0.22) get only a gentle lift so they stay near-neutral
+  // instead of jumping to a strongly saturated tint.
+  const ns = s < 0.22
+    ? Math.min(0.24, s * 1.2)
+    : Math.max(0.38, Math.min(0.78, s * 0.85 + 0.18));
   const nv = v < 0.45 ? 0.82 : (v > 0.92 ? 0.88 : 0.86);
   return hsvToRgb(h, ns, nv);
 }
 
 let accentSigLast = '';
+let fpSigLast = '';
+/**
+ * Snapshot the final inline theme variables so the next launch can paint the
+ * saved theme immediately (see the bootstrap script in <head>).
+ */
+function mirrorFirstPaint() {
+  try {
+    if (!state || !state.settings) return;
+    // Never snapshot a live colour-studio preview as if it were saved.
+    if (document.getElementById('colorStudio') && !document.getElementById('colorStudio').hidden) return;
+    const root = document.documentElement;
+    const props = ['--room-color', '--room-dim', '--room-blur', '--accent-rgb', '--accent-strong',
+      '--accent-soft', '--accent-border', '--on-accent', '--logo-bg', '--logo-fg',
+      '--ov', '--bg', '--side-bg', '--side-solid', '--paper-solid', '--paper', '--paper-2',
+      '--sheet', '--field', '--field-hover', '--bubble', '--line', '--line2',
+      '--ink', '--muted', '--faint', '--green', '--green-text', '--amber', '--red', '--red-text', '--shadow'];
+    const v = {};
+    for (const p of props) {
+      const val = root.style.getPropertyValue(p);
+      if (val) v[p] = val;
+    }
+    const anim = root.classList.contains('anim-off') ? 'off' : (root.classList.contains('anim-subtle') ? 'subtle' : 'full');
+    const sig = [anim, root.classList.contains('theme-glass'), root.style.colorScheme || '', JSON.stringify(v)].join('|');
+    if (sig === fpSigLast) return;
+    fpSigLast = sig;
+    localStorage.setItem('cas.firstpaint', JSON.stringify({
+      glass: root.classList.contains('theme-glass'), anim, s: root.style.colorScheme || '', v,
+    }));
+  } catch (e) {}
+}
+
 function applyAccentVars(rgb) {
   if (!rgb || rgb.length !== 3 || rgb.some((n) => !Number.isFinite(n))) rgb = [217, 119, 87];
   rgb = rgb.map((n) => Math.max(0, Math.min(255, Math.round(n))));
@@ -4608,11 +4780,17 @@ function applyAccentVars(rgb) {
   if (hex === accentSigLast) return;
   accentSigLast = hex;
   const [h, s, l] = rgbToHsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-  // hover shade: a touch lighter, same hue; neutrals stay neutral
-  const strong = hslToRgb(h, Math.min(1, s), Math.min(0.88, l + 0.07)).map((v) => Math.round(v * 255));
+  // hover shade: a touch lighter for dark/mid accents, a touch darker for very
+  // light accents (lightening them further would wash out or shift hue).
+  const hoverL = l > 0.78 ? Math.max(0, l - 0.07) : Math.min(0.95, l + 0.07);
+  const strong = hslToRgb(h, Math.min(1, s), hoverL).map((v) => Math.round(v * 255));
   const strongHex = rgbToHex(strong[0], strong[1], strong[2]);
-  // readable text ON the accent: dark ink for bright accents, clean white for deep ones
-  const onHex = relativeLuminance(rgb) > 0.42 ? '#18181b' : '#ffffff';
+  // readable text ON the accent: pick whichever of dark ink / white has the
+  // higher contrast ratio (crossover ~0.18 luminance) so mid-tone accents stay legible.
+  const lum = relativeLuminance(rgb);
+  const cDark = (lum + 0.05) / (0.0075 + 0.05);
+  const cWhite = 1.05 / (lum + 0.05);
+  const onHex = cDark >= cWhite ? '#18181b' : '#ffffff';
   const root = document.documentElement.style;
   root.setProperty('--accent-rgb', rgb.join(','));
   root.setProperty('--accent-strong', strongHex);
@@ -4628,6 +4806,7 @@ function applyAccentVars(rgb) {
       icon.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
     }
   } catch (e) { /* ignore */ }
+  mirrorFirstPaint();
 }
 
 let surfaceSigLast = '';
@@ -4642,6 +4821,13 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
   if (sig === surfaceSigLast) return;
   surfaceSigLast = sig;
   const root = document.documentElement.style;
+  // The Glass preset sets a fuller set of inline variables. Clear any that
+  // another theme does not define so they fall back to the :root stylesheet
+  // instead of leaking (e.g. white-on-white fields after Glass -> Clean white).
+  const clearGlassOnly = () => {
+    for (const p of ['--paper', '--paper-2', '--field', '--field-hover', '--line', '--line2',
+      '--green', '--green-text', '--amber', '--red', '--red-text', '--shadow']) root.removeProperty(p);
+  };
   if (isGlass) {
     // Frosted dark-glass surfaces: the wallpaper stays visible underneath.
     root.colorScheme = 'dark';
@@ -4662,11 +4848,14 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
     root.setProperty('--muted', '#c2cee4');
     root.setProperty('--faint', '#9aa8c4');
     root.setProperty('--green', '#9be3b4');
+    root.setProperty('--green-text', '#9be3b4');
     root.setProperty('--amber', '#f2c57f');
     root.setProperty('--red', '#ff9d90');
+    root.setProperty('--red-text', '#ff9d90');
     root.setProperty('--shadow', '0 24px 70px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.3)');
     return;
   }
+  clearGlassOnly();
   if (isImage) {
     root.colorScheme = 'dark';
     root.setProperty('--ov', '255,255,255');
@@ -4679,6 +4868,8 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
     root.setProperty('--ink', '#f2f0e8');
     root.setProperty('--muted', '#b5b2a9');
     root.setProperty('--faint', '#8b887f');
+    root.setProperty('--green-text', '#b8e6c2');
+    root.setProperty('--red-text', '#ff9d90');
     return;
   }
   // Tint the panes from the scheme's accent hue, not just the room colour:
@@ -4712,9 +4903,13 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
     root.setProperty('--ink', surf(0.14, 0.6, null));
     root.setProperty('--muted', surf(0.38, 0.7, null));
     root.setProperty('--faint', surf(0.52, 0.8, null));
+    root.setProperty('--red-text', '#b3261e');
+    root.setProperty('--green-text', '#2f8f61');
     return;
   }
   root.colorScheme = 'dark';
+  root.setProperty('--red-text', '#ff9d90');
+  root.setProperty('--green-text', '#9be3b4');
   root.setProperty('--ov', '255,255,255');
   root.setProperty('--bg', surf(0.13, 0.92, 0.80));
   root.setProperty('--side-bg', surf(0.095, 1, 0.86));
@@ -4798,7 +4993,19 @@ function applyAnimLevel(level) {
   c.toggle('anim-subtle', v === 'subtle');
   c.toggle('anim-off', v === 'off');
 }
-function syncHiddenFlag() { document.documentElement.classList.toggle('win-hidden', !!document.hidden); }
+function syncHiddenFlag() {
+  const hidden = !!document.hidden;
+  document.documentElement.classList.toggle('win-hidden', hidden);
+  if (hidden) {
+    document.querySelectorAll('audio,video').forEach((m) => {
+      try { if (!m.paused) m.pause(); } catch (e) {}
+    });
+  } else {
+    // Returning to the window: pick up state changes that may have happened
+    // while hidden (e.g. a new desktop wallpaper for the Glass theme).
+    try { if (firstStateSeen) resyncState(); } catch (e) { /* ignore */ }
+  }
+}
 document.addEventListener('visibilitychange', syncHiddenFlag);
 syncHiddenFlag();
 
@@ -4843,8 +5050,11 @@ function applyTheme(s) {
   root.style.setProperty('--room-color', colorHex);
   const dim = Math.max(0, Math.min(85, Number.isFinite(Number(s.themeDim)) ? Number(s.themeDim) : 0));
   const blur = Math.max(0, Math.min(24, Number.isFinite(Number(s.themeBlur)) ? Number(s.themeBlur) : 0));
-  root.style.setProperty('--room-dim', String(dim / 100));
-  root.style.setProperty('--room-blur', blur + 'px');
+  // While the user is dragging a slider, incoming state frames must not snap
+  // the live preview back to the last saved value.
+  const activeEl = document.activeElement;
+  if (!activeEl || activeEl.id !== 'bgDim') root.style.setProperty('--room-dim', String(dim / 100));
+  if (!activeEl || activeEl.id !== 'bgBlur') root.style.setProperty('--room-blur', blur + 'px');
 
   const sig = [s.themePreset, colorHex, accentPref, s.themeImage, s.wallpaperUrl].join('|');
   if (sig === themeSigLast) return;
@@ -4947,6 +5157,7 @@ function mergeSettings(j) {
     // Only sync the live appearance controls here. The rest of the settings
     // form may hold unsaved edits - opening Settings re-syncs everything.
     syncBgControls();
+    syncModelControls();
     if (UPDATE_STATE.tried) refreshUpdateUi();
   }
 }
@@ -5023,6 +5234,11 @@ function csPaint(keepHexText) {
   if (hue && document.activeElement !== hue) hue.value = String(Math.round(colorStudio.h * 360));
   if (prev) prev.style.background = colorStudio.hex;
   if (hexIn && !keepHexText) hexIn.value = colorStudio.hex;
+  if (sv) {
+    const satPct = Math.round(colorStudio.s * 100), valPct = Math.round(colorStudio.v * 100);
+    sv.setAttribute('aria-valuenow', String(satPct));
+    sv.setAttribute('aria-valuetext', 'Saturation ' + satPct + ' percent, brightness ' + valPct + ' percent');
+  }
   if (colorStudio.target === 'accent') applyAccentVars(hexToRgb(colorStudio.hex));
   else {
     // Live preview on the "Custom colour" chip while dragging in the studio.
@@ -5043,14 +5259,26 @@ function csSetHex(hex, keepHexText) {
   csPaint(!!keepHexText);
   return true;
 }
+/** Accept 3- or 6-digit hex with or without a leading '#'. Returns '#rrggbb' or ''. */
+function normalizeHexInput(raw) {
+  let v = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (v.startsWith('#')) v = v.slice(1);
+  if (/^[0-9a-f]{3}$/.test(v)) v = v.split('').map((c) => c + c).join('');
+  if (/^[0-9a-f]{6}$/.test(v)) return '#' + v;
+  return '';
+}
 function openColorStudio(target, anchor) {
   const st = $('#colorStudio');
   if (!st) return;
+  colorStudio.opener = anchor || document.activeElement;
   colorStudio.target = target;
   const s = (state && state.settings) || {};
   let cur = '#ffffff';
   if (target === 'bg') {
-    if (HEX_RE.test(s.themeColor || '')) cur = s.themeColor.toLowerCase();
+    // Seed from the room colour actually on screen: a preset's colour when a
+    // preset is active, otherwise the saved custom colour.
+    if (s.themePreset && s.themePreset !== 'color' && s.themePreset !== 'image' && ROOM_PRESETS[s.themePreset]) cur = ROOM_PRESETS[s.themePreset].color;
+    else if (HEX_RE.test(s.themeColor || '')) cur = s.themeColor.toLowerCase();
     else if (ROOM_PRESETS[s.themePreset]) cur = ROOM_PRESETS[s.themePreset].color;
     else if (getComputedStyle(document.documentElement).getPropertyValue('--room-color').trim()) {
       const rr = getComputedStyle(document.documentElement).getPropertyValue('--room-color').trim();
@@ -5099,6 +5327,10 @@ function openColorStudio(target, anchor) {
   st.style.top = Math.round(top) + 'px';
   colorStudio.open = true;
   csPaint();
+  const hexField = $('#csHex');
+  if (hexField) hexField.removeAttribute('aria-invalid');
+  // Move keyboard focus into the dialog so Tab starts inside it.
+  try { $('#csClose').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
 }
 function closeColorStudio(revert) {
   const st = $('#colorStudio');
@@ -5113,6 +5345,12 @@ function closeColorStudio(revert) {
   } else if (revert && colorStudio.target === 'bg') {
     // Put the saved colour back on the custom colour chip.
     if (state && state.settings) syncBgControls();
+  }
+  // Return focus to whatever opened the studio so keyboard users keep their place.
+  const op = colorStudio.opener;
+  colorStudio.opener = null;
+  if (op && op.isConnected && typeof op.focus === 'function') {
+    try { op.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   }
 }
 
@@ -5163,10 +5401,19 @@ function closeColorStudio(revert) {
     colorStudio.hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
     csPaint();
   });
+  const markHexInvalid = (bad) => {
+    hexIn.classList.toggle('bad', !!bad);
+    if (bad) hexIn.setAttribute('aria-invalid', 'true');
+    else hexIn.removeAttribute('aria-invalid');
+  };
   hexIn.addEventListener('input', () => {
-    let v = hexIn.value.trim();
-    if (v && !v.startsWith('#')) v = '#' + v;
-    if (HEX_RE.test(v)) csSetHex(v.toLowerCase(), true);
+    const norm = normalizeHexInput(hexIn.value);
+    if (norm) { markHexInvalid(false); csSetHex(norm, true); }
+    else markHexInvalid(hexIn.value.trim() !== '');
+  });
+  hexIn.addEventListener('blur', () => {
+    // Restore the last valid colour if the field was left with partial junk.
+    if (!normalizeHexInput(hexIn.value)) { hexIn.value = colorStudio.hex; markHexInvalid(false); }
   });
   hexIn.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); $('#csApply').click(); }
@@ -5175,6 +5422,15 @@ function closeColorStudio(revert) {
   $('#csClose').addEventListener('click', () => closeColorStudio(true));
   $('#csCancel').addEventListener('click', () => closeColorStudio(true));
   $('#csApply').addEventListener('click', async () => {
+    // Always commit what is in the hex field; refuse to silently save a stale
+    // colour when the typed value is invalid.
+    const typed = normalizeHexInput(hexIn.value);
+    if (!typed) {
+      markHexInvalid(true);
+      try { hexIn.focus(); } catch (e) { /* ignore */ }
+      return;
+    }
+    if (typed !== colorStudio.hex) csSetHex(typed);
     const hex = colorStudio.hex;
     const target = colorStudio.target;
     closeColorStudio(false);
@@ -5304,6 +5560,7 @@ function bindSeg(segId, inputId) {
         x.classList.toggle('on', x === b);
         x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
       });
+      try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
       uiBlip('toggle');
     });
   });
@@ -5405,20 +5662,49 @@ function syncSettingsModal() {
   if (err) err.textContent = '';
 }
 
+let settingsDirty = false;
+const SETTINGS_DIRTY_SELECTOR = '#sDoneSound,#sUiSounds,#sNotifyDesktop,#sAutoContinue,#sHandoffFile,#sDownloadDir,#sChars,#sCooldown,#sInterval,#sExpired,#sPrompt,#sReqPending,#sReqNone,#sUpdateCheckAuto';
+function setSettingsDirty(on) {
+  settingsDirty = !!on;
+  const btn = $('#saveSettings');
+  if (btn) btn.classList.toggle('has-changes', settingsDirty);
+}
+function syncSettingsDirtyUi() {
+  // Sync functions write values programmatically; only real user edits should mark dirty.
+  settingsDirty = false;
+  const btn = $('#saveSettings');
+  if (btn) btn.classList.remove('has-changes');
+}
+
 function openSettings() {
   setAccPop(false);
   setModalOpen = true;
   const ov = $('#setOverlay');
   ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  const card = ov.querySelector('.modal');
+  if (card) card.scrollTop = 0;
   ov.classList.add('show');
   syncSettingsModal();
+  syncSettingsDirtyUi();
   setTimeout(() => {
     if (!setModalOpen) return;
     const first = ov.querySelector('.set-head button, button, input, [tabindex]');
     if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
   }, 40);
 }
-function closeSettings() {
+async function closeSettings(force) {
+  if (!setModalOpen) return;
+  if (settingsDirty && force !== true) {
+    const discard = await uiConfirm({
+      title: 'Discard unsaved changes?',
+      body: 'Your edits in Settings have not been saved yet. Close anyway?',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Keep editing',
+      danger: true,
+    });
+    if (!discard) return;
+  }
+  setSettingsDirty(false);
   setModalOpen = false;
   const ov = $('#setOverlay');
   if (!ov) return;
@@ -5428,8 +5714,18 @@ function closeSettings() {
 }
 
 $('#settingsBtn').addEventListener('click', openSettings);
-$('#setCancel').addEventListener('click', closeSettings);
-if ($('#setClose')) $('#setClose').addEventListener('click', closeSettings);
+$('#setCancel').addEventListener('click', () => { closeSettings(); });
+if ($('#setClose')) $('#setClose').addEventListener('click', () => { closeSettings(); });
+const setOverlayEl = $('#setOverlay');
+setOverlayEl.addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (t && t.matches && t.matches(SETTINGS_DIRTY_SELECTOR)) setSettingsDirty(true);
+});
+setOverlayEl.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (t && t.matches && t.matches(SETTINGS_DIRTY_SELECTOR)) setSettingsDirty(true);
+});
+$('#sDownloadDefault').addEventListener('click', () => setSettingsDirty(true));
 $('#setOverlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#setOverlay')) closeSettings(); });
 
 $('#sUpdateCheck').addEventListener('click', () => { checkForUpdates(true); });
@@ -5478,6 +5774,11 @@ $('#sImportInput').addEventListener('change', async (ev) => {
       applyAnimLevel(state && state.settings.animLevel);
       applyTheme(state && state.settings);
       syncSettingsModal();
+      // Apply the imported settings to the rest of the window too (auto-switch
+      // label, chat sort order/collapse, model menu) instead of waiting for the
+      // next server broadcast.
+      render();
+      if (UPDATE_STATE.tried) refreshUpdateUi();
       uiBlip('save');
       toast('Settings imported');
     }
@@ -5494,7 +5795,13 @@ $('#bgDim').addEventListener('input', () => {
 });
 $('#bgDim').addEventListener('change', async () => {
   const v = Number($('#bgDim').value);
-  try { await queueSettings({ themeDim: v }); syncBgControls(); } catch (e) { toast(e.message, true); syncBgControls(); }
+  try { await queueSettings({ themeDim: v }); syncBgControls(); }
+  catch (e) {
+    toast(e.message, true);
+    const s = (state && state.settings) || {};
+    document.documentElement.style.setProperty('--room-dim', String((Number(s.themeDim) || 0) / 100));
+    syncBgControls();
+  }
 });
 $('#bgBlur').addEventListener('input', () => {
   const v = Number($('#bgBlur').value);
@@ -5504,7 +5811,13 @@ $('#bgBlur').addEventListener('input', () => {
 });
 $('#bgBlur').addEventListener('change', async () => {
   const v = Number($('#bgBlur').value);
-  try { await queueSettings({ themeBlur: v }); syncBgControls(); } catch (e) { toast(e.message, true); syncBgControls(); }
+  try { await queueSettings({ themeBlur: v }); syncBgControls(); }
+  catch (e) {
+    toast(e.message, true);
+    const s = (state && state.settings) || {};
+    document.documentElement.style.setProperty('--room-blur', (Number(s.themeBlur) || 0) + 'px');
+    syncBgControls();
+  }
 });
 
 $('#bgColorBtn').addEventListener('click', () => openColorStudio('bg', $('#bgColorBtn')));
@@ -5602,9 +5915,11 @@ $('#saveSettings').addEventListener('click', async () => {
       handoffSaveFile: $('#sHandoffFile').checked,
       downloadDir: $('#sDownloadDir').value,
     });
+    setSettingsDirty(false);
+    syncSettingsModal();
     uiBlip('save');
     toast('Settings saved');
-    closeSettings();
+    closeSettings(true);
   } catch (e) {
     err.textContent = e.message;
     toast(e.message, true);
@@ -5662,12 +5977,14 @@ function setupCustomSelect(root, onChange) {
     list.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
     for (const o of opts) o.classList.toggle('active', o.classList.contains('selected'));
+    if (root.closest('#modelMenu') && window._placeModelMenu) requestAnimationFrame(window._placeModelMenu);
   };
   const closeList = (focusTrigger) => {
     if (!isOpen()) return;
     list.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     for (const o of opts) o.classList.remove('active');
+    if (root.closest('#modelMenu') && window._placeModelMenu) requestAnimationFrame(window._placeModelMenu);
     if (focusTrigger) trigger.focus();
   };
   const choose = (opt) => {
@@ -5742,13 +6059,50 @@ function syncModelControls() {
 }
 
 setupCustomSelect($('#modelSelect'), async () => {
-  try { await queueSettings({ modelPreference: $('#modelSelect').dataset.value }); }
-  catch (e) { toast(e.message, true); syncModelControls(); }
+  // Apply the choice locally first so the next SSE frame cannot snap the
+  // label back to the old value while the save request is in flight.
+  const prev = state && state.settings ? state.settings.modelPreference : 'default';
+  const val = $('#modelSelect').dataset.value;
+  if (state && state.settings) state.settings.modelPreference = val;
+  syncModelControls();
+  try { await queueSettings({ modelPreference: val }); }
+  catch (e) { if (state && state.settings) state.settings.modelPreference = prev; toast(e.message, true); syncModelControls(); }
 });
 setupCustomSelect($('#effortSelect'), async () => {
-  try { await queueSettings({ effortPreference: $('#effortSelect').dataset.value }); }
-  catch (e) { toast(e.message, true); syncModelControls(); }
+  const prev = state && state.settings ? state.settings.effortPreference : 'default';
+  const val = $('#effortSelect').dataset.value;
+  if (state && state.settings) state.settings.effortPreference = val;
+  syncModelControls();
+  try { await queueSettings({ effortPreference: val }); }
+  catch (e) { if (state && state.settings) state.settings.effortPreference = prev; toast(e.message, true); syncModelControls(); }
 });
+
+// Anchor the composer menu to the viewport edge nearest the trigger. When it
+// opens above the trigger we pin its BOTTOM (not its top), so expanding the
+// Model/Effort list grows upward instead of pushing options off-screen.
+window._placeModelMenu = function placeModelMenu() {
+  const menu = document.getElementById('modelMenu');
+  const btn = document.getElementById('modelBtn');
+  if (!menu || menu.hidden || !btn) return;
+  const r = btn.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const mw = Math.min(300, vw - 16);
+  menu.style.position = 'fixed';
+  menu.style.width = mw + 'px';
+  menu.style.right = 'auto';
+  menu.style.left = Math.max(8, Math.min(vw - mw - 8, r.right - mw)) + 'px';
+  const spaceBelow = vh - r.bottom - 18;
+  const spaceAbove = r.top - 18;
+  if (spaceBelow >= 230 || spaceBelow >= spaceAbove) {
+    menu.style.top = (r.bottom + 10) + 'px';
+    menu.style.bottom = 'auto';
+    menu.style.maxHeight = Math.max(120, spaceBelow) + 'px';
+  } else {
+    menu.style.top = 'auto';
+    menu.style.bottom = (vh - r.top + 10) + 'px';
+    menu.style.maxHeight = Math.max(120, spaceAbove) + 'px';
+  }
+};
 
 $('#modelBtn').addEventListener('click', (ev) => {
   ev.stopPropagation();
@@ -5757,34 +6111,31 @@ $('#modelBtn').addEventListener('click', (ev) => {
   const willOpen = menu.hidden;
   closeModelMenu();
   if (!willOpen) return;
-  // Anchor to <body> so backdrop-filter/overflow ancestors cannot trap or clip it,
-  // then place it above the trigger (or clamp it inside the viewport if space is tight).
+  // Anchor to <body> so backdrop-filter/overflow ancestors cannot trap or clip it.
   document.body.appendChild(menu);
   menu.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
-  const r = btn.getBoundingClientRect();
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const mw = Math.min(300, vw - 16);
-  menu.style.position = 'fixed';
-  menu.style.width = mw + 'px';
-  menu.style.right = 'auto';
-  menu.style.bottom = 'auto';
-  menu.style.left = Math.max(8, Math.min(vw - mw - 8, r.right - mw)) + 'px';
-  const below = vh - r.bottom - 14;
-  const above = r.top - 14;
-  const useBelow = above < 210 && below > above;
-  const room = Math.max(150, useBelow ? below : above);
-  menu.style.maxHeight = Math.min(vh - 16, room + 14) + 'px';
-  const mh = menu.offsetHeight;
-  let top = useBelow ? (r.bottom + 10) : (r.top - 12 - mh);
-  top = Math.max(8, Math.min(vh - mh - 8, top));
-  menu.style.top = top + 'px';
-  menu.style.bottom = 'auto';
+  window._placeModelMenu();
+  requestAnimationFrame(() => {
+    window._placeModelMenu();
+    // Move keyboard focus into the dialog so Tab reaches its controls instead
+    // of walking the whole page first (the menu is portalled to <body>).
+    const first = menu.querySelector('button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+  });
 });
 $('#modelClose').addEventListener('click', (ev) => { ev.stopPropagation(); closeModelMenu(true); });
 $('#modelMenu').addEventListener('click', (ev) => ev.stopPropagation());
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.model-control') && !e.target.closest('#modelMenu')) closeModelMenu();
+});
+// Tabbing (or clicking) out of the non-modal menu closes it so focus never
+// wanders behind an open dialog.
+document.addEventListener('focusin', (e) => {
+  const m = $('#modelMenu');
+  if (!m || m.hidden) return;
+  if (e.target.closest && (e.target.closest('#modelMenu') || e.target.closest('.model-control'))) return;
+  closeModelMenu();
 });
 window.addEventListener('resize', () => { const m = $('#modelMenu'); if (m && !m.hidden) closeModelMenu(); });
 
@@ -5800,6 +6151,7 @@ function trapModalTab(ev) {
   else {
     const open = document.querySelectorAll('.overlay.show');
     if (open.length) root = open[open.length - 1];
+    else if (drawerOpen) root = $('#logDrawer');
   }
   if (!root) return;
   const sel = 'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -5965,6 +6317,7 @@ function showNotice(n, opts) {
   const rail = $('#noticeRail');
   if (!rail || !n) return;
   const o = opts || {};
+  announce((n.title || 'Claude Auto Switcher') + (n.body ? '. ' + n.body : ''));
   rail.className = 'notice-rail ' + (n.kind || 'info');
   const ico = $('#noticeIco');
   if (ico) ico.innerHTML = NOTICE_ICONS[n.kind] || NOTICE_ICONS.switched;
@@ -5979,6 +6332,16 @@ function showNotice(n, opts) {
   if (o.desktop) desktopNotify(n);
 }
 
+/** Announce text to screen readers through an always-rendered live region. */
+function announce(text) {
+  const el = $('#srLive');
+  if (!el) return;
+  try {
+    el.textContent = '';
+    setTimeout(() => { el.textContent = String(text || ''); }, 30);
+  } catch (e) { /* ignore */ }
+}
+
 function handleNotice(s, isFirst) {
   const n = s && s.notice;
   if (!n || !n.id) return;
@@ -5987,6 +6350,8 @@ function handleNotice(s, isFirst) {
     if (Date.now() - (n.at || 0) < 45000) showNotice(n, { sound: false, desktop: false });
     return;
   }
+  // The server restarted and its notice sequence started over.
+  if (n.id < seenNoticeId) seenNoticeId = 0;
   if (n.id <= seenNoticeId) return;
   seenNoticeId = n.id;
   showNotice(n, { sound: true, desktop: true });
@@ -6046,11 +6411,13 @@ function updateLoadingUi(s) {
 // ---------------- events / boot
 
 function onState(s) {
+  // Ignore malformed payloads (e.g. an error object from a proxy or startup
+  // race) so one bad frame cannot poison the whole UI.
+  if (!s || typeof s !== 'object' || !s.settings) return;
   const first = !firstStateSeen;
   firstStateSeen = true;
   state = s;
-  // Keep the live widget from overwriting what the user is typing in the sidebar search.
-  render();
+  try { render(); } catch (e) { console.error('render failed', e); }
   updateLoadingUi(s);
   handleNotice(s, first);
   const lt = s && s.lastTurn;
@@ -6058,12 +6425,15 @@ function onState(s) {
     const key = [lt.kind, lt.at, lt.accountId].join('|');
     if (key !== seenTurnKey) {
       seenTurnKey = key;
-      if (!first) playDoneSound();
+      // Only chime/announce when the user is not already looking at the reply.
+      if (!first && (!document.hasFocus() || document.hidden)) playDoneSound();
     }
   }
-  if (!firstRunShown && state && state.accounts && state.accounts.length === 0 && !accModalOpen) {
+  if (!firstRunShown) {
     firstRunShown = true;
-    openAccModal(null);
+    // Only auto-open the first-run dialog on the very first state, never later
+    // when the account count happens to reach zero after the user removed one.
+    if (first && state.accounts && state.accounts.length === 0 && !accModalOpen) openAccModal(null);
   }
   if (!UPDATE_STATE.tried && s && s.settings && s.settings.updateCheck !== false) {
     UPDATE_STATE.tried = true;
@@ -6073,19 +6443,25 @@ function onState(s) {
 }
 
 function render() {
-  if (!state) return;
-  applyAnimLevel(state.settings.animLevel);
-  maybeApplyTheme(state.settings);
-  if (setModalOpen) syncBgControls();
-  syncModelControls();
-  renderHistory();
-  renderAccounts();
-  renderChrome();
-  renderConversation();
+  if (!state || typeof state !== 'object' || !state.settings) return;
+  const st = state.settings;
+  // Each section renders independently: a bad field in one (e.g. a malformed
+  // history entry) must not freeze the rest of the window.
+  const safe = (fn) => { try { fn(); } catch (e) { console.error('render step failed', e); } };
+  safe(() => applyAnimLevel(st.animLevel));
+  safe(() => maybeApplyTheme(st));
+  mirrorFirstPaint();
+  if (setModalOpen) safe(syncBgControls);
+  safe(syncModelControls);
+  safe(renderHistory);
+  safe(renderAccounts);
+  safe(renderChrome);
+  safe(renderConversation);
   const auto = $('#autoToggle');
-  if (document.activeElement !== auto) auto.checked = !!state.settings.autoSwitch;
-  $('#autoState').textContent = state.settings.autoSwitch ? 'On' : 'Off';
-  if (drawerOpen) renderLogs();
+  if (auto && document.activeElement !== auto) auto.checked = !!st.autoSwitch;
+  const autoState = $('#autoState');
+  if (autoState) autoState.textContent = st.autoSwitch ? 'On' : 'Off';
+  if (drawerOpen) safe(renderLogs);
 }
 
 let sse = null;
@@ -6167,8 +6543,12 @@ setInterval(() => {
 
 // ---------------- custom confirm + control polish ----------------
 
+// Only one confirm dialog can be open at a time. A second call resolves the
+// previous promise with false so its click listeners can never collide.
+let confirmActiveFinish = null;
 function uiConfirm(opts) {
   opts = opts || {};
+  if (confirmActiveFinish) { try { confirmActiveFinish(false); } catch (e) { /* ignore */ } }
   return new Promise((resolve) => {
     const ov = $('#confirmOverlay');
     const card = $('#confirmCard');
@@ -6195,8 +6575,10 @@ function uiConfirm(opts) {
       ok.removeEventListener('click', onOk);
       cancel.removeEventListener('click', onCancel);
       if (opener && opener.isConnected) { try { opener.focus(); } catch (e) {} }
+      if (confirmActiveFinish === finish) confirmActiveFinish = null;
       resolve(val);
     };
+    confirmActiveFinish = finish;
     const onOk = () => finish(true);
     const onCancel = () => finish(false);
     const onBack = (ev) => { if (ev.target === ov) finish(false); };
@@ -6347,12 +6729,12 @@ function setupNumberSteppers() {
   if (!fine) return;
   const SEL = 'button, a.btn, .nav-row, .newchat, .sugg, .swatch, .cs-trigger, .cs-opt, .acc-main';
   document.addEventListener('pointerdown', (e) => {
-    if (document.documentElement.classList.contains('anim-off')) return;
+    const cl = document.documentElement.classList;
+    if (cl.contains('anim-off') || cl.contains('anim-subtle')) return;
     const host = e.target && e.target.closest ? e.target.closest(SEL) : null;
     if (!host || host.disabled) return;
     const r = host.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
     host.classList.add('rip-host');
     const d = Math.max(r.width, r.height) * 1.1;
     const s = document.createElement('span');
@@ -6361,14 +6743,19 @@ function setupNumberSteppers() {
     s.style.left = Math.round(e.clientX - r.left - d / 2) + 'px';
     s.style.top = Math.round(e.clientY - r.top - d / 2) + 'px';
     host.appendChild(s);
-    setTimeout(() => { try { s.remove(); } catch (err) {} }, 620);
+    setTimeout(() => {
+      try { s.remove(); } catch (err) {}
+      // Only keep the clipping class while a ripple is actually inside, so
+      // focus rings and badges on the control are never permanently clipped.
+      try { if (!host.querySelector('.rip')) host.classList.remove('rip-host'); } catch (err) {}
+    }, 620);
   }, true);
 })();
 
 setupNumberSteppers();
 $('#brandMark').innerHTML = LOGO_SVG;
 $('#greetLogo').innerHTML = LOGO_SVG;
-fetch('/api/state').then((r) => r.json()).then(onState).catch(() => {});
+fetch('/api/state').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) onState(j); }).catch(() => {});
 connect();
 $('#input').focus();
 </script>

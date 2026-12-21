@@ -423,7 +423,7 @@ async function runScenario(name, opts) {
       check('files re-uploaded: pending file first, then earlier file', Array.isArray(send.files) && send.files.join(',') === 'draft.txt,essay-notes.txt', send.files);
       const uIdx = msgs.findIndex((m) => m.role === 'user' && m.text === 'Now make the intro shorter.');
       check('pending user message kept in conversation before the reply', uIdx >= 0 && uIdx < replyIdx, { uIdx, replyIdx });
-      check('switch note says the pending message carries over', msgs.some((m) => m.role === 'system' && /Switched to Backup/.test(m.text) && /carries over with your next message/.test(m.text)), msgs.filter((m) => m.role === 'system'));
+      check('switch note says the pending message will be sent', msgs.some((m) => m.role === 'system' && /Switched to Backup/.test(m.text) && /waiting message will be sent automatically/.test(m.text)), msgs.filter((m) => m.role === 'system'));
     } else {
       check('idle handoff uses the "no pending request" prompt', sent.indexOf('There is no pending request yet') >= 0, sent.slice(-300));
       const noteIdx = msgs.findIndex((m) => m.role === 'system' && /Conversation carried over to Backup in a fresh chat/.test(m.text));

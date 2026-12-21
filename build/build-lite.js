@@ -14,9 +14,11 @@ const { signExe } = require('./sign');
 
 const root = path.join(__dirname, '..');
 const buildDir = __dirname;
+// Single source of truth for the release version.
+const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const outDir = process.env.BUILD_OUT_DIR ? path.resolve(process.env.BUILD_OUT_DIR) : path.join(root, 'dist', 'lite');
 const downloadsDir = process.env.DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
-const ZIP_NAME = 'Claude-Auto-Switcher-2.0.12-win-x64-lite.zip';
+const ZIP_NAME = `Claude-Auto-Switcher-${VERSION}-win-x64-lite.zip`;
 const EXE_NAME = 'Claude Auto Switcher.exe';
 const CSC_CANDIDATES = [
   process.env.CSC_PATH,

@@ -28,7 +28,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude-Auto-Switcher-2.0.12-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude-Auto-Switcher-2.0.13-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -89,7 +89,7 @@ node test\installer-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.12-win-x64.zip`.
+Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.13-win-x64.zip`.
 
 Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 

@@ -30,7 +30,7 @@ for (const marker of [
   'Start-CasAnimation', 'Stop-CasAnimation', 'Show-CasPanel', 'Show-CasChecklist', 'Show-CasReady',
   'Invoke-CasCelebration', 'Draw-CasSky', 'Draw-CasFloor', 'Render-CasCube', 'Draw-CasProgress',
   'Show-CasWarp', 'Draw-CasWarp', 'CasFlash', '$script:CasNoAnim = [bool]$NoAnim',
-  '[switch]$NoAnim', 'IsOutputRedirected', 'NO_COLOR', 'CAS_NO_ANIM', 'Stop-CasAnimation; throw',
+  '[switch]$NoAnim', 'IsOutputRedirected', 'NO_COLOR', 'CAS_NO_ANIM', 'Get-Command Stop-CasAnimation',
 ]) {
   check('install.ps1 contains ' + marker, text.includes(marker));
 }
@@ -42,7 +42,15 @@ check('install.ps1 has no leftover chunk markers', !text.includes('@@CHUNK'));
   check('installer does not close the app before downloading', !text.includes('Stop any running copy'));
   check('installer retries and resumes interrupted downloads', text.includes('$dlAttempts = 3') && text.includes('$req.AddRange($have)') && text.includes('[System.IO.FileMode]::Append'));
   check('installer verifies the published SHA-256 checksum when present', text.includes(".sha256") && text.includes('SHA-256 checksum'));
+  check('installer checksum fetch fails closed', text.includes('Could not verify the published SHA-256 checksum'));
   check('plain progress prints percent and ETA when size is known', text.includes('100.0 * $bytesDone') && text.includes('"  eta "'));
+  check('installer aborts a stalled download and resumes', text.includes('stalled for 90 seconds') && text.includes('$req.Abort()') && text.includes('$lastByteMs'));
+  check('installer validates the resumed range offset', text.includes("^bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)\\s*$") && text.includes('$crStart -ne $have'));
+  check('installer treats HTTP 416 as an already-complete file', text.includes('StatusCode -eq 416'));
+  check('installer swaps the exe atomically with rollback', text.includes("$dstExe + '.new'") && text.includes("$dstExe + '.old'") && text.includes('The previous version was kept'));
+  check('installer only selects assets for the release tag', text.includes('$verTag') && text.includes('*$verTag*'));
+  check('installer Downloads copy is written atomically', text.includes("$downloadsCopy + '.new'"));
+  check('installer does not let README or colour output abort the install', text.includes('README.txt was not updated') && text.includes('function Write-CasLine'));
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cas-installer-check-'));
