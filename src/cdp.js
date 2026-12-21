@@ -322,10 +322,23 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
  * Make sure a Chrome for this profile is running and return its debugging port.
  * Reuses a browser that is already running with this exact profile dir.
  */
+const ENSURE_INFLIGHT = new Map(); // profileDir -> Promise<port>
+
 async function ensureBrowser(profileDir, preferredPort, startUrl, opts = {}) {
   const existing = await livePort(profileDir);
   if (existing) return existing;
-  return launchProfile(profileDir, preferredPort, startUrl, opts);
+  // Two callers asking for the same profile at once (boot + a click, say) must
+  // share one launch; a second Chrome would bounce off the profile lock.
+  const key = path.resolve(profileDir).toLowerCase();
+  const inflight = ENSURE_INFLIGHT.get(key);
+  if (inflight) return inflight;
+  const p = launchProfile(profileDir, preferredPort, startUrl, opts);
+  ENSURE_INFLIGHT.set(key, p);
+  try {
+    return await p;
+  } finally {
+    if (ENSURE_INFLIGHT.get(key) === p) ENSURE_INFLIGHT.delete(key);
+  }
 }
 
 /** How the browser currently running for a profile was opened ('hidden'/'visible'), or ''. */

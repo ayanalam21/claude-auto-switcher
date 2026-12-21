@@ -304,7 +304,14 @@ async function runScenario(name, opts) {
     sseReq.on('error', () => {});
 
     const state = () => fetch(BASE + '/api/state').then((r) => r.json());
-    const portA = await cdp.ensureBrowser(profileA, null, mockUrl, { hidden: true });
+    // The app launches and watches account A's background browser during boot.
+    // Wait for that browser instead of starting a competing one for the same
+    // profile (a second launch bounces off the profile lock on slow runners).
+    let portA = null;
+    await waitFor(async () => {
+      portA = await cdp.livePort(profileA);
+      return portA || false;
+    }, 45000, 'account A background browser');
     await waitFor(async () => {
       const pages = await cdp.listPages(portA);
       const t = pages.find((p) => String(p.url || '').indexOf(origin) === 0);
@@ -313,7 +320,8 @@ async function runScenario(name, opts) {
         return await cdp.evalInPage(portA, t, 'JSON.stringify({ ready: !!document.querySelector(".ProseMirror"), path: location.pathname })');
       } catch { return false; }
     }, 30000, 'account A mock page ready');
-    await sleep(300);
+    // Give the app's first watch tick a moment to attach to the same page.
+    await sleep(1500);
 
     // Exhaust account A (the limit notice shows up on its page).
     const injected = await addLimitDialog(portA, origin);
