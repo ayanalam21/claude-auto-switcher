@@ -1938,11 +1938,8 @@ try {
 
 if (-not $script:CasAnim) { Write-Host "Latest version: $($release.tag_name)  ->  $($asset.name)" }
 
-# 2. Stop any running copy so the exe can be replaced.
-Get-Process -Name 'Claude Auto Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Milliseconds 600
-
-# 3. Download with the animated scene.
+# 2. Download with the animated scene. The running copy is left alone until the
+#    new build is safely on disk, so a failed download never closes the app.
 $tmp = Join-Path $env:TEMP ('cas-install-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $zip = Join-Path $tmp 'release.zip'
@@ -2129,6 +2126,13 @@ try {
   $installDir = Join-Path $env:LOCALAPPDATA 'ClaudeSwitcher\app'
   New-Item -ItemType Directory -Force -Path $installDir | Out-Null
   $dstExe = Join-Path $installDir 'Claude Auto Switcher.exe'
+
+  # Close the running copy only now that the new build is downloaded and
+  # unpacked, then replace it (retrying briefly while Windows releases the exe).
+  if ($startedCheck) { Update-CasChecklist -Note 'Closing the running app and replacing it...' -Force }
+  else { Write-Host 'Closing the running app...' }
+  Get-Process -Name 'Claude Auto Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Milliseconds 600
 
   $copied = $false
   for ($i = 0; $i -lt 6 -and -not $copied; $i++) {
