@@ -1,0 +1,4 @@
+# The installer is fetched and run as plain text (irm ... | iex), so it must
+# always be checked out with LF line endings even on Windows (core.autocrlf).
+install.ps1 text eol=lf
+*.ps1 text eol=lf
