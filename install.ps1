@@ -61,7 +61,10 @@ $script:CasHeight   = 0
 $script:CasFrame    = 0
 $script:CasTitle    = 'Claude Auto Switcher'
 $script:CasVersion  = ''
-$script:CasNoAnim   = $false
+$script:CasNoAnim   = [bool]$NoAnim
+$script:CasFlash    = 0
+$script:CasWarpWord = ''
+$script:CasWarpFrames = 20
 $script:CasMode     = 'load'
 $script:CasBurstPos = @()
 $script:CasCeleFrame = 0
@@ -281,6 +284,19 @@ function Initialize-CasEngine {
     R = @('11110', '10001', '11110', '10100', '10011')
     A = @('01110', '10001', '11111', '10001', '10001')
     Y = @('10001', '10001', '01110', '00100', '00100')
+    B = @('11110', '10001', '11110', '10001', '11110')
+    T = @('11111', '00100', '00100', '00100', '00100')
+    S = @('01111', '10000', '01110', '00001', '11110')
+    W = @('10001', '10001', '10101', '11011', '10001')
+    I = @('11111', '00100', '00100', '00100', '11111')
+    C = @('01111', '10000', '10000', '10000', '01111')
+    H = @('10001', '10001', '11111', '10001', '10001')
+    L = @('10000', '10000', '10000', '10000', '11111')
+    U = @('10001', '10001', '10001', '10001', '01110')
+    G = @('01110', '10001', '10000', '10011', '01110')
+    F = @('11111', '10000', '11110', '10000', '10000')
+    K = @('10001', '10010', '11100', '10010', '10001')
+    P = @('11110', '10001', '11110', '10000', '10000')
   }
 }
 
@@ -418,12 +434,14 @@ function Blit-CasGrid {
   $defaultFg = Cas-Pack 208 218 246
   $celebrating = ($script:CasMode -eq 'celebrate')
   $t = $script:CasFrame * 0.045
+  $flash = $script:CasFlash
   for ($y = 0; $y -lt $h; $y++) {
     $v = $y / [double][Math]::Max(1, $h - 1)
     $br = [int](7 + 9 * $v + 5 * [Math]::Sin($v * 3.4 + $t))
     $bg = [int](11 + 12 * $v + 4 * [Math]::Sin($v * 2.6 + $t * 0.7 + 1.2))
     $bb = [int](27 + 22 * $v + 10 * [Math]::Sin($v * 4.0 - $t * 0.8 + 0.6))
     if ($celebrating) { $br += 6; $bg += 4; $bb += 3 }
+    if ($flash -gt 0) { $br += 18 * $flash; $bg += 16 * $flash; $bb += 14 * $flash }
     if ($br -lt 2) { $br = 2 }
     [void]$sb.Append($esc + '[48;2;' + $br + ';' + $bg + ';' + $bb + 'm')
     $base = $y * $w
@@ -442,6 +460,7 @@ function Blit-CasGrid {
   [void]$sb.Append($esc + '[0m' + $esc + '[?25l' + $esc + '[?2026l')
   [Console]::Out.Write($sb.ToString())
   [Console]::Out.Flush()
+  if ($script:CasFlash -gt 0) { $script:CasFlash-- }
 }
 
 function Initialize-CasStars {
@@ -517,6 +536,7 @@ function Draw-CasMeteor {
 }
 
 function Draw-CasSky {
+  param([switch]$NoSun)
   $w = $script:CasWidth; $h = $script:CasHeight
   $f = $script:CasFrame
   $ch = $script:CasCh; $col = $script:CasCol; $zero = $script:CasZero
@@ -524,6 +544,33 @@ function Draw-CasSky {
   $bot = $script:CasRowBar - 2
   if ($bot -lt $top) { $bot = $top }
   $span = $bot - $top + 1
+  # Synthwave sun sitting on the horizon: gradient disc with scanline bands.
+  # (Skipped during warp interludes so the big lettering stays crisp.)
+  if (-not $NoSun -and $w -ge 60 -and $h -ge 20) {
+    $hy = [int]($script:CasCy + $script:CasSize * 1.25)
+    if ($hy -gt $bot) { $hy = $bot }
+    $sr = [Math]::Max(7, [Math]::Min(9, [int]($w * 0.075)))
+    $baseY = $hy - 1
+    $scy = $baseY - $sr
+    $sunCx = [int][Math]::Floor($w / 2)
+    for ($sy = $scy - $sr; $sy -le $baseY; $sy++) {
+      if ($sy -lt $top -or $sy -gt $bot) { continue }
+      $dy = ($sy - $scy) / [double][Math]::Max(1, $sr)
+      if ($dy -lt -1) { continue }
+      $spanX = [int]($sr * 1.75 * [Math]::Sqrt([Math]::Max(0.0, 1 - $dy * $dy)))
+      for ($sx = $sunCx - $spanX; $sx -le $sunCx + $spanX; $sx++) {
+        if ($sx -lt 1 -or $sx -ge $w - 1) { continue }
+        $idx = $sy * $w + $sx
+        if ($ch[$idx] -ne $zero) { continue }
+        $band = ($sy - ($scy - $sr)) % 3
+        if ($band -eq 2 -and $sy -gt $scy) { continue }
+        $k = [Math]::Max(0.0, 1.0 - [Math]::Abs($dy) * 0.72)
+        $rr = [int](255 * $k); $gg = [int](168 * $k + 30); $bb = [int](120 * $k + 50)
+        $ch[$idx] = $script:CasFull
+        $col[$idx] = (($rr -shl 16) -bor ($gg -shl 8) -bor $bb)
+      }
+    }
+  }
   # Twinkling parallax starfield (three depth layers drifting sideways).
   foreach ($st in $script:CasStars) {
     $y = $st.Y
@@ -575,7 +622,11 @@ function Draw-CasFloor {
   $f = $script:CasFrame
   $hy = [int]($script:CasCy + $script:CasSize * 1.25)
   $by = $script:CasRowBar - 2
-  if ($by - $hy -lt 3) { return }
+  if ($by - $hy -lt 3) {
+    # Short terminals: lift the horizon a little so the synthwave floor still shows.
+    $hy = [Math]::Max($script:CasRowH2 + 2, $by - 3)
+  }
+  if ($by - $hy -lt 1) { return }
   $ch = $script:CasCh; $col = $script:CasCol; $zero = $script:CasZero
   $cx = [int][Math]::Floor($w / 2)
   $floorH = $by - $hy
@@ -1196,9 +1247,10 @@ function Initialize-CasCelebration {
     $seed = (($seed * 1103515245) + 12345) % 2147483647
     $x = $seed % [Math]::Max(1, $w)
     $seed = (($seed * 1103515245) + 12345) % 2147483647
-    $y = -10 + ($seed % 22)
+    # Spawn across the whole sky (a few just above it) so confetti is visible immediately.
+    $y = ($top - 6) + ($seed % [Math]::Max(8, ($bot - $top + 8)))
     $seed = (($seed * 1103515245) + 12345) % 2147483647
-    $vy = 0.16 + ($seed % 100) / 100.0 * 0.32
+    $vy = 0.22 + ($seed % 100) / 100.0 * 0.4
     $seed = (($seed * 1103515245) + 12345) % 2147483647
     $amp = 1.0 + ($seed % 25) / 10.0
     $seed = (($seed * 1103515245) + 12345) % 2147483647
@@ -1329,6 +1381,108 @@ function Draw-CasChrome {
   Draw-CasProgress @dp
 }
 
+function Show-CasWarp {
+  # Short hyperspace transition played between installer scenes.
+  param([int]$Frames = 20, [string]$Word = 'LAUNCH', [string]$Stage = '')
+  if (-not $script:CasAnim) { return }
+  try {
+    $script:CasMode = 'warp'
+    $script:CasWarpWord = $Word
+    $script:CasWarpFrames = [Math]::Max(10, $Frames)
+    $script:CasFrame = 0
+    for ($i = 0; $i -lt $script:CasWarpFrames; $i++) {
+      Show-CasPanel -Stage $Stage
+      [System.Threading.Thread]::Sleep(34)
+    }
+    $script:CasMode = 'load'
+    $script:CasFrame = 0
+    $script:CasFlash = 2
+  } catch {}
+}
+
+function Draw-CasWarp {
+  # Hyperspace interlude played between installer stages: tunnel rings, light
+  # streaks and the cube punching through the middle.
+  param([int]$T, [int]$Frames, [string]$Word = 'LAUNCH')
+  $w = $script:CasWidth; $h = $script:CasHeight
+  $ch = $script:CasCh; $col = $script:CasCol; $zero = $script:CasZero
+  $cx = [int][Math]::Floor($w / 2); $cy = $script:CasCy
+  $top = $script:CasRowH2 + 1
+  $bot = $script:CasRowBar - 2
+  if ($bot -lt $top) { return }
+  # Radial light streaks rushing outward from the vanishing point. They fan
+  # out wide so they blur past the cube instead of hiding behind it.
+  $rays = 40
+  for ($i = 0; $i -lt $rays; $i++) {
+    $a = $i * 6.2831853 / $rays + $T * 0.05
+    $p = (($T * 0.15 + ($i % 9) / 9.0) % 1.0)
+    $r0 = 3.0 + $p * ($w * 0.72)
+    $len = 2 + [int]($p * 12)
+    $dim = 0.25 + 0.75 * (1.0 - $p)
+    $rr0 = [int](120 * $dim + 40); $gg0 = [int](190 * $dim + 30); $bb0 = [int](255 * $dim)
+    $rch = [char]':'
+    if ($p -lt 0.45) { $rch = [char]'|' } elseif ($p -lt 0.75) { $rch = [char]':' }
+    for ($k = 0; $k -lt $len; $k++) {
+      $rr = $r0 - $k
+      if ($rr -lt 1) { continue }
+      $x = [int][Math]::Round($cx + [Math]::Cos($a) * $rr * 1.65)
+      $y = [int][Math]::Round($cy + [Math]::Sin($a) * $rr * 0.86)
+      if ($x -lt 1 -or $x -ge ($w - 1) -or $y -lt $top -or $y -gt $bot) { continue }
+      $idx = $y * $w + $x
+      if ($ch[$idx] -ne $zero) { continue }
+      $ch[$idx] = $rch
+      $col[$idx] = (Cas-Pack $rr0 $gg0 $bb0)
+    }
+  }
+  # Tunnel rings (ellipses), each ring sliding outward and fading.
+  for ($r = 0; $r -lt 6; $r++) {
+    $p = (($T * 0.16 + $r / 6.0) % 1.0)
+    $rx = 3.0 + $p * ($w * 0.56)
+    $ry = 1.4 + $p * ($h * 0.44)
+    $seg = 64
+    $fade = 0.95 - $p * 0.72
+    $br = [int](255 * $fade); $gg = [int](150 * $fade + 40); $bb = [int](255 * $fade)
+    $gch = [char]':'
+    if ($p -lt 0.4) { $gch = [char]'*' } elseif ($p -lt 0.72) { $gch = [char]'+' }
+    for ($s = 0; $s -lt $seg; $s++) {
+      if ((($s + $r) % 3) -eq 0) { continue }
+      $a = $s * 6.2831853 / $seg
+      $x = [int][Math]::Round($cx + [Math]::Cos($a) * $rx)
+      $y = [int][Math]::Round($cy + [Math]::Sin($a) * $ry)
+      if ($x -lt 1 -or $x -ge ($w - 1) -or $y -lt $top -or $y -gt $bot) { continue }
+      $idx = $y * $w + $x
+      if ($ch[$idx] -ne $zero) { continue }
+      $ch[$idx] = $gch
+      $col[$idx] = (Cas-Pack $br $gg $bb)
+    }
+  }
+  # The cube rushes at the camera for the first half, growing fast and
+  # spinning; then it clears the frame so the big stage word can assemble
+  # cleanly in the middle of the tunnel.
+  if ($T -lt 8) {
+    $zoom = 0.24 + ($T / 8.0) * 0.78
+    $pulse = 1.0 + 0.1 * [Math]::Sin($T * 0.9)
+    Render-CasCube -Cx $cx -Cy $cy -Size ($script:CasSize * 0.98 * $zoom * $pulse) -Ax (0.42 + 0.24 * [Math]::Sin($T * 0.35)) -Ay ($T * 0.46) -Fade 1.0
+  }
+  # Heading + progress dots.
+  $label = 'JUMPING'
+  if ($Word -eq 'HANDOFF') { $label = 'HANDING OFF' }
+  elseif ($Word -eq 'DOWNLOAD') { $label = 'DOWNLOADING' }
+  elseif ($Word -eq 'INSTALL') { $label = 'INSTALLING' }
+  elseif ($Word -eq 'READY') { $label = 'FINISHING' }
+  $sub = $label + '  ' + ([string]::new([char]'.', 1 + ($T % 3)))
+  $sx = [int][Math]::Floor(($w - $sub.Length) / 2)
+  Draw-CasText -X $sx -Y $script:CasRowBar -Text $sub -Rgb (Cas-Pack 170 210 255)
+  if ($T -ge 5) {
+    $cw = 2
+    $need = $Word.Length * 5 * $cw + ($Word.Length - 1) * 2
+    if ($need -gt ($w - 4)) { $cw = 1 }
+    # Ramp the reveal speed so every letter has finished assembling by T=12.
+    Draw-CasBlockWord -Word $Word -CellW $cw -AgeFrames (($T - 5) * 1.8) -StepFrames 1 -Frame $T -Shadow
+  }
+  if ($T -ge ($Frames - 2)) { $script:CasFlash = 2 }
+}
+
 function Show-CasPanel {
   param(
     [double]$Progress = 0, [long]$Done = 0, [long]$Total = -1, [double]$Elapsed = 0,
@@ -1346,6 +1500,13 @@ function Show-CasPanel {
     $celebrating = ($mode -eq 'celebrate' -or $mode -eq 'ready')
     $celeF = $script:CasCeleFrame
     $cx = [int][Math]::Floor($w / 2); $cy = $script:CasCy; $size = $script:CasSize
+    if ($mode -eq 'warp') {
+      Draw-CasSky -NoSun
+      Draw-CasWarp -T $f -Frames $script:CasWarpFrames -Word $script:CasWarpWord
+      Draw-CasChrome -Title 'HYPERDRIVE' -Progress 0 -Done 0 -Total -1 -Elapsed 0 -Speed 0 -Eta -1 -Stage $Stage -NoProgress -HideStats
+      Blit-CasGrid
+      return
+    }
     Draw-CasSky
     Draw-CasFloor
     if ($celebrating) {
@@ -1373,7 +1534,7 @@ function Show-CasPanel {
           $need = $word.Length * 5 * $cw + ($word.Length - 1) * $(if ($cw -ge 2) { 2 } else { 1 })
           if ($need -gt ($w - 4)) { $cw = 1 }
           Draw-CasBlockWord -Word $word -CellW $cw -AgeFrames $age -StepFrames 3 -Frame $f -Shadow
-          Draw-CasConfetti -T ($age / 24.0)
+          Draw-CasConfetti -T $age
         }
       }
       if ($mode -eq 'celebrate') {
@@ -1490,7 +1651,7 @@ function Start-CasAnimation {
     $script:CasMileFrame = -1
     Register-CasCancelGuard
     $script:CasAltUp = $true
-    [Console]::Out.Write($script:CasEsc + '[?1049h' + $script:CasEsc + '[2J' + $script:CasEsc + '[?25l' + $script:CasEsc + '[?7l')
+    [Console]::Out.Write($script:CasEsc + '[?1049h' + $script:CasEsc + '[2J' + $script:CasEsc + '[?25l')
     [Console]::Out.Flush()
     return $true
   } catch {
@@ -1797,6 +1958,7 @@ $script:CasTitle = $asset.name
 $script:CasVersion = $release.tag_name
 $script:CasMode = 'load'
 if ($script:CasAnim) {
+  Show-CasWarp -Frames 14 -Word 'DOWNLOAD' -Stage $stage
   Show-CasPanel -Progress 0 -Done 0 -Total -1 -Elapsed 0 -Speed 0 -Eta -1 -Stage $stage
 }
 $dlErr = $null
@@ -1936,6 +2098,7 @@ try {
   }
 } catch { $startedCheck = $false }
 if ($startedCheck) {
+  Show-CasWarp -Frames 16 -Word 'INSTALL' -Stage 'installing'
   Update-CasChecklist -Note 'Unpacking release package...' -Force
 } else {
   Write-Host 'Unpacking package...'
@@ -2039,7 +2202,9 @@ try {
     } else {
       Update-CasChecklist -Note 'Ready. Claude Auto Switcher is opening...' -Force
       [System.Threading.Thread]::Sleep(200)
-      # READY finale plays in the same alt-screen pass, so the terminal never flickers.
+      # Hyperspace hand-off, then the READY finale in the same alt-screen pass,
+      # so the terminal never flickers.
+      Show-CasWarp -Frames 16 -Word 'READY' -Stage 'ready to chat'
       Show-CasReady -Frames 26
       Stop-CasAnimation
     }

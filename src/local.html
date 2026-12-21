@@ -43,6 +43,10 @@ a{color:inherit;text-decoration:none}
 ::selection{background:rgba(var(--accent-rgb),.35)}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+@supports (-moz-appearance:none){
+  html{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+}
 
 /* ============================== ambient fx ============================== */
 .bg-fx{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
@@ -257,6 +261,8 @@ header{
 }
 .chat-item:hover:not(:disabled){background:rgba(255,255,255,.065);color:var(--ink);transform:translateX(3px)}
 .chat-item:hover:not(:disabled)::before{transform:scaleY(1)}
+.chat-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;background:rgba(255,255,255,.065);color:var(--ink)}
+.chat-item:focus-visible::before{transform:scaleY(1)}
 .chat-item:active:not(:disabled){transform:translateX(3px) scale(.99)}
 .chat-item .ci-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-item .ci-when{font-size:11px;color:var(--faint);flex:none;white-space:nowrap}

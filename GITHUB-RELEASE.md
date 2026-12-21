@@ -53,8 +53,9 @@ Everything is already prepared in this folder:
    Open your repo on GitHub -> **Actions** tab. "Build and Release" runs for ~2–3 minutes and
    builds both exes. When it turns green, the **Releases** page has both zips attached.
 
-   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v2.0.0`
-   -> attach `dist\Claude-Auto-Switcher-2.0.0-win-x64.zip` and the lite zip ->
+   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v2.0.11`
+   -> attach the `Claude-Auto-Switcher-2.0.11-win-x64.zip` (and lite zip) written by
+   `node build\build.js` / `node build\build-lite.js` (in your Downloads folder or `DOWNLOADS_DIR`) ->
    "Publish release". The installer finds the newest release either way.
 
 ## What friends run

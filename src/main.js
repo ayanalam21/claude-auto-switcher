@@ -21,7 +21,7 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
@@ -1043,6 +1043,11 @@ async function primeConversation(accId, deadName, opts) {
       asst.streaming = false;
       asst.text = stream.text || asst.text;
       if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
+      // The handoff prompt already went out on this page, so remember what the
+      // page knows; otherwise the next message would carry the whole transcript
+      // over a second time.
+      runtime.synced = { accountId: cur.Id, count: prior.length + (asst.text ? 1 : 0) };
+      broadcast();
       return;
     }
     conversation.messages.splice(conversation.messages.indexOf(asst), 1);
@@ -1413,7 +1418,7 @@ async function tick() {
 
     // 2. Watch the active account when idle.
     const cur = findAccount(currentId);
-    if (cur && !runtime.generating && !runtime.switching && !runtime.loginFlow[cur.Id]) {
+    if (cur && !runtime.generating && !runtime.switching && !runtime.resetting && !runtime.loginFlow[cur.Id]) {
       try {
         if (cur.Status === 'limited' && settings.autoSwitch && pickNext(new Set([cur.Id]))) {
           // Known to be out of usage from before (e.g. previous session) — move on.
@@ -1785,6 +1790,26 @@ function receiveThemeImage(req, res, url) {
 async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean);
   const method = req.method;
+  // Only this machine's loopback UI may call the API. This blocks DNS
+  // rebinding and cross-site form/fetch requests from random web pages.
+  const hostName = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  if (hostName && hostName !== '127.0.0.1' && hostName !== 'localhost' && hostName !== '::1') {
+    return sendJson(res, 403, { error: 'Forbidden host.' });
+  }
+  if (method !== 'GET' && method !== 'HEAD') {
+    const origin = req.headers.origin;
+    if (origin) {
+      let okOrigin = false;
+      try {
+        const o = new URL(origin);
+        okOrigin = o.protocol === 'http:' && (o.hostname === '127.0.0.1' || o.hostname === 'localhost' || o.hostname === '[::1]');
+      } catch { okOrigin = false; }
+      if (!okOrigin) return sendJson(res, 403, { error: 'Forbidden origin.' });
+    }
+    if (String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
+      return sendJson(res, 403, { error: 'Forbidden origin.' });
+    }
+  }
 
   if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, pid: process.pid });
   if (method === 'GET' && url.pathname === '/api/state') return sendJson(res, 200, publicState());
@@ -1898,6 +1923,7 @@ async function handleApi(req, res, url) {
     // Make this the active chatting account
     if (method === 'POST' && parts[3] === 'use') {
       if (runtime.generating || runtime.switching) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      if (runtime.resetting) return sendJson(res, 409, { error: 'One moment — still opening the chat.' });
       try {
         if (acc.Status === 'expired' || acc.Status === 'login' || runtime.loginFlow[acc.Id]) {
           await startLoginFlow(acc);
@@ -1908,29 +1934,40 @@ async function handleApi(req, res, url) {
           return sendJson(res, 200, { ok: true, already: true });
         }
         const wasCurrent = acc.Id === currentId;
-        const page = await ensureChatPage(acc, { fresh: true });
-        if (!page.ok) {
-          if (page.limited) {
-            markAccountDead(acc, page.detection || { state: 'limited', detail: '', text: '' });
-            try { await shutdownHiddenBrowser(acc); } catch { /* ignore */ }
-            broadcast();
-            return sendJson(res, 409, { error: `${acc.Name} is out of usage right now.` });
-          }
-          if (page.needsLogin) {
-            markAccountDead(acc, { state: 'expired', detail: 'Sign-in required' });
-            await startLoginFlow(acc);
-            return sendJson(res, 200, { ok: true, login: true });
-          }
-          return sendJson(res, 500, { error: page.reason || 'Could not open this account.' });
-        }
-        setCurrent(acc.Id);
-        const msgs = conversation.messages.filter((m) => m.role !== 'system').length;
-        if (!wasCurrent && !pendingUserMessage()) {
-          addSystem(`Now using ${acc.Name}.` + (msgs ? ' Your history carries over with the next message.' : ''));
-        }
+        // Surface the manual switch through the same live switching state the
+        // auto-switcher uses, so the UI shows its switch animation and other
+        // requests wait instead of racing this one.
+        runtime.switching = { from: wasCurrent ? null : currentId, to: acc.Id, stage: 'Opening ' + acc.Name };
         broadcast();
-        maybeRetryTurn().catch(() => {});
-        return sendJson(res, 200, { ok: true });
+        let page;
+        try {
+          page = await ensureChatPage(acc, { fresh: true });
+          if (!page.ok) {
+            if (page.limited) {
+              markAccountDead(acc, page.detection || { state: 'limited', detail: '', text: '' });
+              try { await shutdownHiddenBrowser(acc); } catch { /* ignore */ }
+              return sendJson(res, 409, { error: `${acc.Name} is out of usage right now.` });
+            }
+            if (page.needsLogin) {
+              markAccountDead(acc, { state: 'expired', detail: 'Sign-in required' });
+              runtime.switching = null;
+              broadcast();
+              await startLoginFlow(acc);
+              return sendJson(res, 200, { ok: true, login: true });
+            }
+            return sendJson(res, 500, { error: page.reason || 'Could not open this account.' });
+          }
+          setCurrent(acc.Id);
+          const msgs = conversation.messages.filter((m) => m.role !== 'system').length;
+          if (!wasCurrent && !pendingUserMessage()) {
+            addSystem(`Now using ${acc.Name}.` + (msgs ? ' Your history carries over with the next message.' : ''));
+          }
+          maybeRetryTurn().catch(() => {});
+          return sendJson(res, 200, { ok: true });
+        } finally {
+          if (runtime.switching && runtime.switching.to === acc.Id) runtime.switching = null;
+          broadcast();
+        }
       } catch (e) {
         return sendJson(res, 500, { error: e.message });
       }

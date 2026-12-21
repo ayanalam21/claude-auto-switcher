@@ -63,6 +63,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 ::-webkit-scrollbar-thumb{background:rgba(var(--ov),.12);border-radius:99px;border:2px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-thumb:hover{background:rgba(var(--ov),.2);border:2px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-track{background:transparent}
+@supports (-moz-appearance:none){
+  html{scrollbar-width:thin;scrollbar-color:rgba(var(--ov),.22) transparent}
+}
 
 /* ============================== room / background ============================== */
 #room{
@@ -259,6 +262,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   background:var(--paper-solid);border:1px solid rgba(var(--ov),.11);border-radius:14px;
   box-shadow:var(--shadow);padding:6px;
 }
+.acc-pop[hidden]{display:none}
 .acc-pop-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;
   padding:5px 3px 5px 9px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--faint);
@@ -362,7 +366,7 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
 .plan-pill .spin{width:11px;height:11px}
 .top-right{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .top-load{
-  height:2px;flex:none;width:100%;
+  position:absolute;left:0;right:0;top:52px;height:2px;z-index:6;pointer-events:none;
   background:linear-gradient(90deg,rgba(var(--accent-rgb),0) 0%,var(--accent) 50%,rgba(var(--accent-rgb),0) 100%);
   background-size:45% 100%;background-repeat:no-repeat;
   animation:slide 1.05s linear infinite;
@@ -498,6 +502,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 }
 .reply-dl:hover{background:rgba(var(--ov),.07);color:var(--ink)}
 .reply-dl svg{width:12px;height:12px;display:block}
+.md a:focus-visible,.att-file:focus-visible,.att-img:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 
 /* attachments in messages */
 .atts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:flex-start}
@@ -525,6 +530,91 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .att-file .fsize{font-size:10.5px;color:var(--muted);line-height:1.35}
 .msg.user .bubble .md:empty{display:none}
 .msg.user .bubble.only-atts{padding:8px}
+
+/* custom media players: no stock browser controls anywhere */
+.cmp{
+  position:relative;display:flex;flex-direction:column;width:340px;max-width:100%;
+  border-radius:13px;overflow:hidden;border:1px solid var(--line);background:#0c101b;
+  box-shadow:0 12px 34px -18px rgba(0,0,0,.8);line-height:1.2;
+}
+.cmp-stage{position:relative;background:#05070d;overflow:hidden}
+.cmp-stage video{display:block;width:100%;max-height:260px;background:#000;object-fit:contain;cursor:pointer}
+.cmp-stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 0%, transparent 55%, rgba(0,0,0,.4));
+  opacity:0;transition:opacity .25s;
+}
+.cmp:not(.playing) .cmp-stage::after{opacity:1}
+.cmp-big{
+  position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.34);display:grid;place-items:center;color:#fff;
+  background:rgba(12,18,32,.58);backdrop-filter:blur(8px) saturate(150%);-webkit-backdrop-filter:blur(8px) saturate(150%);
+  box-shadow:0 10px 30px -8px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.25);
+  transition:transform .22s cubic-bezier(.3,1.5,.5,1),opacity .22s,background .2s;z-index:2;
+}
+.cmp-big svg{width:22px;height:22px;display:block;margin-left:2px}
+.cmp-big:hover{transform:scale(1.09);background:rgba(var(--accent-rgb),.86)}
+.cmp.playing .cmp-big{opacity:0;transform:scale(1.35);pointer-events:none}
+.cmp-bar{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;
+  background:linear-gradient(180deg,rgba(20,27,46,.98),rgba(11,15,26,.99));
+  border-top:1px solid rgba(255,255,255,.07);line-height:1;
+}
+.cmp-btn{
+  width:30px;height:30px;flex:none;border-radius:50%;border:0;display:grid;place-items:center;
+  background:var(--accent);color:var(--on-accent);box-shadow:0 4px 12px -4px rgba(var(--accent-rgb),.8);
+  transition:transform .12s,filter .15s,background .15s;
+}
+.cmp-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.cmp-btn:active{transform:scale(.92)}
+.cmp-btn svg{width:13px;height:13px;display:block}
+.cmp-btn.sub{width:26px;height:26px;background:rgba(255,255,255,.07);color:#dbe4f5;box-shadow:none;border:1px solid rgba(255,255,255,.1)}
+.cmp-btn.sub:hover{background:rgba(255,255,255,.14);filter:none}
+.cmp-btn.sub svg{width:12px;height:12px}
+.cmp-time{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:#c9d4ea;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.cmp-scrub{position:relative;flex:1;min-width:36px;height:22px;cursor:pointer;touch-action:none;outline:none}
+.cmp-rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.cmp-fill{
+  position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,rgba(var(--accent-rgb),.7),var(--accent) 70%,#fff);
+  box-shadow:0 0 10px rgba(var(--accent-rgb),.5);transition:width .08s linear;
+}
+.cmp-scrub.drag .cmp-fill{transition:none}
+.cmp-knob{
+  position:absolute;top:50%;left:0%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
+  background:#fff;box-shadow:0 0 0 2px var(--accent),0 2px 7px rgba(0,0,0,.5);
+  transition:transform .14s;pointer-events:none;
+}
+.cmp-scrub.drag .cmp-knob{transform:scale(1.35)}
+.cmp-scrub:hover .cmp-knob{transform:scale(1.2)}
+.cmp-scrub:focus-visible .cmp-knob{box-shadow:0 0 0 2px var(--accent),0 0 0 6px rgba(var(--accent-rgb),.3)}
+.cmp.cmp-audio{
+  flex-direction:row;align-items:center;width:320px;padding:8px 10px;gap:9px;display:flex;
+  background:linear-gradient(135deg,rgba(22,29,48,.98),rgba(11,15,26,.99));
+}
+.cmp.cmp-audio .cmp-bar{flex:1;min-width:0;padding:0;border:0;background:transparent}
+.cmp-disc{
+  width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle at 35% 30%,#33406a,#0d1220 70%);border:1px solid rgba(255,255,255,.16);color:#dbe4f5;
+}
+.cmp-disc svg{width:13px;height:13px;position:relative;z-index:1}
+.cmp-disc::before{
+  content:"";position:absolute;inset:-1px;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent,rgba(var(--accent-rgb),.7),transparent 55%);
+  opacity:0;transition:opacity .25s;
+}
+.cmp.cmp-audio.playing .cmp-disc::before{opacity:1;animation:spin 2.2s linear infinite}
+.cmp.cmp-audio .cmp-scrub{min-width:52px}
+.cmp-eq{display:flex;align-items:center;gap:2.5px;height:16px;flex:none}
+.cmp-eq i{display:block;width:2.5px;height:16px;border-radius:2px;background:linear-gradient(180deg,#fff,var(--accent));transform:scaleY(.32);opacity:.55;transform-origin:50% 100%}
+.cmp.cmp-audio.playing .cmp-eq i{opacity:1;animation:eqB .62s ease-in-out infinite alternate}
+.cmp.cmp-audio.playing .cmp-eq i:nth-child(2){animation-delay:-.2s;animation-duration:.48s}
+.cmp.cmp-audio.playing .cmp-eq i:nth-child(3){animation-delay:-.36s;animation-duration:.74s}
+.cmp.cmp-audio.playing .cmp-eq i:nth-child(4){animation-delay:-.12s;animation-duration:.54s}
+@keyframes eqB{from{transform:scaleY(.28)}to{transform:scaleY(1)}}
 
 /* ============================== composer ============================== */
 .composer-dock{flex:none;padding:6px 24px 12px;background:transparent;position:relative;z-index:4}
@@ -574,6 +664,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   padding:0;overflow:hidden auto;max-height:calc(100vh - 96px);overscroll-behavior:contain;
   box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.35);
 }
+.model-menu[hidden]{display:none}
 .mm-head{
   display:flex;align-items:center;gap:10px;padding:13px 13px 11px;border-bottom:1px solid var(--line);
   background:linear-gradient(180deg,rgba(var(--accent-rgb),.10),transparent);
@@ -711,11 +802,17 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .drop-box b{display:block;font-size:15px;font-weight:600}
 .drop-box span{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
 .lightbox{
-  position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;
+  position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;
   background:rgba(0,0,0,.84);backdrop-filter:blur(4px);padding:34px;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .18s ease,visibility 0s linear .18s;
 }
-.lightbox.show{display:flex}
-.lightbox img{max-width:94vw;max-height:90vh;border-radius:10px;box-shadow:0 20px 80px rgba(0,0,0,.55);background:#151514}
+.lightbox.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease,visibility 0s}
+.lightbox img{
+  max-width:94vw;max-height:90vh;border-radius:10px;box-shadow:0 20px 80px rgba(0,0,0,.55);background:#151514;
+  opacity:.001;transform:scale(.96);transition:transform .2s cubic-bezier(.2,.9,.3,1.05),opacity .18s ease;
+}
+.lightbox.show img{opacity:1;transform:none}
 .lightbox-close{
   position:absolute;top:16px;right:18px;width:36px;height:36px;border-radius:10px;
   border:1px solid rgba(var(--ov),.16);background:var(--paper-solid);color:var(--ink);
@@ -742,7 +839,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .btn.danger{background:var(--red);border-color:var(--red);color:#1c0d0d}
 .btn.danger:hover:not(:disabled){background:var(--red);border-color:var(--red);filter:brightness(1.08)}
 .btn:disabled{opacity:.5;transform:none}
-.btn.on,.color-row input[type=color].on{border-color:var(--accent-border);box-shadow:0 0 0 2px var(--accent-soft)}
+.btn.on{border-color:var(--accent-border);box-shadow:0 0 0 2px var(--accent-soft)}
 
 /* ============================== activity drawer ============================== */
 .drawer-back{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s;z-index:35}
@@ -769,14 +866,19 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 /* ============================== modals ============================== */
 .overlay{
   position:fixed;inset:0;background:rgba(10,10,9,.62);backdrop-filter:blur(3px);
-  display:none;align-items:center;justify-content:center;z-index:50;padding:20px;
+  display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .16s ease,visibility 0s linear .16s;
 }
-.overlay.show{display:flex}
+.overlay.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease,visibility 0s}
 .modal{
   width:100%;max-width:440px;max-height:90vh;overflow:auto;
   background:var(--paper-solid);border:1px solid rgba(var(--ov),.11);border-radius:16px;
   padding:22px 22px 20px;box-shadow:var(--shadow);
+  transform:translateY(10px) scale(.975);opacity:0;
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .15s ease;
 }
+.overlay.show .modal{transform:none;opacity:1}
 .modal.wide{max-width:560px}
 .modal h3{margin:0 0 5px;font-size:20px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
 .modal .sub{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.55}
@@ -827,12 +929,6 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .swatch .sw-dot{width:22px;height:22px;border-radius:7px;flex:none;border:1px solid rgba(var(--ov),.12)}
 .swatch .sw-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .color-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.color-row input[type=color]{
-  -webkit-appearance:none;appearance:none;width:38px;height:32px;padding:0;border:1px solid var(--line2);
-  border-radius:9px;background:var(--sheet);cursor:pointer;overflow:hidden;flex:none;
-}
-.color-row input[type=color]::-webkit-color-swatch-wrapper{padding:3px}
-.color-row input[type=color]::-webkit-color-swatch{border:0;border-radius:6px}
 .field input[type=range]{
   -webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;cursor:pointer;margin:0;
 }
@@ -948,6 +1044,21 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .cs-hue::-webkit-slider-thumb{
   -webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;
   border:2px solid var(--paper-solid);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 5px rgba(0,0,0,.3);
+  transition:transform .14s,box-shadow .14s;
+}
+.cs-hue:hover::-webkit-slider-thumb{transform:scale(1.12)}
+.cs-hue:focus-visible{outline:none}
+.cs-hue:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--accent),0 0 0 5px var(--accent-soft),0 2px 5px rgba(0,0,0,.3)}
+@supports (-moz-appearance:none){
+  .field input[type=range]{-moz-appearance:none;appearance:none;background:transparent}
+  .field input[type=range]::-moz-range-track{height:4px;border-radius:99px;background:rgba(var(--ov),.16)}
+  .field input[type=range]::-moz-range-progress{height:4px;border-radius:99px;background:var(--accent)}
+  .field input[type=range]::-moz-range-thumb{
+    width:15px;height:15px;border-radius:50%;background:var(--accent);border:2px solid var(--paper-solid);
+    box-shadow:0 0 0 1px rgba(0,0,0,.25);
+  }
+  .cs-hue::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--paper-solid);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+  .cs-hue::-moz-range-track{height:16px;border-radius:999px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 }
 .cs-row{display:flex;align-items:center;gap:7px;margin-bottom:9px}
 .cs-prev,.cs-orig{width:24px;height:24px;border-radius:7px;flex:none;border:1px solid var(--line2)}
@@ -975,6 +1086,14 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .dl-chip:hover{background:var(--accent-soft);border-color:var(--accent-border);color:var(--ink);transform:translateY(-1px)}
 .dl-chip svg{width:12px;height:12px;flex:none;color:var(--accent)}
 .dl-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* download feedback: icon spins while saving, flips to a green tick when done */
+.dl-chip.saving,.att-dl.saving,.reply-dl.saving{pointer-events:none;opacity:.86}
+.dl-chip.saving svg,.att-dl.saving svg,.reply-dl.saving svg,.att-file.saving svg{animation:spin .65s linear infinite}
+.dl-chip.done,.att-dl.done,.reply-dl.done,.att-file.done{border-color:rgba(52,211,153,.75) !important;color:var(--ink);animation:dlPop .48s cubic-bezier(.2,1.5,.35,1)}
+.dl-chip.done svg,.att-dl.done svg,.reply-dl.done svg,.att-file.done svg{color:#34d399;animation:none}
+.dl-chip.dl-fail,.att-dl.dl-fail,.reply-dl.dl-fail,.att-file.dl-fail{border-color:rgba(230,144,132,.8) !important;animation:dlShake .34s ease}
+@keyframes dlPop{0%{transform:scale(.92)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes dlShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .att-dl{
   position:absolute;right:7px;top:7px;display:inline-flex;align-items:center;gap:5px;
   font-size:11px;line-height:1;font-weight:600;color:#f4f7ff;padding:6px 9px;
@@ -1290,9 +1409,10 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   height:30px;padding:0 12px;border-radius:999px;font-size:11.5px;letter-spacing:.01em;
   background:var(--paper-solid);border-color:var(--line2);box-shadow:0 2px 5px -3px rgba(var(--ov),.4);
 }
-.settings-modal .acc-auto::before{content:"✦";margin-right:5px;color:var(--accent);font-size:11px}
+.settings-modal .acc-auto{display:inline-flex;align-items:center;gap:5px}
+.settings-modal .acc-auto .acc-auto-ico{width:12px;height:12px;display:block;flex:none;color:var(--accent)}
 .settings-modal .acc-auto.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 4px 12px -6px rgba(var(--accent-rgb),.8)}
-.settings-modal .acc-auto.on::before{color:var(--on-accent)}
+.settings-modal .acc-auto.on .acc-auto-ico{color:var(--on-accent)}
 .settings-modal .acc-swatch{
   width:28px;height:28px;border:2px solid var(--paper-solid);
   box-shadow:0 0 0 1px rgba(var(--ov),.16), 0 2px 6px -2px rgba(var(--ov),.35), inset 0 2px 4px rgba(255,255,255,.25);
@@ -1443,8 +1563,8 @@ html.theme-glass .top-load{
 
 /* ============================== notice rail ============================== */
 .notice-rail{
-  position:relative;z-index:3;flex:none;display:flex;align-items:center;gap:10px;
-  margin:9px 16px 0;padding:9px 9px 9px 11px;border-radius:13px;
+  position:absolute;left:16px;right:16px;top:60px;margin:0 auto;max-width:720px;z-index:8;flex:none;display:flex;align-items:center;gap:10px;
+  padding:9px 9px 9px 11px;border-radius:13px;
   border:1px solid var(--accent-border);background:var(--paper-solid);color:var(--ink);
   font-size:12.5px;line-height:1.5;box-shadow:0 10px 26px -20px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.4);
   animation:noticeIn .3s cubic-bezier(.2,.85,.25,1.05) backwards;
@@ -1519,9 +1639,101 @@ html.theme-glass .top-load{
 .num-step:hover{background:var(--field-hover);color:var(--ink);border-color:var(--accent-border)}
 .num-step:active{transform:scale(.9)}
 
+/* ============================== switch portal / view transitions ============================== */
+.switch-veil{
+  position:fixed;inset:0;z-index:95;display:grid;place-items:center;overflow:hidden;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .3s ease,visibility 0s linear .3s;
+}
+.switch-veil.show{opacity:1;visibility:visible;transition:opacity .22s ease,visibility 0s}
+.sv-back{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 62% 58% at 50% 46%,rgba(24,36,70,.82),rgba(5,8,18,.95) 72%),
+    linear-gradient(180deg,rgba(5,8,18,.92),rgba(5,8,18,.97));
+}
+.sv-grid{
+  position:absolute;left:-10%;right:-10%;top:46%;bottom:-12%;
+  background-image:linear-gradient(rgba(125,211,252,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.16) 1px,transparent 1px);
+  background-size:44px 44px;
+  transform:perspective(520px) rotateX(64deg);transform-origin:50% 0;
+  mask-image:radial-gradient(ellipse 60% 70% at 50% 20%,#000 10%,transparent 74%);
+  -webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 20%,#000 10%,transparent 74%);
+  animation:svGrid 2.6s linear infinite;
+}
+@keyframes svGrid{to{background-position:0 44px,44px 0}}
+.sv-aurora{
+  position:absolute;width:130vmin;height:130vmin;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(125,211,252,0),rgba(125,211,252,.16),rgba(167,139,250,.22),rgba(244,114,182,.16),rgba(125,211,252,0));
+  filter:blur(50px);animation:spin 14s linear infinite;opacity:.8;
+}
+.sv-wrap{position:relative;display:flex;flex-direction:column;align-items:center;padding:20px 24px;text-align:center}
+.sv-core{position:relative;width:220px;height:220px;display:grid;place-items:center;margin-bottom:16px}
+.sv-ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.16)}
+.sv-ring.r1{inset:8px;border-top-color:#7dd3fc;border-right-color:rgba(125,211,252,.4);animation:spin 2.2s linear infinite}
+.sv-ring.r2{inset:34px;border-bottom-color:#c4b5fd;border-left-color:rgba(196,181,253,.35);animation:spinRev 3s linear infinite}
+.sv-ring.r3{inset:58px;border-style:dashed;border-color:rgba(244,114,182,.42);animation:spin 8s linear infinite}
+.sv-pulse{position:absolute;inset:18px;border-radius:50%;border:1px solid rgba(125,211,252,.5);animation:svPulse 1.5s ease-out infinite}
+.sv-pulse.p2{animation-delay:.75s;border-color:rgba(244,114,182,.4)}
+@keyframes spinRev{to{transform:rotate(-360deg)}}
+@keyframes svPulse{0%{transform:scale(.66);opacity:.95}100%{transform:scale(1.35);opacity:0}}
+.sv-orbit{position:absolute;inset:0;animation:spin 1.9s linear infinite}
+.sv-orbit::before{
+  content:"";position:absolute;left:50%;top:0;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;
+  background:#fff;box-shadow:0 0 16px 4px rgba(125,211,252,.95),0 0 30px rgba(167,139,250,.8);
+}
+.sv-orbit.o2{inset:22px;animation:spinRev 2.7s linear infinite}
+.sv-orbit.o2::before{top:auto;bottom:-2px;width:7px;height:7px;background:#f0abfc;box-shadow:0 0 14px 3px rgba(244,114,182,.9)}
+.sv-logo{
+  position:relative;width:80px;height:80px;border-radius:24px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,rgba(38,56,100,.97),rgba(11,17,34,.99));
+  border:1px solid rgba(255,255,255,.24);
+  box-shadow:0 20px 44px -14px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.28);
+  animation:svLogo 1.7s ease-in-out infinite;
+}
+.sv-logo svg{width:38px;height:38px;display:block}
+@keyframes svLogo{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.05)}}
+.sv-beam{
+  position:absolute;left:-26px;right:-26px;top:50%;height:2px;border-radius:99px;
+  background:linear-gradient(90deg,transparent,rgba(125,211,252,.85),rgba(244,114,182,.85),transparent);
+  box-shadow:0 0 22px rgba(125,211,252,.55);animation:svBeam 1.6s ease-in-out infinite;
+}
+@keyframes svBeam{0%,100%{transform:translateY(-76px) scaleX(.55);opacity:.3}50%{transform:translateY(76px) scaleX(1);opacity:.95}}
+.sv-kicker{font-size:10.5px;letter-spacing:.34em;text-transform:uppercase;color:#9fd8ff;font-weight:700;margin-bottom:9px;padding-left:.34em}
+.sv-names{display:flex;align-items:center;gap:12px;font-family:var(--serif);font-size:clamp(22px,3.2vw,34px);font-weight:600;color:#fff;letter-spacing:-.01em;max-width:90vw}
+.sv-names b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+.sv-arrow{display:inline-flex;align-items:center;gap:3px;color:#7dd3fc;flex:none}
+.sv-arrow i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:svDot 1s ease-in-out infinite}
+.sv-arrow i:nth-child(2){animation-delay:.15s}
+.sv-arrow i:nth-child(3){animation-delay:.3s}
+@keyframes svDot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.sv-stage{margin-top:13px;min-height:22px;font-size:13px;color:#cfd9ef;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px}
+.sv-stage::before{content:"";width:13px;height:13px;flex:none;border-radius:50%;border:2px solid rgba(125,211,252,.22);border-top-color:#7dd3fc;animation:spin .7s linear infinite}
+.sv-done .sv-stage::before{animation:none;border-color:#6ee7b7;background:radial-gradient(circle at 35% 35%,#bbf7d0,#34d399);box-shadow:0 0 14px rgba(52,211,153,.8)}
+.sv-track{margin-top:17px;width:min(310px,64vw);height:4px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.sv-track i{display:block;height:100%;width:36%;border-radius:99px;background:linear-gradient(90deg,#7dd3fc,#c4b5fd,#f0abfc);box-shadow:0 0 12px rgba(125,211,252,.75);animation:svTrack 1.15s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes svTrack{from{transform:translateX(-110%)}to{transform:translateX(300%)}}
+.sv-done .sv-track i{animation:none;width:100%;transform:none;background:linear-gradient(90deg,#34d399,#6ee7b7)}
+.sv-done .sv-stage{color:#a7f3d0}
+.sv-soon{position:absolute;right:22px;bottom:18px;font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:rgba(160,185,225,.48);text-transform:uppercase}
+.sv-spark{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.sv-spark i{position:absolute;left:50%;top:50%;width:3px;height:3px;border-radius:50%;background:#e0f2fe;box-shadow:0 0 8px rgba(125,211,252,.9);animation:svSpark 1.8s ease-out infinite}
+@keyframes svSpark{0%{transform:rotate(var(--a,0deg)) translateX(0) scale(1);opacity:.9}100%{transform:rotate(var(--a,0deg)) translateX(170px) scale(.2);opacity:0}}
+/* chat / account view swaps */
+.main.chat-swap #stage{animation:chatSwap .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes chatSwap{from{opacity:0;transform:translate3d(16px,0,0)}to{opacity:1;transform:none}}
+#topPill.swap,#activeChip.swap{animation:swapPop .46s cubic-bezier(.2,1.25,.3,1)}
+@keyframes swapPop{0%{transform:scale(.9);opacity:.35}55%{transform:scale(1.045)}100%{transform:none;opacity:1}}
+.msg-in{animation:msgIn .38s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 26ms)}
+.md.md-settle{animation:mdSettle .34s cubic-bezier(.2,.8,.2,1)}
+@keyframes mdSettle{from{opacity:.35;transform:translate3d(0,4px,0)}to{opacity:1;transform:none}}
+.chat-title.swap{animation:titleSwap .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes titleSwap{from{opacity:0;transform:translate3d(0,7px,0);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition-duration:.001ms !important}
-  .cursor-glow,.main::before,.cas-tip,.rip{display:none}
+  .cursor-glow,.main::before,.rip,.switch-veil{display:none}
+  .top-load{background:var(--accent);background-size:100% 100%}
 }
 </style>
 </head>
@@ -1638,7 +1850,7 @@ html.theme-glass .top-load{
     <div class="notice-rail" id="noticeRail" role="status" aria-live="polite" hidden>
       <span class="notice-ico" id="noticeIco" aria-hidden="true"></span>
       <div class="notice-txt"><b id="noticeTitle"></b><span id="noticeBody"></span></div>
-      <button class="notice-x" id="noticeClose" type="button" aria-label="Dismiss notification">×</button>
+      <button class="notice-x" id="noticeClose" type="button" title="Dismiss notification" aria-label="Dismiss notification"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
 
     <section class="stage empty" id="stage">
@@ -1660,7 +1872,7 @@ html.theme-glass .top-load{
       <div class="composer-wrap" id="composerWrap">
         <div class="composer-box" id="composerBox">
           <div class="pending" id="pending" hidden></div>
-          <textarea id="input" rows="1" placeholder="How can I help you today?" spellcheck="true" autocomplete="off"></textarea>
+          <textarea id="input" rows="1" placeholder="How can I help you today?" spellcheck="false" autocomplete="off" aria-label="Message Claude"></textarea>
           <div class="compose-tools">
             <button class="attach" id="attachBtn" type="button" title="Attach photos, videos or files" aria-label="Attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
             <span class="tool-spacer"></span>
@@ -1754,23 +1966,23 @@ html.theme-glass .top-load{
 </aside>
 
 <!-- add / edit account modal -->
-<div class="overlay" id="overlay">
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="modal">
     <h3 id="mTitle">Add account</h3>
     <p class="sub" id="mSub">A Chrome window opens at claude.ai so you can sign in. It closes by itself once you are signed in.</p>
     <div class="field">
       <label for="mName">Label</label>
-      <input type="text" id="mName" maxlength="80" placeholder="Main, Backup, Work…">
+      <input type="text" id="mName" maxlength="80" placeholder="Main, Backup, Work…" autocomplete="off" spellcheck="false">
     </div>
     <div class="field">
       <label for="mEmail">Email (optional)</label>
-      <input type="text" id="mEmail" maxlength="200" placeholder="you@gmail.com or you@yahoo.com">
+      <input type="text" id="mEmail" maxlength="200" placeholder="you@gmail.com or you@yahoo.com" autocomplete="off" spellcheck="false">
     </div>
     <div class="field">
       <label>Sign-in type</label>
       <div class="type-opts">
-        <label class="type-opt"><input type="radio" name="mType" value="claude" checked><span><b class="c">✳</b> Claude email</span></label>
-        <label class="type-opt"><input type="radio" name="mType" value="google"><span><b class="g">G</b> Google account</span></label>
+        <label class="type-opt"><input type="radio" name="mType" value="claude" checked><span><b class="c"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z"/></svg></b> Claude email</span></label>
+        <label class="type-opt"><input type="radio" name="mType" value="google"><span><b class="g"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12h-8M20 12a8 8 0 1 1-2.4-5.7"/></svg></b> Google account</span></label>
       </div>
       <span class="hint" id="mHint"></span>
     </div>
@@ -1783,7 +1995,7 @@ html.theme-glass .top-load{
 </div>
 
 <!-- settings modal -->
-<div class="overlay" id="setOverlay">
+<div class="overlay" id="setOverlay" role="dialog" aria-modal="true" aria-label="Settings">
   <div class="modal wide settings-modal">
     <div class="set-head">
       <span class="set-badge" aria-hidden="true">
@@ -1804,7 +2016,6 @@ html.theme-glass .top-load{
       <div class="field">
         <label for="bgColorBtn">Custom colour</label>
         <div class="color-row">
-          <input type="color" id="bgColor" value="#ffffff" hidden>
           <button type="button" class="cswatch" id="bgColorBtn" title="Open the colour picker"><span class="cswatch-dot" id="bgColorDot"></span><span class="cswatch-text"><span class="cswatch-kicker">Colour</span><span class="cswatch-hex" id="bgColorHex">#ffffff</span></span></button>
           <button class="btn small primary-soft" id="bgColorApply" type="button">Use colour</button>
         </div>
@@ -1845,20 +2056,20 @@ html.theme-glass .top-load{
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Interface sounds</strong><span>Soft clicks and chimes for buttons, saves and downloads.</span></div>
-      <label class="tgl" title="Interface sounds"><input type="checkbox" id="sUiSounds"><span class="tgl-track"></span></label>
+      <label class="tgl" title="Interface sounds"><input type="checkbox" id="sUiSounds" aria-label="Interface sounds"><span class="tgl-track"></span></label>
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Desktop notifications</strong><span>Windows notification + sound when Claude finishes, an account runs out of usage, or the app switches accounts with the handoff.</span></div>
-      <label class="tgl" title="Desktop notifications"><input type="checkbox" id="sNotifyDesktop"><span class="tgl-track"></span></label>
+      <label class="tgl" title="Desktop notifications"><input type="checkbox" id="sNotifyDesktop" aria-label="Desktop notifications"><span class="tgl-track"></span></label>
     </div>
     <div class="section-title">Switching &amp; handoff</div>
     <div class="srow">
       <div class="srow-txt"><strong>Continue in a new chat after switching</strong><span>When the active account runs out, the next account opens a fresh chat and carries the whole conversation over by itself.</span></div>
-      <label class="tgl" title="Continue in a new chat after switching"><input type="checkbox" id="sAutoContinue"><span class="tgl-track"></span></label>
+      <label class="tgl" title="Continue in a new chat after switching"><input type="checkbox" id="sAutoContinue" aria-label="Continue in a new chat after switching"><span class="tgl-track"></span></label>
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Save a handoff copy</strong><span>Writes a readable .md file with the transcript and handoff prompt into your download folder every time an account switches.</span></div>
-      <label class="tgl" title="Save a handoff copy"><input type="checkbox" id="sHandoffFile"><span class="tgl-track"></span></label>
+      <label class="tgl" title="Save a handoff copy"><input type="checkbox" id="sHandoffFile" aria-label="Save a handoff copy"><span class="tgl-track"></span></label>
     </div>
     <div class="section-title">Downloads</div>
     <div class="field">
@@ -1932,7 +2143,7 @@ html.theme-glass .top-load{
 </div>
 
 <!-- rename chat modal -->
-<div class="overlay" id="renameOverlay">
+<div class="overlay" id="renameOverlay" role="dialog" aria-modal="true" aria-label="Rename chat">
   <div class="modal">
     <h3>Rename chat</h3>
     <p class="sub">Give this conversation a name you’ll recognise in the list.</p>
@@ -1949,7 +2160,7 @@ html.theme-glass .top-load{
 </div>
 
 <!-- delete chat modal -->
-<div class="overlay" id="deleteOverlay">
+<div class="overlay" id="deleteOverlay" role="dialog" aria-modal="true" aria-label="Delete chat">
   <div class="modal">
     <h3>Delete chat</h3>
     <p class="sub" id="deleteSub">This removes the chat from your list. This can’t be undone.</p>
@@ -1964,7 +2175,7 @@ html.theme-glass .top-load{
 <!-- custom colour studio popover -->
 <div class="cstudio" id="colorStudio" hidden>
   <div class="cs-head"><strong id="csTitle">Pick a colour</strong><button type="button" class="icon-btn" id="csClose" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="cs-sv" id="csSv"><div class="cs-cursor" id="csCursor"></div></div>
+  <div class="cs-sv" id="csSv" tabindex="0" role="group" aria-label="Saturation and brightness. Use the arrow keys to adjust."><div class="cs-cursor" id="csCursor"></div></div>
   <input type="range" id="csHue" class="cs-hue" min="0" max="360" step="1" value="0" aria-label="Hue">
   <div class="cs-row"><span class="cs-prev" id="csPrev"></span><input type="text" id="csHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex colour"><span class="cs-orig" id="csOrig" title="Original colour"></span></div>
   <div class="cs-palette" id="csPalette"></div>
@@ -1982,6 +2193,32 @@ html.theme-glass .top-load{
       <button class="btn danger" id="confirmOk" type="button">Confirm</button>
     </div>
   </div>
+</div>
+<!-- account switch portal -->
+<div class="switch-veil" id="switchVeil" aria-hidden="true">
+  <div class="sv-back"></div>
+  <div class="sv-grid"></div>
+  <div class="sv-aurora"></div>
+  <div class="sv-spark">
+    <i style="--a:12deg;animation-delay:0s"></i><i style="--a:58deg;animation-delay:.2s"></i>
+    <i style="--a:107deg;animation-delay:.45s"></i><i style="--a:152deg;animation-delay:.1s"></i>
+    <i style="--a:198deg;animation-delay:.6s"></i><i style="--a:243deg;animation-delay:.3s"></i>
+    <i style="--a:288deg;animation-delay:.52s"></i><i style="--a:334deg;animation-delay:.7s"></i>
+  </div>
+  <div class="sv-wrap">
+    <div class="sv-core">
+      <span class="sv-beam"></span>
+      <span class="sv-ring r1"></span><span class="sv-ring r2"></span><span class="sv-ring r3"></span>
+      <span class="sv-pulse"></span><span class="sv-pulse p2"></span>
+      <span class="sv-orbit"></span><span class="sv-orbit o2"></span>
+      <span class="sv-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 2.4v19.2M2.4 12h19.2"/><path d="M5.2 5.2 18.8 18.8M18.8 5.2 5.2 18.8"/><path d="M12 7.1l1.4 3.5 3.5 1.4-3.5 1.4L12 16.9l-1.4-3.5L7.1 12l3.5-1.4z" fill="currentColor" stroke="none"/></svg></span>
+    </div>
+    <div class="sv-kicker" id="svKicker">Switching account</div>
+    <div class="sv-names"><b id="svFrom">Main</b><span class="sv-arrow"><i></i><i></i><i></i></span><b id="svTo">Next</b></div>
+    <div class="sv-stage" id="svStage">Looking for the next account</div>
+    <div class="sv-track"><i></i></div>
+  </div>
+  <div class="sv-soon">Claude Auto Switcher</div>
 </div>
 <div class="cas-tip" id="casTip" role="tooltip"></div>
 
@@ -2033,7 +2270,9 @@ let dragDepth = 0;
 
 function toast(msg, isErr) {
   const t = $('#toast');
+  t.className = 'toast' + (isErr ? ' error' : '');
   t.textContent = msg;
+  void t.offsetWidth; // restart the slide-in even when a toast is already visible
   t.className = 'toast show' + (isErr ? ' error' : '');
   clearTimeout(toast._t);
   toast._t = setTimeout(() => { t.className = 'toast' + (isErr ? ' error' : ''); }, 3600);
@@ -2078,13 +2317,26 @@ async function api(method, url, body, opts) {
 
 // Every download (attachments, replies, code blocks, links) is saved by the app
 // into the folder from Settings instead of the browser's random download folder.
-async function saveDownload(payload) {
+async function saveDownload(payload, trigger) {
+  if (trigger && trigger.classList && trigger.classList.contains('saving')) return null;
+  if (trigger && trigger.classList) trigger.classList.add('saving');
   try {
     const j = await api('POST', '/api/download', payload);
+    if (trigger && trigger.classList) {
+      trigger.classList.remove('saving');
+      trigger.classList.add('done');
+      clearTimeout(trigger._doneT);
+      trigger._doneT = setTimeout(() => trigger.classList.remove('done'), 1400);
+    }
     toast('Saved ' + (j.name || 'file') + ' to ' + (j.dir || 'your download folder'));
     uiBlip('save');
     return j;
   } catch (e) {
+    if (trigger && trigger.classList) {
+      trigger.classList.remove('saving');
+      trigger.classList.add('dl-fail');
+      setTimeout(() => trigger.classList.remove('dl-fail'), 1400);
+    }
     toast(e.message, true);
     return null;
   }
@@ -2186,11 +2438,28 @@ function renderAccounts() {
 }
 
 let accPopOpen = false;
+let accPopAnchor = null;
+function syncAccPopAria() {
+  for (const id of ['accPickerBtn', 'activeChip', 'topPill', 'navAccounts']) {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('aria-expanded', accPopOpen ? 'true' : 'false');
+  }
+}
 function setAccPop(open, anchor) {
   const pop = $('#accPop');
   if (!pop) return;
+  const wasOpen = accPopOpen;
+  const prevAnchor = accPopAnchor;
+  const hadFocus = pop.contains(document.activeElement);
   accPopOpen = !!open && !!(state && (state.accounts || []).length);
-  if (!accPopOpen) { pop.hidden = true; return; }
+  syncAccPopAria();
+  if (!accPopOpen) {
+    pop.hidden = true;
+    accPopAnchor = null;
+    if (wasOpen && hadFocus && prevAnchor && prevAnchor.isConnected) { try { prevAnchor.focus(); } catch (e) {} }
+    return;
+  }
+  accPopAnchor = anchor || null;
   pop.hidden = false;
   renderAccounts();
   pop.style.width = '310px';
@@ -2209,6 +2478,12 @@ function setAccPop(open, anchor) {
   top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
   pop.style.left = left + 'px';
   pop.style.top = top + 'px';
+  // Let keyboard users land straight in the list (mouse clicks still feel normal).
+  setTimeout(() => {
+    if (!accPopOpen) return;
+    const first = pop.querySelector('.acc-main') || pop.querySelector('button');
+    if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+  }, 20);
 }
 
 async function doLogin(acc) {
@@ -2301,10 +2576,76 @@ function greetingText() {
   return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
+// Account switch portal: shows while state.switching is active, then holds a
+// short "Switched" beat before fading out. Purely visual.
+let switchVeilTimer = 0, switchVeilShownAt = 0, switchVeilWasSw = false, switchVeilLastTo = null;
+function pulseClass(el, cls, ms) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  clearTimeout(el['_t_' + cls]);
+  el['_t_' + cls] = setTimeout(() => el.classList.remove(cls), ms);
+}
+function updateSwitchVeil(sw, accs) {
+  const veil = $('#switchVeil');
+  if (!veil) return;
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (sw) {
+    clearTimeout(switchVeilTimer);
+    const fromAcc = accs.find((a) => a.Id === sw.from) || null;
+    const toAcc = sw.to ? accs.find((a) => a.Id === sw.to) || null : null;
+    switchVeilLastTo = toAcc || null;
+    if (!switchVeilWasSw) switchVeilShownAt = Date.now();
+    switchVeilWasSw = true;
+    $('#svKicker').textContent = toAcc ? 'Switching account' : 'Finding next account';
+    $('#svFrom').textContent = fromAcc ? fromAcc.Name : 'Current';
+    $('#svTo').textContent = toAcc ? toAcc.Name : 'Next in line';
+    if (reduce) return; // keep the screen calm; pill already shows progress
+    $('#svStage').textContent = sw.stage || 'Opening the next account';
+    veil.classList.remove('done');
+    veil.classList.add('show');
+    return;
+  }
+  if (!switchVeilWasSw) return;
+  switchVeilWasSw = false;
+  if (reduce) return;
+  veil.classList.add('done');
+  const ok = !!switchVeilLastTo;
+  $('#svKicker').textContent = ok ? 'Switched' : 'Standing by';
+  if (ok) {
+    $('#svTo').textContent = switchVeilLastTo.Name;
+    $('#svStage').textContent = 'Ready — carrying on as ' + switchVeilLastTo.Name;
+  } else {
+    $('#svStage').textContent = 'No other account is free right now';
+  }
+  const shown = Date.now() - switchVeilShownAt;
+  const hold = Math.max(620, 1250 - shown);
+  clearTimeout(switchVeilTimer);
+  switchVeilTimer = setTimeout(() => {
+    veil.classList.remove('show');
+    setTimeout(() => veil.classList.remove('done'), 340);
+  }, hold);
+}
+
+let lastChromeAccountId = null, lastChromeChatId = null, chromeSeen = false;
 function renderChrome() {
   const accs = state.accounts || [];
   const cur = accs.find((a) => a.Id === state.currentId) || null;
   const sw = state.switching;
+  updateSwitchVeil(sw, accs);
+  const nextAccountId = state.currentId || null;
+  const nextChatId = state.currentChatId || null;
+  const accountChanged = chromeSeen && lastChromeAccountId !== nextAccountId;
+  const chatChanged = chromeSeen && lastChromeChatId !== nextChatId;
+  lastChromeAccountId = nextAccountId;
+  lastChromeChatId = nextChatId;
+  chromeSeen = true;
+  if (accountChanged) {
+    pulseClass($('#topPill'), 'swap', 520);
+    pulseClass($('#activeChip'), 'swap', 520);
+  }
+  if (chatChanged) pulseClass($('.main'), 'chat-swap', 460);
   const convo = state.conversation || [];
   const hasConv = convo.length > 0;
   const firstUser = convo.find((m) => m.role === 'user');
@@ -2715,7 +3056,7 @@ function attFileEl(a) {
   link.className = 'att-file';
   link.href = attUrl(a);
   link.title = 'Save ' + (a.name || 'file') + ' to your download folder';
-  link.addEventListener('click', (ev) => { ev.preventDefault(); saveDownload({ uploadId: a.id, name: a.name || 'file' }); });
+  link.addEventListener('click', (ev) => { ev.preventDefault(); saveDownload({ uploadId: a.id, name: a.name || 'file' }, link); });
   link.innerHTML = ICON_FILE;
   const meta = document.createElement('span');
   meta.className = 'fmeta';
@@ -2732,6 +3073,173 @@ function attFileEl(a) {
 }
 
 const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10M7.5 10 12 14.5 16.5 10M5 19h14"/></svg>';
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a.6.6 0 0 0 .92.5l10.2-6.5a.6.6 0 0 0 0-1L8.92 5A.6.6 0 0 0 8 5.5Z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+const ICON_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4Z" fill="currentColor" stroke="none"/><path d="M15.5 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4Z" fill="currentColor" stroke="none"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>';
+const ICON_DISC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
+
+function fmtMediaTime(sec) {
+  sec = Number(sec) || 0;
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+/** Fully custom media player (video or audio): custom play/pause, scrub bar,
+ *  time readout, mute and audio equalizer. The browser's own controls are never used. */
+function makeCustomMedia(a, kind) {
+  const isAudio = kind === 'audio';
+  const wrap = document.createElement('div');
+  wrap.className = 'cmp' + (isAudio ? ' cmp-audio' : ' cmp-video');
+  const el = document.createElement(isAudio ? 'audio' : 'video');
+  el.controls = false;
+  el.preload = 'metadata';
+  if (!isAudio) { el.className = 'cmp-video-src'; el.playsInline = true; el.setAttribute('playsinline', ''); }
+  else { el.className = 'cmp-audio-src'; el.style.display = 'none'; }
+  el.addEventListener('error', () => { const f = attFileEl(a); if (wrap.parentNode) wrap.replaceWith(f); });
+
+  const mkBtn = (cls, icon, label) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cmp-btn ' + cls;
+    b.innerHTML = icon;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    return b;
+  };
+  const playBtn = mkBtn('play', ICON_PLAY, 'Play');
+  const timeEl = document.createElement('span');
+  timeEl.className = 'cmp-time';
+  timeEl.textContent = '0:00 / 0:00';
+  const scrub = document.createElement('div');
+  scrub.className = 'cmp-scrub';
+  scrub.tabIndex = 0;
+  scrub.setAttribute('role', 'slider');
+  scrub.setAttribute('aria-label', 'Seek');
+  scrub.setAttribute('aria-valuemin', '0');
+  scrub.setAttribute('aria-valuemax', '0');
+  scrub.setAttribute('aria-valuenow', '0');
+  scrub.innerHTML = '<span class="cmp-rail"><span class="cmp-fill"></span></span><span class="cmp-knob"></span>';
+  const fill = scrub.querySelector('.cmp-fill'), knob = scrub.querySelector('.cmp-knob');
+  const bar = document.createElement('div');
+  bar.className = 'cmp-bar';
+
+  let bigBtn = null, muteBtn = null;
+  if (!isAudio) {
+    const stage = document.createElement('div');
+    stage.className = 'cmp-stage';
+    bigBtn = document.createElement('button');
+    bigBtn.type = 'button';
+    bigBtn.className = 'cmp-big';
+    bigBtn.innerHTML = ICON_PLAY;
+    bigBtn.title = 'Play video';
+    bigBtn.setAttribute('aria-label', 'Play video');
+    stage.appendChild(el);
+    stage.appendChild(bigBtn);
+    wrap.appendChild(stage);
+    muteBtn = mkBtn('sub mute', ICON_VOL, 'Mute');
+    bar.appendChild(playBtn);
+    bar.appendChild(timeEl);
+    bar.appendChild(scrub);
+    bar.appendChild(muteBtn);
+    wrap.appendChild(bar);
+  } else {
+    const disc = document.createElement('span');
+    disc.className = 'cmp-disc';
+    disc.innerHTML = ICON_DISC;
+    disc.setAttribute('aria-hidden', 'true');
+    const eq = document.createElement('span');
+    eq.className = 'cmp-eq';
+    eq.setAttribute('aria-hidden', 'true');
+    eq.innerHTML = '<i></i><i></i><i></i><i></i>';
+    bar.appendChild(playBtn);
+    bar.appendChild(eq);
+    bar.appendChild(timeEl);
+    bar.appendChild(scrub);
+    wrap.appendChild(disc);
+    wrap.appendChild(bar);
+  }
+
+  let dragging = false;
+  const dur = () => { const d = Number(el.duration); return isFinite(d) && d > 0 ? d : 0; };
+  const paint = () => {
+    const d = dur(), t = Number(el.currentTime) || 0;
+    const pct = d ? Math.max(0, Math.min(100, (t / d) * 100)) : 0;
+    fill.style.width = pct + '%';
+    knob.style.left = pct + '%';
+    scrub.setAttribute('aria-valuemax', String(Math.round(d)));
+    scrub.setAttribute('aria-valuenow', String(Math.round(t)));
+    timeEl.textContent = fmtMediaTime(t) + ' / ' + fmtMediaTime(d);
+  };
+  const sync = () => {
+    const playing = !el.paused && !el.ended;
+    wrap.classList.toggle('playing', playing);
+    playBtn.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+    const pl = playing ? 'Pause' : 'Play';
+    playBtn.title = pl;
+    playBtn.setAttribute('aria-label', pl);
+    if (bigBtn) bigBtn.title = playing ? 'Pause video' : 'Play video';
+    if (muteBtn) {
+      muteBtn.innerHTML = el.muted ? ICON_MUTE : ICON_VOL;
+      const ml = el.muted ? 'Unmute' : 'Mute';
+      muteBtn.title = ml;
+      muteBtn.setAttribute('aria-label', ml);
+    }
+    paint();
+  };
+  const toggle = () => {
+    if (el.paused || el.ended) { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
+    else el.pause();
+  };
+  const seekAt = (ev) => {
+    const r = scrub.getBoundingClientRect();
+    const d = dur(); if (!d || !r.width) return;
+    const f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    try { el.currentTime = f * d; } catch (e) {}
+    paint();
+  };
+  playBtn.addEventListener('click', toggle);
+  if (bigBtn) bigBtn.addEventListener('click', toggle);
+  if (!isAudio) {
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); toggle(); });
+  }
+  if (muteBtn) muteBtn.addEventListener('click', () => { el.muted = !el.muted; sync(); });
+  scrub.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    dragging = true; scrub.classList.add('drag');
+    try { scrub.setPointerCapture(ev.pointerId); } catch (e) {}
+    seekAt(ev);
+  });
+  scrub.addEventListener('pointermove', (ev) => { if (dragging) seekAt(ev); });
+  const endDrag = (ev) => {
+    if (!dragging) return;
+    dragging = false; scrub.classList.remove('drag');
+    try { scrub.releasePointerCapture(ev.pointerId); } catch (e) {}
+  };
+  scrub.addEventListener('pointerup', endDrag);
+  scrub.addEventListener('pointercancel', endDrag);
+  scrub.addEventListener('keydown', (ev) => {
+    const d = dur(); if (!d) return;
+    let t = Number(el.currentTime) || 0;
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') t += ev.shiftKey ? 15 : 5;
+    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') t -= ev.shiftKey ? 15 : 5;
+    else if (ev.key === 'Home') t = 0;
+    else if (ev.key === 'End') t = d;
+    else return;
+    ev.preventDefault(); ev.stopPropagation();
+    try { el.currentTime = Math.max(0, Math.min(d, t)); } catch (e) {}
+    paint();
+  });
+  for (const evName of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeking', 'seeked', 'ended', 'play', 'pause', 'volumechange', 'emptied']) {
+    el.addEventListener(evName, sync);
+  }
+  sync();
+  wrap.appendChild(el);
+  el.src = isAudio ? attUrl(a) : attUrl(a) + '#t=0.1';
+  wrap.__media = el;
+  return wrap;
+}
 
 function makeAttDownload(a, kind) {
   const dl = document.createElement('button');
@@ -2742,7 +3250,7 @@ function makeAttDownload(a, kind) {
   dl.innerHTML = ICON_DOWNLOAD + '<span>Save</span>';
   dl.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    saveDownload({ uploadId: a.id, name: a.name || (kind + '-attachment') });
+    saveDownload({ uploadId: a.id, name: a.name || (kind + '-attachment') }, dl);
   });
   return dl;
 }
@@ -2753,24 +3261,22 @@ function buildAttachmentsEl(atts) {
   for (const a of atts) {
     if (!a || !a.id) continue;
     const kind = a.kind || kindFromMime(a.mime, a.name);
-    if (kind === 'image' || kind === 'video') {
+    if (kind === 'image') {
       const wrap = document.createElement('span');
       wrap.className = 'att-media';
-      const el = document.createElement(kind === 'image' ? 'img' : 'video');
-      if (kind === 'image') {
-        el.className = 'att-img';
-        el.alt = a.name || 'image';
-        el.title = (a.name || 'image') + ' - click to enlarge';
-        el.loading = 'lazy';
-        el.decoding = 'async';
-        el.addEventListener('click', () => openLightbox(attUrl(a), a.name || ''));
-      } else {
-        el.className = 'att-video';
-        el.controls = true;
-        el.preload = 'metadata';
-        el.playsInline = true;
-        el.title = a.name || 'video';
-      }
+      const el = document.createElement('img');
+      el.className = 'att-img';
+      el.alt = a.name || 'image';
+      el.title = (a.name || 'image') + ' - click to enlarge';
+      el.loading = 'lazy';
+      el.decoding = 'async';
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', 'Enlarge ' + (a.name || 'image'));
+      el.addEventListener('click', () => openLightbox(attUrl(a), a.name || ''));
+      el.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openLightbox(attUrl(a), a.name || ''); }
+      });
       // Attach the error fallback before the src so a bad file swaps cleanly.
       el.addEventListener('error', () => {
         const f = attFileEl(a);
@@ -2779,16 +3285,16 @@ function buildAttachmentsEl(atts) {
       wrap.appendChild(el);
       wrap.appendChild(makeAttDownload(a, kind));
       box.appendChild(wrap);
-      el.src = kind === 'image' ? attUrl(a) : attUrl(a) + '#t=0.1';
-    } else if (kind === 'audio') {
-      const el = document.createElement('audio');
-      el.className = 'att-audio';
-      el.controls = true;
-      el.preload = 'metadata';
-      el.addEventListener('error', () => { const f = attFileEl(a); if (el.parentNode) el.replaceWith(f); });
-      box.appendChild(el);
-      box.appendChild(makeAttDownload(a, kind));
       el.src = attUrl(a);
+    } else if (kind === 'video') {
+      const wrap = document.createElement('span');
+      wrap.className = 'att-media';
+      wrap.appendChild(makeCustomMedia(a, kind));
+      wrap.appendChild(makeAttDownload(a, kind));
+      box.appendChild(wrap);
+    } else if (kind === 'audio') {
+      box.appendChild(makeCustomMedia(a, kind));
+      box.appendChild(makeAttDownload(a, kind));
     } else {
       box.appendChild(attFileEl(a));
     }
@@ -2864,20 +3370,30 @@ window.addEventListener('drop', (ev) => {
 
 // ---------------- lightbox
 
+let lightboxOpener = null;
 function openLightbox(url, name) {
   const box = $('#lightbox');
   const img = $('#lightboxImg');
+  lightboxOpener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   img.src = url;
   img.alt = name || 'image';
   box.classList.add('show');
+  setTimeout(() => { const c = $('#lightboxClose'); if (c && box.classList.contains('show')) { try { c.focus(); } catch (e) {} } }, 30);
 }
 function closeLightbox() {
   const box = $('#lightbox');
+  if (!box.classList.contains('show')) return;
   box.classList.remove('show');
   $('#lightboxImg').removeAttribute('src');
+  const op = lightboxOpener;
+  lightboxOpener = null;
+  if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
 }
 $('#lightboxClose').addEventListener('click', closeLightbox);
 $('#lightbox').addEventListener('click', (ev) => { if (ev.target === $('#lightbox')) closeLightbox(); });
+$('#lightbox').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Tab') { ev.preventDefault(); const c = $('#lightboxClose'); if (c) c.focus(); }
+});
 
 // ---------------- conversation rendering
 
@@ -2892,7 +3408,7 @@ function addDownloadBtn(rec, m) {
   b.title = 'Download this reply as a text file';
   b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>Download reply';
   b.title = 'Save this reply as a text file in your download folder';
-  b.addEventListener('click', () => saveDownload({ text: String(m.text || ''), name: 'claude-reply.txt' }));
+  b.addEventListener('click', () => saveDownload({ text: String(m.text || ''), name: 'claude-reply.txt' }, b));
   rec.dlEl = b;
   rec.wrap.appendChild(b);
 }
@@ -2976,7 +3492,7 @@ function updateDownloadExtras(rec, m) {
     b.className = 'dl-chip';
     b.title = 'Save ' + it.name + ' to your download folder';
     b.innerHTML = DL_ICON + '<span>' + esc(it.name) + '</span>';
-    b.addEventListener('click', () => saveDownload(it.url ? { url: it.url, name: it.name } : { text: it.text, name: it.name }));
+    b.addEventListener('click', () => saveDownload(it.url ? { url: it.url, name: it.name } : { text: it.text, name: it.name }, b));
     box.appendChild(b);
   }
   rec.extraEl = box;
@@ -3046,10 +3562,12 @@ function richMsgHtml(text) {
   return out;
 }
 
+let mdSettleEls = new WeakSet();
 function renderRichMsg(el, text, streaming) {
   if (!el) return;
   const key = (streaming ? 'S' : 'F') + '|' + text;
   if (el.__richKey === key) return;
+  const wasStreaming = typeof el.__richKey === 'string' && el.__richKey[0] === 'S';
   el.__richKey = key;
   // While a reply is still streaming keep it as plain fast text; format once done.
   if (streaming || (text.indexOf('```') < 0 && !/[*`\[]/.test(text))) {
@@ -3057,6 +3575,12 @@ function renderRichMsg(el, text, streaming) {
     return;
   }
   el.innerHTML = richMsgHtml(text);
+  // Fresh markdown (headings, code blocks, lists) eases in when the reply settles.
+  if (wasStreaming && !streaming) {
+    el.classList.remove('md-settle');
+    void el.offsetWidth;
+    el.classList.add('md-settle');
+  }
 }
 
 document.addEventListener('click', async (e) => {
@@ -3402,10 +3926,13 @@ let deleteChatTitle = '';
 function closeChatMenu() {
   const menu = $('#chatMenu');
   if (!menu || menu.hidden) return false;
+  const hadFocus = menu.contains(document.activeElement);
+  const anchor = chatMenuAnchor;
   menu.hidden = true;
-  if (chatMenuAnchor) chatMenuAnchor.setAttribute('aria-expanded', 'false');
+  if (anchor) anchor.setAttribute('aria-expanded', 'false');
   chatMenuFor = null;
   chatMenuAnchor = null;
+  if (hadFocus && anchor && anchor.isConnected) { try { anchor.focus(); } catch (e) {} }
   return true;
 }
 
@@ -3435,14 +3962,33 @@ function openChatMenu(c, anchor) {
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
   menu.style.visibility = '';
+  const first = menu.querySelector('.cm-item:not(:disabled)');
+  if (first) { try { first.focus(); } catch (e) {} }
 }
+(function bindChatMenuKeys() {
+  const menu = $('#chatMenu');
+  if (!menu) return;
+  menu.addEventListener('keydown', (ev) => {
+    const items = Array.from(menu.querySelectorAll('.cm-item:not(:disabled)'));
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); items[(i + 1 + items.length) % items.length].focus(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (ev.key === 'Home') { ev.preventDefault(); items[0].focus(); }
+    else if (ev.key === 'End') { ev.preventDefault(); items[items.length - 1].focus(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeChatMenu(); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); closeChatMenu(); }
+  });
+})();
 
 function openRenameModal(c) {
   if (!c) return;
   renameChatId = c.id;
   $('#renameInput').value = c.title || '';
   $('#renameErr').textContent = '';
-  $('#renameOverlay').classList.add('show');
+  const ov = $('#renameOverlay');
+  ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  ov.classList.add('show');
   setTimeout(() => {
     const inp = $('#renameInput');
     if (inp) { inp.focus(); inp.select(); }
@@ -3451,7 +3997,10 @@ function openRenameModal(c) {
 
 function closeRenameModal() {
   renameChatId = null;
-  $('#renameOverlay').classList.remove('show');
+  const ov = $('#renameOverlay');
+  ov.classList.remove('show');
+  const op = ov._opener; ov._opener = null;
+  if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
 }
 
 async function saveRename() {
@@ -3485,13 +4034,18 @@ function openDeleteModal(c) {
   deleteChatTitle = c.title || 'Untitled chat';
   $('#deleteSub').textContent = 'Delete “' + snippet(deleteChatTitle, 52) + '”? This removes it from your chat list and can’t be undone.';
   $('#deleteErr').textContent = '';
-  $('#deleteOverlay').classList.add('show');
+  const ov = $('#deleteOverlay');
+  ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  ov.classList.add('show');
   setTimeout(() => { const btn = $('#deleteConfirm'); if (btn) btn.focus(); }, 40);
 }
 
 function closeDeleteModal() {
   deleteChatId = null;
-  $('#deleteOverlay').classList.remove('show');
+  const ov = $('#deleteOverlay');
+  ov.classList.remove('show');
+  const op = ov._opener; ov._opener = null;
+  if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
 }
 
 async function confirmDeleteChat() {
@@ -3664,13 +4218,22 @@ function openAccModal(acc) {
   setTypeHint();
   $('#mErr').textContent = '';
   accModalOpen = true;
-  $('#overlay').classList.add('show');
-  setTimeout(() => { if (!editingId) $('#mName').focus(); }, 40);
+  const ov = $('#overlay');
+  ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  ov.classList.add('show');
+  setTimeout(() => {
+    if (!accModalOpen) return;
+    const target = editingId ? $('#mName') : $('#mName');
+    if (target) { try { target.focus({ preventScroll: true }); } catch (e) {} }
+  }, 40);
 }
 
 function closeAccModal() {
   accModalOpen = false;
-  $('#overlay').classList.remove('show');
+  const ov = $('#overlay');
+  ov.classList.remove('show');
+  const op = ov._opener; ov._opener = null;
+  if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
 }
 
 document.querySelectorAll('input[name="mType"]').forEach((el) => el.addEventListener('change', setTypeHint));
@@ -3918,16 +4481,23 @@ function relativeLuminance(rgb) {
   const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
 }
-/** Pick an accent that belongs with the background: same colour family, brighter and a bit richer. Near-greys get Claude's terracotta. */
+/** Pick an accent that belongs with the background without ever rotating its hue.
+ *  Colours keep their exact hue (red stays red, green stays green) and neutrals
+ *  (black, white, greys) get a neutral accent so nothing drifts to orange. */
 function deriveAccent(hex) {
   const rgb = hexToRgb(hex);
   if (!rgb) return [217, 119, 87];
-  const [h, s] = rgbToHsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-  const nearGrey = s < 0.08;
-  const nh = nearGrey ? 18 / 360 : ((h * 360 + 12) % 360) / 360;
-  const ns = nearGrey ? 0.62 : Math.max(0.38, Math.min(0.68, s * 0.85 + 0.28));
-  const out = hslToRgb(nh, ns, 0.62);
-  return out.map((v) => Math.round(v * 255));
+  const [h, s, v] = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+  // Near-greys and near-black colours stay neutral (silver on dark, charcoal on light).
+  // Never inject a hue here: that is what turned black/white into terracotta.
+  if (s < 0.08 || v < 0.05) {
+    const y = v < 0.55 ? 216 : 44;
+    return [y, y, y];
+  }
+  // Keep the exact hue, lift saturation and brightness just enough to read as an accent.
+  const ns = Math.max(0.38, Math.min(0.78, s * 0.85 + 0.18));
+  const nv = v < 0.45 ? 0.82 : (v > 0.92 ? 0.88 : 0.86);
+  return hsvToRgb(h, ns, nv);
 }
 
 let accentSigLast = '';
@@ -3938,11 +4508,11 @@ function applyAccentVars(rgb) {
   if (hex === accentSigLast) return;
   accentSigLast = hex;
   const [h, s, l] = rgbToHsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-  // hover shade: a touch lighter/more saturated, never muddy
-  const strong = hslToRgb(h, Math.max(0.2, Math.min(0.75, s)), Math.min(0.86, l + 0.07)).map((v) => Math.round(v * 255));
+  // hover shade: a touch lighter, same hue; neutrals stay neutral
+  const strong = hslToRgb(h, Math.min(1, s), Math.min(0.88, l + 0.07)).map((v) => Math.round(v * 255));
   const strongHex = rgbToHex(strong[0], strong[1], strong[2]);
-  // readable text ON the accent: dark ink for bright accents, warm white for deep ones
-  const onHex = relativeLuminance(rgb) > 0.42 ? '#1c1410' : '#fff7f2';
+  // readable text ON the accent: dark ink for bright accents, clean white for deep ones
+  const onHex = relativeLuminance(rgb) > 0.42 ? '#18181b' : '#ffffff';
   const root = document.documentElement.style;
   root.setProperty('--accent-rgb', rgb.join(','));
   root.setProperty('--accent-strong', strongHex);
@@ -4020,7 +4590,12 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
   const [th, ts] = rgbToHsl(tint[0] / 255, tint[1] / 255, tint[2] / 255);
   const [, bs] = rgbToHsl(base[0] / 255, base[1] / 255, base[2] / 255);
   const light = relativeLuminance(base) > 0.5;
-  const sat = light ? Math.min(0.6, Math.max(0.05, ts) * 1.5) : Math.max(0.28, Math.min(0.58, Math.max(ts, bs) * 0.95));
+  // Neutral tints (black/white/grey backgrounds) keep saturation at 0 so the
+  // panes stay truly neutral instead of picking up a tinted hue.
+  const hueOn = ts >= 0.025;
+  const sat = light
+    ? (hueOn ? Math.min(0.55, Math.max(0.05, ts) * 1.1) : 0)
+    : (hueOn ? Math.min(0.58, Math.max(0.1, Math.max(ts, bs) * 0.95)) : 0);
   const surf = (l, satScale, alpha) => {
     const rgb = hslToRgb(th, sat * satScale, l).map((v) => Math.max(0, Math.min(255, Math.round(v * 255))));
     return alpha == null ? 'rgb(' + rgb.join(',') + ')' : 'rgba(' + rgb.join(',') + ',' + alpha + ')';
@@ -4215,9 +4790,7 @@ function syncBgControls() {
   const dimOut = $('#bgDimOut'), blurOut = $('#bgBlurOut');
   if (dimOut) dimOut.textContent = dim + '%';
   if (blurOut) blurOut.textContent = blur + 'px';
-  const col = $('#bgColor');
   const colHex = HEX_RE.test(s.themeColor || '') ? s.themeColor : '#ffffff';
-  if (col) col.value = colHex;
   const colDot = $('#bgColorDot'), colHexEl = $('#bgColorHex');
   if (colDot) colDot.style.background = colHex;
   if (colHexEl) colHexEl.textContent = colHex;
@@ -4235,14 +4808,22 @@ function syncBgControls() {
   document.querySelectorAll('#accentRow [data-accent]').forEach((b) => {
     const on = accent === 'auto' ? b.dataset.accent === 'auto' : b.dataset.accent === accent;
     b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (b.dataset.accent === 'auto') b.title = accent === 'auto' ? 'Auto — currently ' + shownAccent : 'Derive the accent from the background';
   });
   const pick = $('#accentCustom');
   if (pick) {
-    pick.classList.toggle('on', accent !== 'auto');
+    const isPreset = accent !== 'auto' && ACCENT_CHOICES.some((c) => c.key === accent);
+    const on = accent !== 'auto' && !isPreset;
+    pick.classList.toggle('on', on);
+    pick.setAttribute('aria-pressed', on ? 'true' : 'false');
+    pick.setAttribute('aria-label', on ? 'Custom accent colour: ' + accent : 'Custom accent colour');
     const dot = pick.querySelector('.acc-custom-dot');
-    if (dot) dot.style.background = accent !== 'auto' && HEX_RE.test(shownAccent) ? shownAccent : '';
+    if (dot) dot.style.background = on && HEX_RE.test(shownAccent) ? shownAccent : '';
   }
+  document.querySelectorAll('#bgPresets .swatch').forEach((b) => {
+    b.setAttribute('aria-pressed', b.classList.contains('on') ? 'true' : 'false');
+  });
 }
 
 function mergeSettings(j) {
@@ -4314,7 +4895,7 @@ const CS_PALETTE = [
 ];
 const colorStudio = { target: 'bg', h: 0, s: 0, v: 1, hex: '#ffffff', orig: '#ffffff', open: false };
 
-function csPaint() {
+function csPaint(keepHexText) {
   const st = $('#colorStudio');
   if (!st) return;
   const sv = $('#csSv'), cur = $('#csCursor'), hue = $('#csHue'), prev = $('#csPrev'), hexIn = $('#csHex');
@@ -4326,16 +4907,25 @@ function csPaint() {
   }
   if (hue && document.activeElement !== hue) hue.value = String(Math.round(colorStudio.h * 360));
   if (prev) prev.style.background = colorStudio.hex;
-  if (hexIn && document.activeElement !== hexIn) hexIn.value = colorStudio.hex;
+  if (hexIn && !keepHexText) hexIn.value = colorStudio.hex;
   if (colorStudio.target === 'accent') applyAccentVars(hexToRgb(colorStudio.hex));
+  else {
+    // Live preview on the "Custom colour" chip while dragging in the studio.
+    const dot = $('#bgColorDot'), lab = $('#bgColorHex');
+    if (dot) dot.style.background = colorStudio.hex;
+    if (lab) lab.textContent = colorStudio.hex;
+  }
 }
-function csSetHex(hex) {
+function csSetHex(hex, keepHexText) {
   const rgb = hexToRgb(hex);
   if (!rgb) return false;
   const [h, s, v] = rgbToHsv(rgb[0], rgb[1], rgb[2]);
-  colorStudio.h = h; colorStudio.s = s; colorStudio.v = v;
+  // Keep the last hue when the picked colour is neutral, so the hue slider
+  // afterwards still produces that hue instead of staying stuck on grey.
+  colorStudio.h = s > 0.001 ? h : colorStudio.h;
+  colorStudio.s = s; colorStudio.v = v;
   colorStudio.hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
-  csPaint();
+  csPaint(!!keepHexText);
   return true;
 }
 function openColorStudio(target, anchor) {
@@ -4343,9 +4933,22 @@ function openColorStudio(target, anchor) {
   if (!st) return;
   colorStudio.target = target;
   const s = (state && state.settings) || {};
-  const cur = target === 'bg'
-    ? (HEX_RE.test(s.themeColor || '') ? s.themeColor : '#ffffff')
-    : (HEX_RE.test(s.themeAccent || '') ? s.themeAccent : '#d97757');
+  let cur = '#ffffff';
+  if (target === 'bg') {
+    if (HEX_RE.test(s.themeColor || '')) cur = s.themeColor.toLowerCase();
+    else if (ROOM_PRESETS[s.themePreset]) cur = ROOM_PRESETS[s.themePreset].color;
+    else if (getComputedStyle(document.documentElement).getPropertyValue('--room-color').trim()) {
+      const rr = getComputedStyle(document.documentElement).getPropertyValue('--room-color').trim();
+      if (HEX_RE.test(rr)) cur = rr.toLowerCase();
+    }
+  } else if (HEX_RE.test(s.themeAccent || '')) {
+    cur = s.themeAccent.toLowerCase();
+  } else {
+    // Auto accent: seed with the accent actually on screen (never a hardcoded orange).
+    const live = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').split(',').map((x) => Number(x.trim()));
+    if (live.length === 3 && live.every((n) => Number.isFinite(n))) cur = rgbToHex(live[0], live[1], live[2]);
+    else cur = '#d97757';
+  }
   colorStudio.orig = cur;
   const rgb = hexToRgb(cur) || [255, 255, 255];
   const [h, sat, v] = rgbToHsv(rgb[0], rgb[1], rgb[2]);
@@ -4392,6 +4995,9 @@ function closeColorStudio(revert) {
     if (HEX_RE.test(s.themeAccent || '')) applyAccentVars(hexToRgb(s.themeAccent));
     else { themeSigLast = ''; applyTheme(s); }
     syncBgControls();
+  } else if (revert && colorStudio.target === 'bg') {
+    // Put the saved colour back on the custom colour chip.
+    if (state && state.settings) syncBgControls();
   }
 }
 
@@ -4418,8 +5024,26 @@ function closeColorStudio(revert) {
     sv.addEventListener('pointerup', up);
     sv.addEventListener('pointercancel', up);
   });
+  sv.addEventListener('keydown', (ev) => {
+    const step = ev.shiftKey ? 0.1 : 0.02;
+    let ok = true;
+    if (ev.key === 'ArrowLeft') colorStudio.s = Math.max(0, colorStudio.s - step);
+    else if (ev.key === 'ArrowRight') colorStudio.s = Math.min(1, colorStudio.s + step);
+    else if (ev.key === 'ArrowUp') colorStudio.v = Math.min(1, colorStudio.v + step);
+    else if (ev.key === 'ArrowDown') colorStudio.v = Math.max(0, colorStudio.v - step);
+    else ok = false;
+    if (!ok) return;
+    ev.preventDefault();
+    const rgb = hsvToRgb(colorStudio.h, colorStudio.s, colorStudio.v);
+    colorStudio.hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
+    csPaint();
+  });
   hue.addEventListener('input', () => {
     colorStudio.h = Number(hue.value) / 360;
+    // If the picker sits on black/white/grey, wake saturation/value so the
+    // chosen hue is immediately visible.
+    if (colorStudio.s < 0.02) colorStudio.s = 1;
+    if (colorStudio.v < 0.05) colorStudio.v = 0.55;
     const rgb = hsvToRgb(colorStudio.h, colorStudio.s, colorStudio.v);
     colorStudio.hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
     csPaint();
@@ -4427,7 +5051,7 @@ function closeColorStudio(revert) {
   hexIn.addEventListener('input', () => {
     let v = hexIn.value.trim();
     if (v && !v.startsWith('#')) v = '#' + v;
-    if (HEX_RE.test(v)) csSetHex(v.toLowerCase());
+    if (HEX_RE.test(v)) csSetHex(v.toLowerCase(), true);
   });
   hexIn.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); $('#csApply').click(); }
@@ -4440,8 +5064,6 @@ function closeColorStudio(revert) {
     const target = colorStudio.target;
     closeColorStudio(false);
     if (target === 'bg') {
-      const col = $('#bgColor');
-      if (col) col.value = hex;
       try {
         // A newly picked background sets the accent to auto so the accent
         // always belongs to the chosen colour scheme (it can be overridden
@@ -4452,7 +5074,19 @@ function closeColorStudio(revert) {
         toast('Background colour: ' + hex);
       } catch (e) { toast(e.message, true); syncBgControls(); }
     } else {
-      setAccent(hex, 'Accent colour: ' + hex);
+      try {
+        await queueSettings({ themeAccent: hex });
+        syncBgControls();
+        uiBlip('save');
+        toast('Accent colour: ' + hex);
+      } catch (e) {
+        toast(e.message, true);
+        if (state && state.settings) {
+          if (HEX_RE.test(state.settings.themeAccent || '')) applyAccentVars(hexToRgb(state.settings.themeAccent));
+          else { themeSigLast = ''; applyTheme(state.settings); }
+        }
+        syncBgControls();
+      }
     }
   });
   document.addEventListener('mousedown', (ev) => {
@@ -4478,6 +5112,8 @@ function buildBgPresets() {
     b.className = 'swatch';
     b.dataset.preset = id;
     b.title = p.label;
+    b.setAttribute('aria-label', p.label);
+    b.setAttribute('aria-pressed', 'false');
     const sw = document.createElement('span');
     sw.className = 'sw-dot';
     sw.style.background = p.swatch;
@@ -4486,7 +5122,10 @@ function buildBgPresets() {
     nm.textContent = p.label;
     b.appendChild(sw); b.appendChild(nm);
     b.addEventListener('click', async () => {
-      document.querySelectorAll('#bgPresets .swatch').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('#bgPresets .swatch').forEach((x) => {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+      });
       try {
         const j = await queueSettings({ themePreset: id, themeAccent: 'auto' });
         if (state && state.settings) syncBgControls();
@@ -4505,8 +5144,9 @@ function buildAccentRow() {
   auto.type = 'button';
   auto.className = 'acc-auto';
   auto.dataset.accent = 'auto';
-  auto.textContent = 'Auto';
+  auto.innerHTML = '<svg class="acc-auto-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1Z"/></svg><span>Auto</span>';
   auto.title = 'Derive the accent from the background';
+  auto.setAttribute('aria-pressed', 'false');
   auto.addEventListener('click', () => setAccent('auto', 'Accent: auto'));
   row.appendChild(auto);
   for (const c of ACCENT_CHOICES) {
@@ -4515,6 +5155,8 @@ function buildAccentRow() {
     b.className = 'acc-swatch';
     b.dataset.accent = c.key;
     b.title = c.label;
+    b.setAttribute('aria-label', c.label);
+    b.setAttribute('aria-pressed', 'false');
     b.style.setProperty('--c', c.key);
     b.style.background = c.key;
     b.addEventListener('click', () => setAccent(c.key, 'Accent: ' + c.label));
@@ -4543,7 +5185,10 @@ function bindSeg(segId, inputId) {
   seg.querySelectorAll('button[data-val]').forEach((b) => {
     b.addEventListener('click', () => {
       input.value = b.dataset.val;
-      seg.querySelectorAll('button[data-val]').forEach((x) => x.classList.toggle('on', x === b));
+      seg.querySelectorAll('button[data-val]').forEach((x) => {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+      });
       uiBlip('toggle');
     });
   });
@@ -4552,7 +5197,11 @@ function setSeg(segId, inputId, val) {
   const seg = $(segId), input = $(inputId);
   if (!seg || !input) return;
   input.value = String(val);
-  seg.querySelectorAll('button[data-val]').forEach((b) => b.classList.toggle('on', b.dataset.val === String(val)));
+  seg.querySelectorAll('button[data-val]').forEach((b) => {
+    const on = b.dataset.val === String(val);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
 }
 bindSeg('#segDoneSound', '#sDoneSound');
 bindSeg('#segExpired', '#sExpired');
@@ -4584,10 +5233,24 @@ function syncSettingsModal() {
 function openSettings() {
   setAccPop(false);
   setModalOpen = true;
-  $('#setOverlay').classList.add('show');
+  const ov = $('#setOverlay');
+  ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  ov.classList.add('show');
   syncSettingsModal();
+  setTimeout(() => {
+    if (!setModalOpen) return;
+    const first = ov.querySelector('.set-head button, button, input, [tabindex]');
+    if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+  }, 40);
 }
-function closeSettings() { setModalOpen = false; $('#setOverlay').classList.remove('show'); }
+function closeSettings() {
+  setModalOpen = false;
+  const ov = $('#setOverlay');
+  if (!ov) return;
+  ov.classList.remove('show');
+  const op = ov._opener; ov._opener = null;
+  if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
+}
 
 $('#settingsBtn').addEventListener('click', openSettings);
 $('#setCancel').addEventListener('click', closeSettings);
@@ -4617,7 +5280,7 @@ $('#bgBlur').addEventListener('change', async () => {
 
 $('#bgColorBtn').addEventListener('click', () => openColorStudio('bg', $('#bgColorBtn')));
 $('#bgColorApply').addEventListener('click', async () => {
-  const v = $('#bgColor').value;
+  const v = ($('#bgColorHex').textContent || '').trim().toLowerCase();
   if (!HEX_RE.test(v)) { toast('Pick a colour first.', true); return; }
   try {
     await queueSettings({ themePreset: 'color', themeColor: v.toLowerCase(), themeAccent: 'auto' });
@@ -4785,7 +5448,7 @@ function setupCustomSelect(root, onChange) {
   };
 
   root._setValue = (v) => paint(v);
-  root._closeList = () => closeList(false);
+  root._closeList = (focusTrigger) => closeList(!!focusTrigger);
 
   trigger.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -4824,7 +5487,11 @@ function setupCustomSelect(root, onChange) {
         for (const o of opts) o.classList.remove('active');
         opts[opts.length - 1].classList.add('active'); opts[opts.length - 1].focus();
       } else if (ev.key === 'Tab') {
-        closeList();
+        ev.preventDefault();
+        closeList(true);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault(); ev.stopPropagation();
+        closeList(true);
       }
     });
   });
@@ -4899,10 +5566,9 @@ document.addEventListener('keydown', (ev) => {
     if (renameChatId) return closeRenameModal();
     if (deleteChatId) return closeDeleteModal();
     if (accPopOpen) return setAccPop(false);
-    if (document.activeElement && document.activeElement.id === 'accentPick') return;
     if (!$('#modelMenu').hidden) {
       const openList = document.querySelector('.model-menu .cs-list:not([hidden])');
-      if (openList) return openList.parentElement._closeList();
+      if (openList) return openList.parentElement._closeList(true);
       return closeModelMenu(true);
     }
     if (accModalOpen) return closeAccModal();
@@ -5253,6 +5919,7 @@ function uiConfirm(opts) {
     ok.className = 'btn ' + (danger ? 'danger' : 'primary');
     card.classList.toggle('safe', !danger);
     $('#confirmIco').innerHTML = opts.icon || ICON_TRASH;
+    const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     ov.classList.add('show');
     setTimeout(() => { try { (danger ? cancel : ok).focus(); } catch (e) {} }, 40);
     let settled = false;
@@ -5264,14 +5931,24 @@ function uiConfirm(opts) {
       document.removeEventListener('keydown', onKey, true);
       ok.removeEventListener('click', onOk);
       cancel.removeEventListener('click', onCancel);
+      if (opener && opener.isConnected) { try { opener.focus(); } catch (e) {} }
       resolve(val);
     };
     const onOk = () => finish(true);
     const onCancel = () => finish(false);
     const onBack = (ev) => { if (ev.target === ov) finish(false); };
     const onKey = (ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
-      else if (ev.key === 'Enter' && document.activeElement !== cancel) { ev.preventDefault(); finish(true); }
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); return; }
+      if (ev.key === 'Tab') {
+        // Keep keyboard focus inside the two-button dialog.
+        ev.preventDefault();
+        const next = document.activeElement === cancel ? ok : cancel;
+        try { next.focus(); } catch (e) {}
+        return;
+      }
+      // Enter only confirms when the confirm button itself is focused; early
+      // accidental key presses (before the focus lands) must never delete.
+      if (ev.key === 'Enter' && document.activeElement === ok) { ev.preventDefault(); finish(true); }
     };
     ok.addEventListener('click', onOk);
     cancel.addEventListener('click', onCancel);
@@ -5291,7 +5968,6 @@ function setupNumberSteppers() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'num-step';
-      b.tabIndex = -1;
       b.textContent = glyph;
       b.title = label;
       b.setAttribute('aria-label', label);
@@ -5319,21 +5995,43 @@ function setupNumberSteppers() {
   const tip = $('#casTip');
   if (!tip) return;
   let cur = null;
+  // Move title text into data-tip for good, so the browser never shows its own
+  // delayed tooltip after we hide ours.
+  const migrate = (el) => {
+    if (!el || !el.getAttribute) return;
+    const t = el.getAttribute('title');
+    if (t != null) {
+      if (t.trim()) el.setAttribute('data-tip', t);
+      el.removeAttribute('title');
+    }
+  };
+  const migrateTree = (root) => {
+    if (!root || !root.querySelectorAll) return;
+    if (root.hasAttribute && root.hasAttribute('title')) migrate(root);
+    root.querySelectorAll('[title]').forEach(migrate);
+  };
+  migrateTree(document);
+  try {
+    const mo = new MutationObserver((muts) => {
+      for (const m of muts) {
+        if (m.type === 'attributes' && m.attributeName === 'title') migrate(m.target);
+        else if (m.addedNodes) m.addedNodes.forEach((n) => { if (n.nodeType === 1) migrateTree(n); });
+      }
+    });
+    mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+  } catch (e) { /* observer unavailable: mouseover fallback below still migrates */ }
   const hide = () => {
     if (!cur) return;
-    const el = cur;
     cur = null;
-    if (el._casTitle != null) { el.setAttribute('title', el._casTitle); el._casTitle = null; }
     tip.classList.remove('show');
   };
   const show = (el) => {
     if (!el || el === cur || !el.isConnected) return;
-    const txt = el._casTitle != null ? el._casTitle : el.getAttribute('title');
+    migrate(el);
+    const txt = el.getAttribute('data-tip');
     if (!txt || !txt.trim()) return;
     if (cur) hide();
     cur = el;
-    el._casTitle = el.getAttribute('title');
-    el.removeAttribute('title');
     tip.textContent = txt;
     tip.style.visibility = 'hidden';
     tip.classList.add('show');
@@ -5350,7 +6048,7 @@ function setupNumberSteppers() {
     tip.style.visibility = '';
   };
   document.addEventListener('mouseover', (e) => {
-    const el = e.target && e.target.closest ? e.target.closest('[title]') : null;
+    const el = e.target && e.target.closest ? e.target.closest('[title],[data-tip]') : null;
     if (el && el !== tip) { show(el); return; }
     if (!el && cur && !cur.contains(e.target)) hide();
   });
@@ -5359,6 +6057,17 @@ function setupNumberSteppers() {
     const to = e.relatedTarget;
     if (to && cur.contains(to)) return;
     hide();
+  });
+  // Keyboard users get the same tooltip when tabbing to a control.
+  document.addEventListener('focusin', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[title],[data-tip]') : null;
+    if (!el || el === tip) return;
+    let kb = false;
+    try { kb = el.matches(':focus-visible'); } catch (err) { kb = true; }
+    if (kb) show(el);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (cur && (e.target === cur || cur.contains(e.target))) hide();
   });
   document.addEventListener('pointerdown', hide, true);
   window.addEventListener('scroll', hide, true);
@@ -5373,7 +6082,7 @@ function setupNumberSteppers() {
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch (e) {}
   if (!fine) return;
-  const SEL = 'button, a.btn, .nav-row, .newchat, .sugg, .swatch, .cs-trigger, .cs-opt, .acc-row';
+  const SEL = 'button, a.btn, .nav-row, .newchat, .sugg, .swatch, .cs-trigger, .cs-opt, .acc-main';
   document.addEventListener('pointerdown', (e) => {
     const host = e.target && e.target.closest ? e.target.closest(SEL) : null;
     if (!host || host.disabled) return;

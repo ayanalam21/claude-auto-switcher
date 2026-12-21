@@ -8,7 +8,8 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 - **Auto-switch on usage limit.** The active account's background page is checked every few seconds for usage-limit messages and expired logins. When one appears, the app marks that account as out of usage with its reset time (or a fallback cooldown), moves to the next usable account round-robin, opens a fresh chat there, and sends the conversation transcript plus the pending message as a handoff prompt. The reply streams back into the app's chat window.
 - **Clear notices + notifications.** A banner appears under the top bar (with a Windows notification and soft chime) when a reply is done, an account runs out of usage (showing when it resets), every account is out of usage, or the app switches accounts with the handoff. Accounts in the sidebar show “Out of usage · resets <time>”.
 - **Glass theme.** Settings → Background includes Glass, which puts vivid tinted glass panels over a sharp copy of your real Windows desktop wallpaper (with a glossy aurora fallback when no wallpaper is available). Panels keep zero blur and carry a soft text halo so every label stays readable over bright wallpapers; only menus, popovers and pop-ups get a whisper of frost.
-- **Every control is custom.** No stock browser widgets anywhere: custom Model and Effort dropdowns with roving keyboard focus, custom sliders with live gradient fill, custom switches, custom number steppers, a custom confirmation dialog, floating tooltips (native title popups are swapped out), button ripples, and a custom Settings studio.
+- **Every control is custom.** No stock browser widgets anywhere: custom Model and Effort dropdowns with roving keyboard focus, custom sliders with live gradient fill, custom switches, custom number steppers, a custom confirmation dialog, floating tooltips (native title attributes are migrated to `data-tip`, so browser popups never appear), button and list ripples, custom video/audio transport bars (no native media controls), custom scrollbars, and a custom colour studio with a hue-faithful picker for every colour, including black, white and greys.
+- **Switch portal & motion.** When the app changes accounts it plays a full-screen portal (orbiting rings, warp streaks, account names from → to, live stage, then a “Switched / Ready” beat). Chat switches, account pills, new messages, notices, toasts, downloads and modals all animate, with a reduced-motion path that keeps things calm and still usable.
 - **Self-healing connection.** The UI retries transient fetch failures instead of showing “Failed to fetch”, keeps the event stream alive with heartbeats, and resyncs state after sleep/drops. If Claude's background page drops mid-answer, the app reopens a fresh chat and resends the handoff automatically once.
 - **Waiting messages are delivered later.** If every account is out of usage, the message stays pending and is sent automatically when a limit window ends or an account is signed in again.
 - **History sync is tracked per account.** The app knows how much of the conversation each live Claude page has seen; only accounts with a fresh page get the handoff prompt, so follow-up messages on the same account are sent as plain messages.
@@ -24,7 +25,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `dist\Claude-Auto-Switcher-2.0.0-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude-Auto-Switcher-2.0.11-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -32,7 +33,7 @@ Or send the one-command installer:
 irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
 ```
 
-It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, synthwave floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines.
+It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, a synthwave sun and floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, hyperspace warp interstitials between scenes, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines.
 
 ## Tests
 
@@ -42,6 +43,7 @@ node test\feature-check.js
 node test\switch-check.js
 node test\ui-check.js
 node test\motion-check.js
+node test\installer-check.js
 ```
 
 ## How the pieces work
@@ -82,13 +84,17 @@ node test\motion-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, `dist\Claude-Auto-Switcher-2.0.0-win-x64.zip`.
+Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.11-win-x64.zip`.
 
 Tests:
 
 ```powershell
 node test\mock-test.js
+node test\feature-check.js
+node test\switch-check.js
 node test\ui-check.js
+node test\motion-check.js
+node test\installer-check.js
 ```
 
 Notes:

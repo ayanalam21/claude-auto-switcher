@@ -109,19 +109,31 @@ Message box
     Model and Effort use custom animated dropdowns with full keyboard
     navigation; sliders fill with an accent gradient; switches, segmented
     buttons, colour swatches, number steppers, confirm dialogs, floating
-    tooltips and button ripples are all part of the app's own look.
+    tooltips (no browser title popups), button ripples, custom scrollbars,
+    and custom video/audio transport bars (play, scrub, time, mute - never
+    the stock media controls) are all part of the app's own look.
+  - Video and audio attachments play in a custom player with its own play /
+    pause button, draggable scrub rail, time readout and mute control.
+  - Account switches play a full-screen switch portal (orbiting rings, warp
+    streaks, names from -> to and a live stage) and finish with a "Switched"
+    beat. Chat switches, account pills, new messages, notices, toasts,
+    download chips and dialogs all animate; reduced-motion settings keep the
+    interface calm and still fully usable.
   - Gear icon opens Settings:
       * Background: Clean white (default), Glass (tinted glass panels over
         your real desktop wallpaper with the wallpaper kept completely sharp),
         Claude warm charcoal + terracotta,
         Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
         custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
-        Custom colours open a built-in colour studio with a hue slider, hex
-        field and palette, and picking a background makes the accent follow it
-        automatically until you choose a different accent.
+        Custom colours open a built-in colour studio with a saturation/
+        brightness pad, hue slider, hex field and palette. Every picked colour
+        is kept as picked - black stays black, greys stay neutral, reds stay
+        red (nothing drifts to orange) - and picking a background makes the
+        accent follow its hue automatically until you choose another accent.
       * Dim and Blur sliders for the background.
       * Accent, sidebar & logo colour: Auto (picked from the background or
-        custom colour), swatches, or your own accent from the colour studio.
+        custom colour, neutral for greys/black/white), swatches, or your own
+        accent from the colour studio.
       * Sound: when Claude finishes (Chime + say "Done", Chime only, Silent)
         and a toggle for soft interface sounds.
       * Desktop notifications: Windows notification + chime when Claude
@@ -161,13 +173,15 @@ GOOD TO KNOW
 - One-command install/update: run
   irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
   It plays an animated terminal showcase while it works: a spinning shaded 3D
-  cube in a retro starfield with comets, data rain, a synthwave floor grid,
-  live speed/ETA readout, throughput sparkline and a comet-headed progress bar
-  that bursts fireworks at milestones. When the download finishes, fireworks,
-  confetti and a big block-letter DONE celebration play, then an animated
-  install checklist, then a READY finale. Prefer no animation? Add -NoAnim
-  (or set NO_COLOR) for plain progress lines; redirected output falls back
-  automatically.
+  cube in a retro starfield with comets, data rain, a synthwave sun and floor
+  grid, live speed/ETA readout, throughput sparkline and a comet-headed
+  progress bar that bursts fireworks at milestones. Between stages a
+  hyperspace warp flies the cube through tunnel rings and light streaks under
+  giant block lettering (DOWNLOAD, INSTALL, READY). When the download
+  finishes, fireworks, falling confetti and a big block-letter DONE
+  celebration play, then an animated install checklist, then a READY finale.
+  Prefer no animation? Add -NoAnim (or set NO_COLOR) for plain progress lines;
+  redirected output falls back automatically.
   It installs to %LOCALAPPDATA%\ClaudeSwitcher\app, opens the app, and leaves a
   ready-to-open Claude Auto Switcher.exe in your Downloads folder so you can
   double-click it again any time from File Explorer.

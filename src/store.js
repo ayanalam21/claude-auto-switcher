@@ -32,6 +32,24 @@ function defaultDownloadDir() {
 }
 const THEME_IMAGE_RE = /^[a-f0-9]{8,40}\.[a-z0-9]{2,5}$/;
 
+function asBool(v, dflt) {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string') {
+    const t = v.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(t)) return true;
+    if (['false', '0', 'no', 'off'].includes(t)) return false;
+  }
+  return dflt;
+}
+
+function cleanText(v, fallback, max) {
+  if (typeof v !== 'string') return fallback;
+  const t = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  if (!t.trim()) return fallback;
+  return t.length > max ? t.slice(0, max) : t;
+}
+
 const DEFAULT_HANDOFF = [
   '[Continuation handoff]',
   'The previous account hit its usage limit, so this conversation is continuing here on a fresh chat. Treat the transcript below as the full conversation so far and continue seamlessly in the same role. Do not mention or summarize this handoff unless asked.',
@@ -179,23 +197,32 @@ function normalizeSettings(raw) {
       if (s.themePreset === 'white' && String(s.themeColor || '').toLowerCase() === '#f6f5f2') s.themeColor = DEFAULT_THEME_COLOR;
     }
   }
-  s.chatsCollapsed = !!s.chatsCollapsed;
-  s.chatSortDesc = s.chatSortDesc !== false;
-  s.autoContinue = s.autoContinue !== false;
-  s.handoffSaveFile = s.handoffSaveFile !== false;
-  s.uiSounds = s.uiSounds !== false;
-  s.notifyDesktop = s.notifyDesktop !== false;
+  s.chatsCollapsed = asBool(s.chatsCollapsed, false);
+  s.chatSortDesc = asBool(s.chatSortDesc, true);
+  s.autoContinue = asBool(s.autoContinue, true);
+  s.handoffSaveFile = asBool(s.handoffSaveFile, true);
+  s.uiSounds = asBool(s.uiSounds, true);
+  s.notifyDesktop = asBool(s.notifyDesktop, true);
+  s.handoffPrompt = cleanText(s.handoffPrompt, DEFAULT_SETTINGS.handoffPrompt, 60000);
+  s.requestPendingPrompt = cleanText(s.requestPendingPrompt, DEFAULT_SETTINGS.requestPendingPrompt, 20000);
+  s.requestNonePrompt = cleanText(s.requestNonePrompt, DEFAULT_SETTINGS.requestNonePrompt, 8000);
   s.downloadDir = typeof s.downloadDir === 'string' ? s.downloadDir.replace(/[\x00-\x1f]/g, '').trim().slice(0, 400) : '';
   s.themeVersion = THEME_VERSION;
   s.checkIntervalMs = Math.max(1000, Math.min(30000, Number(s.checkIntervalMs) || DEFAULT_SETTINGS.checkIntervalMs));
   s.cooldownMinutes = Math.max(1, Math.min(10080, Number(s.cooldownMinutes) || DEFAULT_SETTINGS.cooldownMinutes));
   s.handoffChars = Math.max(2000, Math.min(200000, Number(s.handoffChars) || DEFAULT_SETTINGS.handoffChars));
-  s.autoSwitch = !!s.autoSwitch;
-  s.switchOnExpired = s.switchOnExpired !== false;
+  s.autoSwitch = asBool(s.autoSwitch, DEFAULT_SETTINGS.autoSwitch);
+  s.switchOnExpired = asBool(s.switchOnExpired, DEFAULT_SETTINGS.switchOnExpired);
   s.doneSound = ['voice', 'chime', 'off'].includes(s.doneSound) ? s.doneSound : 'voice';
   s.themePreset = THEME_PRESETS.includes(s.themePreset) ? s.themePreset : DEFAULT_SETTINGS.themePreset;
   s.themeColor = typeof s.themeColor === 'string' && /^#[0-9a-f]{6}$/i.test(s.themeColor) ? s.themeColor.toLowerCase() : DEFAULT_THEME_COLOR;
-  s.themeImage = typeof s.themeImage === 'string' && THEME_IMAGE_RE.test(s.themeImage) ? s.themeImage : '';
+  // A background image only counts if the file really exists on disk; an API
+  // caller cannot point the theme at a name that was never uploaded.
+  let hasThemeFile = false;
+  if (typeof s.themeImage === 'string' && THEME_IMAGE_RE.test(s.themeImage)) {
+    try { hasThemeFile = fs.existsSync(path.join(THEMES_DIR, s.themeImage)); } catch { hasThemeFile = false; }
+  }
+  if (!hasThemeFile) s.themeImage = '';
   s.themeImageName = typeof s.themeImageName === 'string' ? s.themeImageName.slice(0, 150) : '';
   s.themeImageMime = typeof s.themeImageMime === 'string' ? s.themeImageMime.slice(0, 80) : '';
   s.themeAccent = typeof s.themeAccent === 'string' && /^#[0-9a-f]{6}$/i.test(s.themeAccent) ? s.themeAccent.toLowerCase() : 'auto';

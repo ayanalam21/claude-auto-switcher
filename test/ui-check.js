@@ -105,6 +105,15 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     if (upTxt.status !== 200 || upTxt.j.kind !== 'file') throw new Error('txt upload failed');
     const upMp4 = await upload('clip.mp4', 'video/mp4', MP4);
     if (upMp4.status !== 200 || upMp4.j.kind !== 'video') throw new Error('mp4 upload failed');
+    // A real (tiny, silent) WAV so Chrome loads metadata in the custom audio player.
+    const wavSamples = 4000, wavRate = 8000;
+    const WAV = Buffer.alloc(44 + wavSamples);
+    WAV.write('RIFF', 0); WAV.writeUInt32LE(36 + wavSamples, 4); WAV.write('WAVE', 8);
+    WAV.write('fmt ', 12); WAV.writeUInt32LE(16, 16); WAV.writeUInt16LE(1, 20); WAV.writeUInt16LE(1, 22);
+    WAV.writeUInt32LE(wavRate, 24); WAV.writeUInt32LE(wavRate, 28); WAV.writeUInt16LE(1, 32); WAV.writeUInt16LE(8, 34);
+    WAV.write('data', 36); WAV.writeUInt32LE(wavSamples, 40); WAV.fill(128, 44);
+    const upWav = await upload('voice clip.wav', 'audio/wav', WAV);
+    if (upWav.status !== 200 || upWav.j.kind !== 'audio') throw new Error('wav upload failed');
 
     const full = await fetch(`${base}/api/uploads/${upPng.j.id}`);
     const fullBuf = Buffer.from(await full.arrayBuffer());
@@ -151,19 +160,33 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     if (rmCheck.status !== 404) throw new Error('removed pending upload still on server (status ' + rmCheck.status + ')');
     console.log('Composer pending/remove checks OK');
 
-    // Render a message with image + video + file attachments (client-side state injection).
+    // Render a message with image + video + audio attachments (client-side state injection).
     const st = await (await fetch(`${base}/api/state`)).json();
     st.conversation = [
       { id: 'mtest1', role: 'user', text: '', ts: Date.now(), attachments: [{ id: upPng.j.id, name: 'photo test.png', mime: 'image/png', size: PNG.length, kind: 'image' }] },
       { id: 'mtest2', role: 'user', text: 'Watch this clip and read the notes', ts: Date.now(), attachments: [{ id: upMp4.j.id, name: 'clip.mp4', mime: 'video/mp4', size: MP4.length, kind: 'video' }] },
+      { id: 'mtest3', role: 'user', text: '', ts: Date.now(), attachments: [{ id: upWav.j.id, name: 'voice clip.wav', mime: 'audio/wav', size: WAV.length, kind: 'audio' }] },
     ];
     const inj = await call('Runtime.evaluate', { expression: `(function(){ if (!window.__origOnState) { window.__origOnState = onState; onState = function(s){ if (window.__holdState) return; window.__origOnState(s); }; } window.__holdState = true; window.__origOnState(${JSON.stringify(st)}); })()` });
     if (inj.exceptionDetails) throw new Error('state injection failed: ' + JSON.stringify((inj.exceptionDetails.exception && inj.exceptionDetails.exception.description) || inj.exceptionDetails.text));
     await cdp.sleep(1400);
-    const rendered = JSON.parse(await evalIn('JSON.stringify({ msgs: document.querySelectorAll("#thread .msg").length, imgs: document.querySelectorAll("#thread .att-img").length, imgOk: (document.querySelector("#thread .att-img") || {}).naturalWidth || 0, vids: document.querySelectorAll("#thread .att-video").length, onlyAtts: document.querySelectorAll("#thread .bubble.only-atts").length, title: document.querySelector("#chatTitle").textContent })'));
+    const rendered = JSON.parse(await evalIn(`JSON.stringify({
+      msgs: document.querySelectorAll("#thread .msg").length,
+      imgs: document.querySelectorAll("#thread .att-img").length,
+      imgOk: (document.querySelector("#thread .att-img") || {}).naturalWidth || 0,
+      vids: document.querySelectorAll("#thread .cmp-video").length,
+      auds: document.querySelectorAll("#thread .cmp-audio").length,
+      nativeControls: document.querySelectorAll('#thread video[controls], #thread audio[controls]').length,
+      mediaBtns: document.querySelectorAll('#thread .cmp-video .cmp-btn, #thread .cmp-audio .cmp-btn').length,
+      scrubs: document.querySelectorAll('#thread .cmp-scrub[role="slider"]').length,
+      onlyAtts: document.querySelectorAll("#thread .bubble.only-atts").length,
+      title: document.querySelector("#chatTitle").textContent,
+    })`));
     console.log('attachment render:', JSON.stringify(rendered), 'realMp4:', hasRealMp4);
     const vidOk = hasRealMp4 ? rendered.vids === 1 : rendered.vids >= 0;
-    if (rendered.msgs !== 2 || rendered.imgs !== 1 || !vidOk || rendered.onlyAtts !== 1) throw new Error('attachment message rendering failed');
+    if (rendered.msgs !== 3 || rendered.imgs !== 1 || !vidOk || rendered.auds !== 1 || rendered.onlyAtts !== 2) throw new Error('attachment message rendering failed');
+    if (rendered.nativeControls !== 0) throw new Error('native media controls leaked into the chat: ' + JSON.stringify(rendered));
+    if (rendered.scrubs !== 2 || rendered.mediaBtns < 3) throw new Error('custom media transport missing: ' + JSON.stringify(rendered));
     if (rendered.title !== 'photo test.png') throw new Error('attachment-only chat title wrong: ' + rendered.title);
     await shot('switcher-attachment-message.png');
     // put the real conversation back
@@ -401,9 +424,16 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       const tipEl = document.querySelector('#settingsBtn');
       tipEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       const tip = document.querySelector('#casTip');
-      const tipShown = tip.classList.contains('show') && tip.textContent.length > 0 && !tipEl.hasAttribute('title');
+      const tipShown = tip.classList.contains('show') && tip.textContent.length > 0 && !tipEl.hasAttribute('title') && tipEl.getAttribute('data-tip').length > 0;
       tipEl.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
-      const tipHidden = !tip.classList.contains('show') && tipEl.hasAttribute('title');
+      // Hidden tooltip must never restore a native title attribute.
+      const tipHidden = !tip.classList.contains('show') && !tipEl.hasAttribute('title') && tipEl.getAttribute('data-tip').length > 0;
+      // No element in the app keeps a native title around for the browser's own tooltip.
+      const nativeTitles = document.querySelectorAll('[title]').length;
+      // Keyboard focus shows the same custom tooltip.
+      tipEl.focus();
+      const focusTipShown = tip.classList.contains('show');
+      tipEl.blur();
       const btn = document.querySelector('#newChatBtn');
       const r = btn.getBoundingClientRect();
       btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
@@ -413,13 +443,136 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       stepper.closest('.num-stepper').querySelectorAll('.num-step')[1].click();
       const after = Number(stepper.value);
       stepper.value = String(before);
-      return JSON.stringify({ tipShown, tipHidden, rip, stepDelta: after - before });
+      return JSON.stringify({ tipShown, tipHidden, focusTipShown, nativeTitles, rip, stepDelta: after - before });
     })()`));
     console.log('micro-interactions:', JSON.stringify(micro));
     if (!micro.tipShown || !micro.tipHidden || !micro.rip || micro.stepDelta !== 1000) {
       throw new Error('custom tooltip/ripple/stepper missing: ' + JSON.stringify(micro));
     }
+    if (micro.nativeTitles !== 0) throw new Error('native title tooltips left on page: ' + micro.nativeTitles);
+    if (!micro.focusTipShown) throw new Error('custom tooltip does not show on keyboard focus');
     console.log('Custom controls checks OK');
+
+    // ---------------- custom colour picker fidelity (regression for "black turned orange")
+    const hueOf = (rgb) => {
+      const [r, g, b] = rgb.map((v) => v / 255);
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx === mn) return null;
+      const d = mx - mn;
+      let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+      return h;
+    };
+    const hueDiff = (a, b) => { if (a == null || b == null) return 180; const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+    const readTheme = async () => JSON.parse(await evalIn(`JSON.stringify((function(){
+      const cs = getComputedStyle(document.documentElement);
+      const g = (k) => cs.getPropertyValue(k).trim();
+      const rgb = (s) => { const m = /rgba?\\(([^)]+)\\)/.exec(s); if (m) return m[1].split(',').slice(0,3).map(Number); const h = /^#([0-9a-f]{6})$/i.exec(s); if (h) { const n = parseInt(h[1],16); return [(n>>16)&255,(n>>8)&255,n&255]; } return []; };
+      const roomRaw = g('--room-color');
+      return { accent: g('--accent-rgb').split(',').map(Number), accentHex: g('--accent'), side: rgb(g('--side-solid')), bg: rgb(g('--bg')), room: roomRaw, roomRgb: rgb(roomRaw) };
+    })())`));
+    const colorCases = [
+      { hex: '#000000', neutral: true }, { hex: '#ffffff', neutral: true }, { hex: '#808080', neutral: true },
+      { hex: '#ff0000', hue: 0 }, { hex: '#00a651', hue: 149 }, { hex: '#0000ff', hue: 240 },
+      { hex: '#ffff00', hue: 60 }, { hex: '#ff00ff', hue: 300 }, { hex: '#7a3fb0', hue: 271 },
+      { hex: '#0d1322', hue: 223 }, { hex: '#2b1a12', hue: 20 },
+    ];
+    for (const c of colorCases) {
+      const sr = await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ themePreset: 'color', themeColor: c.hex, themeAccent: 'auto' }) });
+      if (!sr.ok) throw new Error('settings failed for ' + c.hex);
+      await cdp.sleep(260);
+      const t = await readTheme();
+      console.log('theme', c.hex, JSON.stringify(t));
+      const wantRgb = [(parseInt(c.hex.slice(1, 3), 16)), parseInt(c.hex.slice(3, 5), 16), parseInt(c.hex.slice(5, 7), 16)];
+      if (!Array.isArray(t.roomRgb) || t.roomRgb.join(',') !== wantRgb.join(',')) throw new Error(`room colour mismatch for ${c.hex}: ${t.roomRgb} (${t.room})`);
+      if (c.neutral) {
+        const aSpread = Math.max(...t.accent) - Math.min(...t.accent);
+        const sSpread = t.side.length ? Math.max(...t.side) - Math.min(...t.side) : 99;
+        const bSpread = t.bg.length ? Math.max(...t.bg) - Math.min(...t.bg) : 99;
+        if (aSpread > 3 || sSpread > 4 || bSpread > 4) throw new Error(`neutral colour ${c.hex} drifted to a hue: ${JSON.stringify(t)}`);
+      } else {
+        const ah = hueOf(t.accent);
+        if (hueDiff(ah, c.hue) > 6) throw new Error(`accent hue drifted for ${c.hex}: got ${ah}, want ${c.hue}`);
+        const sh = hueOf(t.side);
+        if (sh != null && Math.max(...t.side) - Math.min(...t.side) > 12 && hueDiff(sh, c.hue) > 14) throw new Error(`surface hue drifted for ${c.hex}: got ${sh}`);
+      }
+    }
+    console.log('custom colour fidelity checks OK');
+
+    // Colour studio round-trips: type black -> apply -> saved + neutral UI;
+    // hue slider wakes up from black; custom accent applies verbatim.
+    await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ themePreset: 'white', themeAccent: 'auto' }) });
+    await cdp.sleep(350);
+    await evalIn('document.querySelector("#settingsBtn").click()');
+    await cdp.sleep(300);
+    const studioBlack = JSON.parse(await evalIn(`(async function(){
+      document.querySelector('#bgColorBtn').click();
+      await new Promise((r) => setTimeout(r, 120));
+      const hex = document.querySelector('#csHex');
+      hex.value = '#000000'; hex.dispatchEvent(new Event('input', { bubbles: true }));
+      const preview = getComputedStyle(document.documentElement).getPropertyValue('--room-color').trim();
+      document.querySelector('#csApply').click();
+      await new Promise((r) => setTimeout(r, 650));
+      return JSON.stringify({ open: !document.querySelector('#colorStudio').hidden, preview, dot: document.querySelector('#bgColorDot').style.background, hex: document.querySelector('#bgColorHex').textContent, saved: state.settings.themeColor, preset: state.settings.themePreset, accent: state.settings.themeAccent });
+    })()`));
+    console.log('studio black:', JSON.stringify(studioBlack));
+    const afterBlack = await readTheme();
+    console.log('after studio black:', JSON.stringify(afterBlack));
+    if (studioBlack.open || studioBlack.saved !== '#000000' || studioBlack.preset !== 'color' || studioBlack.accent !== 'auto') throw new Error('studio black did not save: ' + JSON.stringify(studioBlack));
+    if (Math.max(...afterBlack.accent) - Math.min(...afterBlack.accent) > 3) throw new Error('black background produced a coloured accent: ' + JSON.stringify(afterBlack));
+    const hueWake = JSON.parse(await evalIn(`(async function(){
+      document.querySelector('#bgColorBtn').click();
+      await new Promise((r) => setTimeout(r, 120));
+      const hex = document.querySelector('#csHex');
+      hex.value = '#000000'; hex.dispatchEvent(new Event('input', { bubbles: true }));
+      const hue = document.querySelector('#csHue');
+      hue.value = '230'; hue.dispatchEvent(new Event('input', { bubbles: true }));
+      const out = hex.value;
+      document.querySelector('#csCancel').click();
+      await new Promise((r) => setTimeout(r, 150));
+      return JSON.stringify({ out });
+    })()`));
+    console.log('hue wake from black:', JSON.stringify(hueWake));
+    if (hueWake.out === '#000000' || hueDiff(hueOf([parseInt(hueWake.out.slice(1,3),16), parseInt(hueWake.out.slice(3,5),16), parseInt(hueWake.out.slice(5,7),16)]), 230) > 4) throw new Error('hue slider stayed stuck on black: ' + JSON.stringify(hueWake));
+    const customAccent = JSON.parse(await evalIn(`(async function(){
+      document.querySelector('#accentCustom').click();
+      await new Promise((r) => setTimeout(r, 120));
+      const hex = document.querySelector('#csHex');
+      hex.value = '#00a651'; hex.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#csApply').click();
+      await new Promise((r) => setTimeout(r, 650));
+      return JSON.stringify({ saved: state.settings.themeAccent, accentRgb: getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim(), customOn: document.querySelector('#accentCustom').classList.contains('on'), autoOn: document.querySelector('#accentRow [data-accent="auto"]').classList.contains('on') });
+    })()`));
+    console.log('studio custom accent:', JSON.stringify(customAccent));
+    if (customAccent.saved !== '#00a651' || customAccent.accentRgb.replace(/\s+/g, '') !== '0,166,81' || !customAccent.customOn || customAccent.autoOn) throw new Error('custom accent did not round-trip: ' + JSON.stringify(customAccent));
+    await evalIn('document.querySelector("#setCancel").click()');
+    await cdp.sleep(200);
+
+    // ---------------- switch portal + view transition hooks
+    const baseState = await (await fetch(`${base}/api/state`)).json();
+    const swState = JSON.parse(JSON.stringify(baseState));
+    swState.switching = { from: A1, to: A2, stage: 'Opening Backup' };
+    const swOut = JSON.parse(await evalIn(`(async function(){
+      const s1 = ${JSON.stringify(swState)};
+      window.__holdState = true; window.__origOnState(s1);
+      await new Promise((r) => setTimeout(r, 140));
+      const veil = document.querySelector('#switchVeil');
+      const on = { show: veil.classList.contains('show'), from: document.querySelector('#svFrom').textContent, to: document.querySelector('#svTo').textContent, stage: document.querySelector('#svStage').textContent };
+      const s2 = Object.assign({}, s1, { switching: null, currentId: ${JSON.stringify(A2)} });
+      window.__origOnState(s2);
+      await new Promise((r) => setTimeout(r, 120));
+      const done = { done: veil.classList.contains('done'), stage: document.querySelector('#svStage').textContent, pulse: document.querySelector('#topPill').classList.contains('swap') || document.querySelector('#activeChip').classList.contains('swap') };
+      await new Promise((r) => setTimeout(r, 1500));
+      const hidden = !veil.classList.contains('show');
+      window.__origOnState(${JSON.stringify(baseState)});
+      window.__holdState = false;
+      await new Promise((r) => setTimeout(r, 200));
+      return JSON.stringify({ on, done, hidden });
+    })()`));
+    console.log('switch portal:', JSON.stringify(swOut));
+    if (!swOut.on.show || swOut.on.from !== 'Main' || swOut.on.to !== 'Backup' || swOut.on.stage !== 'Opening Backup') throw new Error('switch portal did not show the switch: ' + JSON.stringify(swOut));
+    if (!swOut.done.done || !/Ready/.test(swOut.done.stage) || !swOut.hidden) throw new Error('switch portal did not finish cleanly: ' + JSON.stringify(swOut));
+    if (!swOut.done.pulse) throw new Error('account switch did not pulse the account pill: ' + JSON.stringify(swOut));
 
     ws.close();
     console.log('UI CHECK DONE');
