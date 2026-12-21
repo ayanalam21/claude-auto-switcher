@@ -21,7 +21,12 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION = 12;
+const APP_VERSION_NAME = '2.0.12';
+const APP_VERSION = 13;
+const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
+const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
+const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
+const INSTALL_COMMAND = 'irm https://raw.githubusercontent.com/' + GITHUB_OWNER + '/' + GITHUB_REPO + '/main/install.ps1 | iex';
 const NO_SHELL = process.argv.includes('--no-shell');
 
 store.ensureDirs();
@@ -457,9 +462,57 @@ function publicSettings() {
   return out;
 }
 
+let updateCache = null; // { at, data }
+
+function compareVersions(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split(/[.\-+]/).map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split(/[.\-+]/).map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+async function checkLatestRelease(force) {
+  if (!force && updateCache && Date.now() - updateCache.at < 10 * 60 * 1000) return updateCache.data;
+  let data;
+  try {
+    const r = await fetch(UPDATE_URL, {
+      headers: { 'User-Agent': 'claude-auto-switcher', Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!r.ok) throw new Error(r.status === 404 ? 'No published release was found yet.' : `GitHub replied ${r.status}.`);
+    const rel = await r.json();
+    const tag = String(rel.tag_name || '').replace(/^v/i, '');
+    if (!tag) throw new Error('GitHub did not report a version.');
+    data = {
+      ok: true,
+      current: APP_VERSION_NAME,
+      latest: tag,
+      tag: String(rel.tag_name || ('v' + tag)),
+      url: String(rel.html_url || ''),
+      installCommand: INSTALL_COMMAND,
+      updateAvailable: compareVersions(tag, APP_VERSION_NAME) > 0,
+    };
+  } catch (e) {
+    data = {
+      ok: false,
+      current: APP_VERSION_NAME,
+      installCommand: INSTALL_COMMAND,
+      error: e && e.name === 'TimeoutError' ? 'GitHub took too long to answer.' : (e && e.message ? e.message : 'Could not reach GitHub.'),
+    };
+  }
+  updateCache = { at: Date.now(), data };
+  return data;
+}
+
 function publicState() {
   return {
     app: APP_NAME,
+    version: APP_VERSION,
+    versionName: APP_VERSION_NAME,
+    installCommand: INSTALL_COMMAND,
     accounts: accounts.map((a) => ({
       ...a,
       view: runtime.views[a.Id] || null,
@@ -1835,6 +1888,12 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  if (method === 'GET' && url.pathname === '/api/update') {
+    const force = url.searchParams.get('force') === '1';
+    const info = await checkLatestRelease(force);
+    return sendJson(res, 200, info);
+  }
+
   if (method === 'POST' && url.pathname === '/api/shell/open') {
     if (!NO_SHELL) openShell();
     return sendJson(res, 200, { ok: true });
@@ -1905,6 +1964,29 @@ async function handleApi(req, res, url) {
       saveAccounts();
       log(`Removed ${acc.Name} and its browser profile.`);
       broadcast();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Wipe a single account's browser profile (cookies, storage, cache) so the
+    // next sign-in starts completely clean.
+    if (method === 'POST' && parts.length === 4 && parts[3] === 'profile') {
+      if (runtime.generating && currentId === acc.Id) return sendJson(res, 409, { error: 'Wait for the current reply to finish first.' });
+      runtime.loginFlow[acc.Id] = false;
+      const live = await cdp.livePort(store.profileDir(acc.Id));
+      if (live) await cdp.closeBrowser(live);
+      delete runtime.modes[acc.Id];
+      delete runtime.views[acc.Id];
+      let cleared = true;
+      try {
+        fs.rmSync(store.profileDir(acc.Id), { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
+      } catch (e) { cleared = false; }
+      acc.Status = 'login';
+      acc.LimitedUntil = null;
+      acc.LastLimitDetail = '';
+      saveAccounts();
+      log(cleared ? `Cleared browser data for ${acc.Name}.` : `Could not remove every file in ${acc.Name}'s browser profile.`, cleared ? 'info' : 'error');
+      broadcast();
+      if (!cleared) return sendJson(res, 500, { error: 'Some browser files are still open. Close the sign-in window for ' + acc.Name + ' and try again.' });
       return sendJson(res, 200, { ok: true });
     }
 
@@ -2303,6 +2385,19 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (method === 'POST' && url.pathname === '/api/data/open') {
+    const dir = store.DATA_DIR;
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return sendJson(res, 500, { error: 'Could not open the data folder: ' + e.message }); }
+    if (NO_SHELL) return sendJson(res, 200, { ok: true, dir });
+    try {
+      if (process.platform === 'win32') spawn('explorer', [dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
+      return sendJson(res, 200, { ok: true, dir });
+    } catch (e) {
+      return sendJson(res, 500, { error: 'Could not open the data folder: ' + e.message });
+    }
+  }
+
   // ---------------- desktop wallpaper (Glass theme)
   if (method === 'GET' && url.pathname === '/api/wallpaper') {
     let st = null;
@@ -2337,6 +2432,47 @@ async function handleApi(req, res, url) {
       return sendJson(res, 200, { ok: true, settings: publicSettings() });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  if (method === 'POST' && url.pathname === '/api/settings/export') {
+    try {
+      const dir = downloadsDir();
+      fs.mkdirSync(dir, { recursive: true });
+      const clean = { ...settings };
+      delete clean.currentId;
+      delete clean.themeBgUrl;
+      delete clean.wallpaperUrl;
+      delete clean.downloadDirResolved;
+      const doc = {
+        app: APP_NAME,
+        kind: 'settings-export',
+        version: APP_VERSION_NAME,
+        exportedAt: new Date().toISOString(),
+        settings: clean,
+      };
+      const target = uniqueFilePath(dir, 'claude-switcher-settings.json');
+      fs.writeFileSync(target, JSON.stringify(doc, null, 2), 'utf8');
+      log(`Exported settings to ${target}`);
+      return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir });
+    } catch (e) {
+      return sendJson(res, 500, { error: 'Could not export settings: ' + e.message });
+    }
+  }
+
+  if (method === 'POST' && url.pathname === '/api/settings/import') {
+    const body = await readBody(req);
+    if (!body || body.kind !== 'settings-export' || !body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) {
+      return sendJson(res, 400, { error: 'That file is not a Claude Auto Switcher settings export.' });
+    }
+    const incoming = { ...body.settings };
+    delete incoming.currentId;
+    settings = store.normalizeSettings({ ...settings, ...incoming, currentId: settings.currentId });
+    if (settings.themePreset === 'glass') { try { syncWallpaper(); } catch { /* ignore */ } }
+    if (incoming.autoContinue === false) cancelAutoContinue();
+    saveSettings();
+    log('Settings imported.');
+    broadcast();
+    return sendJson(res, 200, { ok: true, settings: publicSettings() });
   }
 
   // ---------------- settings

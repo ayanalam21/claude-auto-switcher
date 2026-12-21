@@ -574,6 +574,85 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     if (!swOut.done.done || !/Ready/.test(swOut.done.stage) || !swOut.hidden) throw new Error('switch portal did not finish cleanly: ' + JSON.stringify(swOut));
     if (!swOut.done.pulse) throw new Error('account switch did not pulse the account pill: ' + JSON.stringify(swOut));
 
+    // ---------------- v2.0.12: animation levels, modal focus trap, studio Escape, update badge, notice contrast
+    const polish = JSON.parse(await evalIn(`(async function(){
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const st = ${JSON.stringify(baseState)};
+      const withLevel = (lv) => Object.assign({}, st, { settings: Object.assign({}, st.settings, { animLevel: lv }) });
+      window.__holdState = true;
+      const out = {};
+      window.__origOnState(withLevel('off'));
+      await wait(80);
+      const aura = document.querySelector('.brand-mark svg');
+      out.off = { cls: document.documentElement.classList.contains('anim-off'), anim: aura ? getComputedStyle(aura).animationName : 'missing' };
+      window.__origOnState(withLevel('subtle'));
+      await wait(80);
+      out.subtle = { cls: document.documentElement.classList.contains('anim-subtle'), off: document.documentElement.classList.contains('anim-off'), anim: aura ? getComputedStyle(aura).animationName : 'missing' };
+      window.__origOnState(withLevel('full'));
+      await wait(80);
+      out.full = { subtle: document.documentElement.classList.contains('anim-subtle'), off: document.documentElement.classList.contains('anim-off') };
+
+      // update badge + panel
+      UPDATE_STATE.info = { ok: true, current: '2.0.12', latest: '2.0.13', updateAvailable: true, installCommand: 'irm https://example.test/install.ps1 | iex' };
+      refreshUpdateUi();
+      out.updateNew = { dot: !document.querySelector('#updateDot').hidden, box: !document.querySelector('#sUpdateBox').hidden, txt: document.querySelector('#sUpdateText').textContent };
+      UPDATE_STATE.info = { ok: true, current: '2.0.12', latest: '2.0.12', updateAvailable: false, installCommand: 'x' };
+      refreshUpdateUi();
+      out.updateSame = { dot: !document.querySelector('#updateDot').hidden, box: !document.querySelector('#sUpdateBox').hidden, txt: document.querySelector('#sUpdateText').textContent };
+      UPDATE_STATE.info = null; refreshUpdateUi();
+
+      // notice icon contrast on bright vs deep accents
+      const wrap = document.createElement('div');
+      wrap.className = 'notice-rail'; wrap.innerHTML = '<span class="notice-ico"><svg width="14" height="14"></svg></span>';
+      document.body.appendChild(wrap);
+      const ico = wrap.querySelector('.notice-ico');
+      applyAccentVars([255, 255, 0]);
+      out.contrastBright = getComputedStyle(ico).color;
+      applyAccentVars([0, 0, 255]);
+      out.contrastDeep = getComputedStyle(ico).color;
+      wrap.remove();
+
+      // settings modal focus trap + studio trap + Escape closing only the studio
+      document.querySelector('#settingsBtn').click();
+      await wait(80);
+      const setOv = document.querySelector('#setOverlay');
+      const focusables = Array.from(setOv.querySelectorAll('button:not([disabled]), input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hidden && el.offsetParent !== null);
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      last.focus();
+      last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      out.trapForward = document.activeElement === first;
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+      out.trapBack = document.activeElement === last;
+      document.querySelector('#bgColorBtn').click();
+      await wait(80);
+      out.studioOpen = colorStudio.open;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      out.studioTrap = document.querySelector('#colorStudio').contains(document.activeElement);
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await wait(80);
+      out.afterStudioEsc = { studioOpen: colorStudio.open, settingsOpen: setOv.classList.contains('show') };
+      document.querySelector('#setCancel').click();
+      await wait(80);
+
+      window.__origOnState(st);
+      window.__holdState = false;
+      await wait(120);
+      return JSON.stringify(out);
+    })()`));
+    console.log('v2.0.12 polish:', JSON.stringify(polish));
+    if (!polish.off.cls || polish.off.anim !== 'none') throw new Error('animation Off did not stop ambient motion: ' + JSON.stringify(polish));
+    if (!polish.subtle.cls || polish.subtle.off || polish.subtle.anim !== 'none') throw new Error('animation Subtle did not calm ambient loops: ' + JSON.stringify(polish));
+    if (polish.full.subtle || polish.full.off) throw new Error('animation Full did not restore classes: ' + JSON.stringify(polish));
+    if (!polish.updateNew.dot || !polish.updateNew.box || !/2\.0\.13/.test(polish.updateNew.txt)) throw new Error('update badge did not show for a newer release: ' + JSON.stringify(polish));
+    if (polish.updateSame.dot || polish.updateSame.box || !/newest version/.test(polish.updateSame.txt)) throw new Error('update badge did not clear when up to date: ' + JSON.stringify(polish));
+    if (polish.contrastBright !== 'rgb(24, 24, 27)') throw new Error('notice icon is not dark on a bright accent: ' + polish.contrastBright);
+    if (polish.contrastDeep !== 'rgb(255, 255, 255)') throw new Error('notice icon is not white on a deep accent: ' + polish.contrastDeep);
+    if (!polish.trapForward || !polish.trapBack) throw new Error('settings focus trap failed: ' + JSON.stringify(polish));
+    if (!polish.studioOpen || !polish.studioTrap) throw new Error('colour studio focus trap failed: ' + JSON.stringify(polish));
+    if (polish.afterStudioEsc.studioOpen || !polish.afterStudioEsc.settingsOpen) throw new Error('Escape in studio should close only the studio: ' + JSON.stringify(polish));
+
+    // ---------------- switch portal end
     ws.close();
     console.log('UI CHECK DONE');
   } catch (e) {

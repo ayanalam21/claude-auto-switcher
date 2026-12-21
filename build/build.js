@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { signExe } = require('./sign');
 
 const root = path.join(__dirname, '..');
 const buildDir = __dirname;
@@ -15,7 +16,7 @@ const outDir = process.env.BUILD_OUT_DIR ? path.resolve(process.env.BUILD_OUT_DI
 const EXE_NAME = 'Claude Auto Switcher.exe';
 // Release zips land in the user's Downloads folder (override with DOWNLOADS_DIR).
 const downloadsDir = process.env.DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
-const ZIP_NAME = 'Claude-Auto-Switcher-2.0.11-win-x64.zip';
+const ZIP_NAME = 'Claude-Auto-Switcher-2.0.12-win-x64.zip';
 
 /** Flip the PE subsystem to Windows GUI so double-clicking doesn't show a console window. */
 function setGuiSubsystem(exePath) {
@@ -85,8 +86,8 @@ async function main() {
   console.log('Stamping icon + version info...');
   await rcedit(exePath, {
     icon: path.join(buildDir, 'icon.ico'),
-    'file-version': '2.0.11.0',
-    'product-version': '2.0.11',
+    'file-version': '2.0.12.0',
+    'product-version': '2.0.12',
     'version-string': {
       CompanyName: 'Claude Switcher',
       FileDescription: 'Claude Auto Switcher',
@@ -103,6 +104,7 @@ async function main() {
     overwrite: true,
   });
   console.log('Subsystem:', setGuiSubsystem(exePath));
+  signExe(exePath);
 
   console.log('Built ->', exePath, (fs.statSync(exePath).size / 1048576).toFixed(1) + ' MB');
 

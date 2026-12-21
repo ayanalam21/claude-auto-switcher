@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = 8793;
@@ -54,6 +54,11 @@ async function api(pathname, method = 'GET', body, headers) {
   const HTML_BYTES = Buffer.from('<!doctype html><title>Fixture page</title><h1>Hello from fixture</h1>', 'utf8');
   const fix = http.createServer((req, res) => {
     const u = new URL(req.url, `http://127.0.0.1:${FIX_PORT}`);
+    if (u.pathname === '/latest') {
+      if (global.__fixLatestDown) { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end('{"message":"boom"}'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ tag_name: 'v9.9.9', html_url: 'https://example.test/releases/v9.9.9' }));
+    }
     if (u.pathname === '/video.mp4') {
       res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': VIDEO_BYTES.length });
       return res.end(VIDEO_BYTES);
@@ -72,7 +77,7 @@ async function api(pathname, method = 'GET', body, headers) {
   await new Promise((r) => fix.listen(FIX_PORT, '127.0.0.1', r));
 
   const child = spawn(process.execPath, ['src/main.js', '--no-shell'], {
-    cwd: ROOT, env: { ...process.env, SWITCHER_PORT: String(PORT), SWITCHER_DATA_DIR: DATA }, stdio: 'ignore',
+    cwd: ROOT, env: { ...process.env, SWITCHER_PORT: String(PORT), SWITCHER_DATA_DIR: DATA, SWITCHER_UPDATE_URL: `http://127.0.0.1:${FIX_PORT}/latest` }, stdio: 'ignore',
   });
   try {
     let up = false;
@@ -92,6 +97,8 @@ async function api(pathname, method = 'GET', body, headers) {
     check('migration: version persisted on disk', JSON.parse(fs.readFileSync(path.join(DATA, 'switcher-config.json'), 'utf8')).themeVersion === 5);
     check('defaults: autoContinue + handoffSaveFile + sounds on', s0.autoContinue === true && s0.handoffSaveFile === true && s0.uiSounds !== false, s0);
     check('defaults: desktop notifications on', s0.notifyDesktop !== false, s0.notifyDesktop);
+    check('defaults: animation level full + auto update check on', s0.animLevel === 'full' && s0.updateCheck === true, [s0.animLevel, s0.updateCheck]);
+    check('state exposes version name + install command', /^\d+\.\d+\.\d+$/.test(st.versionName || '') && /install\.ps1/.test(st.installCommand || ''), [st.versionName, st.installCommand]);
 
     // ---- 2. settings round-trips + accent behaviour
     let r = await api('/api/settings', 'POST', { themePreset: 'color', themeColor: '#16324a', themeAccent: 'auto' });
@@ -169,9 +176,44 @@ async function api(pathname, method = 'GET', body, headers) {
     await api('/api/settings', 'POST', { downloadDir: DL_DIR });
     check('server still healthy after errors', (await api('/api/ping')).status === 200);
 
+    // ---- 7b. animation level, settings export/import, data folder, profile clear
+    r = await api('/api/settings', 'POST', { animLevel: 'subtle', updateCheck: false });
+    check('settings: animation level + auto update toggle saved', r.j.settings.animLevel === 'subtle' && r.j.settings.updateCheck === false, [r.j.settings.animLevel, r.j.settings.updateCheck]);
+    r = await api('/api/settings', 'POST', { animLevel: 'wild' });
+    check('settings: invalid animation level falls back to full', r.j.settings.animLevel === 'full', r.j.settings.animLevel);
+    r = await api('/api/settings/export', 'POST', {});
+    let exported = null;
+    try { exported = JSON.parse(fs.readFileSync(r.j.path, 'utf8')); } catch { /* checked below */ }
+    check('settings export: writes a JSON file into the download folder', r.status === 200 && r.j.ok && fs.existsSync(r.j.path) && path.dirname(r.j.path) === DL_DIR, r);
+    check('settings export: document is tagged and excludes live-only fields', exported && exported.kind === 'settings-export' && exported.settings && exported.settings.currentId === undefined && exported.settings.themeBgUrl === undefined, exported && Object.keys(exported.settings || {}));
+    r = await api('/api/settings/import', 'POST', { kind: 'settings-export', settings: { doneSound: 'chime', animLevel: 'off', updateCheck: false, themePreset: 'white' } });
+    check('settings import: applies exported values', r.status === 200 && r.j.settings.doneSound === 'chime' && r.j.settings.animLevel === 'off' && r.j.settings.updateCheck === false, r.j && r.j.settings);
+    r = await api('/api/settings/import', 'POST', { hello: 'world' });
+    check('settings import: rejects unrelated JSON', r.status === 400 && r.j && /not a Claude Auto Switcher settings export/.test(r.j.error || ''), r);
+    await api('/api/settings', 'POST', { doneSound: 'voice', animLevel: 'full', updateCheck: true });
+    r = await api('/api/data/open', 'POST', {});
+    check('data folder: open endpoint reports the data dir', r.status === 200 && r.j.ok && path.resolve(r.j.dir) === path.resolve(DATA), r.j);
+    r = await api('/api/update');
+    check('update check: reports a newer release from the releases feed', r.status === 200 && r.j.ok && r.j.latest === '9.9.9' && r.j.updateAvailable === true && r.j.current === '2.0.12' && /install\.ps1/.test(r.j.installCommand || ''), r.j);
+    global.__fixLatestDown = true;
+    r = await api('/api/update?force=1');
+    check('update check: reports a GitHub error cleanly', r.status === 200 && r.j.ok === false && /GitHub replied 500/.test(r.j.error || '') && !r.j.updateAvailable, r.j);
+    global.__fixLatestDown = false;
+    r = await api('/api/update?force=1');
+    check('update check: recovers on a later forced check', r.status === 200 && r.j.ok === true && r.j.updateAvailable === true, r.j);
+
+    const prof = path.join(DATA, 'profiles', A2);
+    fs.mkdirSync(prof, { recursive: true });
+    fs.writeFileSync(path.join(prof, 'Cookies'), 'x');
+    r = await api(`/api/accounts/${A2}/profile`, 'POST', {});
+    const stAfterClear = (await api('/api/state')).j;
+    const a2 = stAfterClear.accounts.find((a) => a.Id === A2);
+    check('account profile clear: removes browser data and marks sign-in needed', r.status === 200 && r.j.ok && !fs.existsSync(prof) && a2 && a2.Status === 'login', r);
+
     // ---- 8. UI page markers for the redesign + defaults
     const html = await (await fetch(BASE + '/')).text();
     check('ui: settings studio markup present', html.includes('settings-modal') && html.includes('set-badge') && html.includes('folder-row') && html.includes('sDownloadDefault') && html.includes('setClose'));
+    check('ui: new v2.0.12 settings controls present', ['segAnim', 'sUpdateCheck', 'sUpdateBox', 'sDataOpen', 'sExportSettings', 'sImportSettings', 'mClearProfile', 'updateDot'].every((k) => html.includes(k)));
     check('ui: local page served', (await fetch(BASE + '/local')).status === 200);
 
     const names = fs.readdirSync(DL_DIR).sort();
@@ -180,6 +222,16 @@ async function api(pathname, method = 'GET', body, headers) {
     try { child.kill(); } catch { /* ignore */ }
     try { fix.close(); } catch { /* ignore */ }
     await sleep(400);
+    // Headless Chrome processes started for the temp profiles keep running after
+    // the server child is killed; stop only those bound to this test's data dir.
+    if (process.platform === 'win32') {
+      try {
+        const key = DATA.replace(/'/g, "''");
+        execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+          `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${key}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`],
+        { stdio: 'ignore', timeout: 20000 });
+      } catch { /* ignore */ }
+    }
     try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* ignore */ }
     try { fs.rmSync(DL_DIR, { recursive: true, force: true }); } catch { /* ignore */ }
   }

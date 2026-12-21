@@ -9,7 +9,10 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 - **Clear notices + notifications.** A banner appears under the top bar (with a Windows notification and soft chime) when a reply is done, an account runs out of usage (showing when it resets), every account is out of usage, or the app switches accounts with the handoff. Accounts in the sidebar show “Out of usage · resets <time>”.
 - **Glass theme.** Settings → Background includes Glass, which puts vivid tinted glass panels over a sharp copy of your real Windows desktop wallpaper (with a glossy aurora fallback when no wallpaper is available). Panels keep zero blur and carry a soft text halo so every label stays readable over bright wallpapers; only menus, popovers and pop-ups get a whisper of frost.
 - **Every control is custom.** No stock browser widgets anywhere: custom Model and Effort dropdowns with roving keyboard focus, custom sliders with live gradient fill, custom switches, custom number steppers, a custom confirmation dialog, floating tooltips (native title attributes are migrated to `data-tip`, so browser popups never appear), button and list ripples, custom video/audio transport bars (no native media controls), custom scrollbars, and a custom colour studio with a hue-faithful picker for every colour, including black, white and greys.
-- **Switch portal & motion.** When the app changes accounts it plays a full-screen portal (orbiting rings, warp streaks, account names from → to, live stage, then a “Switched / Ready” beat). Chat switches, account pills, new messages, notices, toasts, downloads and modals all animate, with a reduced-motion path that keeps things calm and still usable.
+- **Switch portal & motion.** When the app changes accounts it plays a full-screen portal (orbiting rings, warp streaks, account names from → to, live stage, then a “Switched / Ready” beat). Chat switches, account pills, new messages, notices, toasts, downloads and modals all animate, with a reduced-motion path that keeps things calm and still usable. Settings → Animations offers Full / Subtle / Off (in addition to the OS reduced-motion setting), and ambient loops pause while the window is hidden in the background.
+- **Update check.** The app asks GitHub for the latest release once on startup (toggle under Settings → App & data) and puts a dot on the gear when a newer version exists. Settings shows your version, the new version with a Copy command button for the installer one-liner, and a Check now button.
+- **Data controls.** Settings → App & data can open the data folder, export every setting to `claude-switcher-settings.json` in your download folder, and import one back. Edit account → Clear browser data wipes one account's Chrome profile (cookies, session, cache) and asks for a fresh sign-in without removing the account.
+- **Accessibility polish.** Settings, Add/Edit account, the colour studio and confirmation dialogs keep Tab focus inside the open dialog and restore it on close; Escape closes only the topmost popup; notice icons switch between dark and white ink depending on how bright the accent colour is.
 - **Self-healing connection.** The UI retries transient fetch failures instead of showing “Failed to fetch”, keeps the event stream alive with heartbeats, and resyncs state after sleep/drops. If Claude's background page drops mid-answer, the app reopens a fresh chat and resends the handoff automatically once.
 - **Waiting messages are delivered later.** If every account is out of usage, the message stays pending and is sent automatically when a limit window ends or an account is signed in again.
 - **History sync is tracked per account.** The app knows how much of the conversation each live Claude page has seen; only accounts with a fresh page get the handoff prompt, so follow-up messages on the same account are sent as plain messages.
@@ -25,7 +28,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude-Auto-Switcher-2.0.11-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude-Auto-Switcher-2.0.12-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -33,7 +36,7 @@ Or send the one-command installer:
 irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
 ```
 
-It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, a synthwave sun and floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, hyperspace warp interstitials between scenes, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines.
+It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, a synthwave sun and floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, hyperspace warp interstitials between scenes, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines with MB done, percent and ETA. The download retries up to three times and resumes from the partial file with a Range request when the connection drops, keeps the running app open until the new build is downloaded and unpacked, and verifies the release's published `.sha256` checksum when present. Release files are checked by the test gate in `.github/workflows/release.yml` before anything is built or published.
 
 ## Tests
 
@@ -56,7 +59,9 @@ node test\installer-check.js
 | `src/handoff.js` | Reset-time parsing and the handoff prompt builder (transcript + pending request). |
 | `src/store.js` | Accounts/settings persistence in the old switcher's data folder and `accounts.json` format. |
 | `src/ui.html` | The chat client UI: sidebar accounts, conversation thread, composer, activity drawer, add/edit account and settings modals. All controls (dropdowns, sliders, switches, steppers, confirm dialog, tooltips) are custom-drawn. Embedded into the exe at build time. |
-| `build/build.js` | esbuild bundle → Node single-executable blob → rcedit icon/version → postject inject → PE subsystem set to Windows GUI (no console window) → release zip. |
+| `build/build.js` | esbuild bundle → Node single-executable blob → rcedit icon/version → postject inject → PE subsystem set to Windows GUI (no console window) → optional code signing → release zip. |
+| `build/build-lite.js` | Tiny launcher (downloads the Node runtime on first run) → optional code signing → lite zip. |
+| `build/sign.js` | Optional code signing hook (`CAS_SIGN_PFX` + `CAS_SIGN_PFX_PASSWORD` with signtool, or `CAS_SIGN_CMD` for Azure Trusted Signing / any provider). Skips with a note when nothing is configured. |
 | `build/make-icon.js` | Generates `build/icon.ico` (orange tile, two arrows). |
 | `test/mock-test.js` | Offline smoke test against a fake Claude page in headless Chrome (send via Enter and via Send button, reply streaming, DOM scrape, limit detect + reset parsing, ready, login detect). |
 | `test/ui-check.js` | Dev-only visual/UI smoke check (spawns the server on a temp data dir and drives the UI in headless Chrome, saving screenshots). |
@@ -66,16 +71,16 @@ node test\installer-check.js
 - **Click an account** in the sidebar to chat with it. Clicking a limited/expired account offers/opens sign-in.
 - **Sign in** re-opens the normal Chrome window at claude.ai for that account's profile.
 - **Reset limit** clears the limited flag so the account can be tried again.
-- **Edit / Remove** appear on hover; Remove also deletes the account's saved browser profile.
+- **Edit / Remove** appear on hover; Remove also deletes the account's saved browser profile. Edit account also has **Clear browser data** to wipe just that account's profile and force a new sign-in.
 - **Auto-switch** (sidebar toggle) controls automatic background switching. Off means the app flags limits/expired logins but stays on the current account until you send a message or click another account.
-- **Settings** (gear): history char cap, fallback cooldown, check interval, switch-on-expired behavior, and the handoff templates.
+- **Settings** (gear): background/colour/animation intensity, sound and notifications, auto-update check, switching and handoff behaviour, downloads folder, handoff & limits, data folder / settings export & import, and the handoff templates.
 
 ## Data & environment
 
 - Data folder: `%LOCALAPPDATA%\ClaudeSwitcher` (override with `SWITCHER_DATA_DIR`). Contains `accounts.json`, `switcher-config.json`, `conversation.json`, `profiles\<accountId>\`, `app-shell\`.
 - Port: `8787` (override with `SWITCHER_PORT`).
 - Flags: `--no-shell` (don't open the app window), `--no-open` is no longer used.
-- The exe is unsigned (patched node.exe), so SmartScreen may warn on other PCs — "More info → Run anyway".
+- The exe is unsigned unless you configure the signing hook (`CAS_SIGN_PFX` + `CAS_SIGN_PFX_PASSWORD`, or `CAS_SIGN_CMD`), so SmartScreen may warn on other PCs — "More info → Run anyway". The release workflow signs automatically when the matching repository secrets/variables are set (see `GITHUB-RELEASE.md`).
 - Account rotation to dodge usage limits is your call — Anthropic's terms may treat multi-account rotation as abuse, so consider yourself warned about bans.
 
 ## Build
@@ -84,7 +89,9 @@ node test\installer-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.11-win-x64.zip`.
+Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.12-win-x64.zip`.
+
+Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 
 Tests:
 

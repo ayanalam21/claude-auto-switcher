@@ -91,8 +91,14 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .brand-mark svg{display:block}
 .brand-name{flex:1;min-width:0;font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:-.015em;line-height:1;color:var(--ink);user-select:none}
 .icon-btn{
+  position:relative;
   width:28px;height:28px;flex:none;display:inline-grid;place-items:center;border:0;border-radius:8px;
   background:transparent;color:var(--muted);transition:background .12s,color .12s;
+}
+.upd-dot{
+  position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 0 2px var(--paper-solid),0 0 0 3px var(--accent-soft);
+  animation:dotPulse 2s ease-in-out infinite;pointer-events:none;
 }
 .icon-btn:hover{background:rgba(var(--ov),.08);color:var(--ink)}
 .icon-btn svg{display:block}
@@ -909,6 +915,8 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .type-opt .g{font-weight:800;color:#8fb7e6}
 .type-opt .c{color:var(--accent);font-weight:800}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.modal-actions #mClearProfile{margin-right:auto;color:var(--red)}
+.modal-actions #mClearProfile:hover:not(:disabled){background:rgba(230,144,132,.12)}
 .err{color:var(--red);font-size:12.5px;margin-top:8px;min-height:0}
 
 /* appearance / background controls */
@@ -986,6 +994,13 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .srow-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .srow-txt strong{font-size:12.5px;font-weight:600;color:var(--ink)}
 .srow-txt span{font-size:11.5px;line-height:1.45;color:var(--muted)}
+.srow-actions{display:flex;align-items:center;gap:6px;flex:none}
+.upd-box{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 10px;border-radius:11px;border:1px solid var(--accent-border);background:var(--accent-soft)}
+.upd-box[hidden]{display:none}
+.upd-box code{flex:1;min-width:0;font-family:var(--mono);font-size:11px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;user-select:all}
+.upd-ver{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);margin-left:4px}
+#sUpdateText.upd-ok{color:#2f8f61}
+#sUpdateText.upd-new{color:var(--accent);font-weight:600}
 .tgl{position:relative;flex:none;width:38px;height:22px;cursor:pointer}
 .tgl input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .tgl-track{
@@ -1572,7 +1587,7 @@ html.theme-glass .top-load{
 .notice-rail[hidden]{display:none}
 .notice-ico{
   width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;
-  background:var(--accent);color:#fff;box-shadow:0 4px 10px -4px rgba(var(--accent-rgb),.8);
+  background:var(--accent);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(var(--accent-rgb),.8);
 }
 .notice-ico svg{width:14px;height:14px;display:block}
 .notice-txt{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px}
@@ -1735,6 +1750,27 @@ html.theme-glass .top-load{
   .cursor-glow,.main::before,.rip,.switch-veil{display:none}
   .top-load{background:var(--accent);background-size:100% 100%}
 }
+
+/* Animation intensity chosen in Settings (Full / Subtle / Off). */
+html.anim-subtle .aura,
+html.anim-subtle .brand-mark svg,
+html.anim-subtle .greet-logo,
+html.anim-subtle .greet-logo svg,
+html.anim-subtle .active-dot,
+html.anim-subtle .upd-dot,
+html.anim-subtle .pprog i{animation:none !important}
+html.anim-off *,html.anim-off *::before,html.anim-off *::after{animation:none !important;transition-duration:.001ms !important}
+html.anim-off .cursor-glow,html.anim-off .main::before,html.anim-off .rip,html.anim-off .switch-veil{display:none !important}
+html.anim-off .top-load{background:var(--accent);background-size:100% 100%}
+/* Pause ambient loops while the window is hidden in the background. */
+html.win-hidden .aura,
+html.win-hidden .brand-mark svg,
+html.win-hidden .greet-logo,
+html.win-hidden .greet-logo svg,
+html.win-hidden .active-dot,
+html.win-hidden .upd-dot,
+html.win-hidden .pprog i,
+html.win-hidden .switch-veil *{animation-play-state:paused !important}
 </style>
 </head>
 <body>
@@ -1750,6 +1786,7 @@ html.theme-glass .top-load{
       </button>
       <button class="icon-btn" id="settingsBtn" type="button" title="Appearance &amp; settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03Z"/></svg>
+        <span class="upd-dot" id="updateDot" hidden></span>
       </button>
     </div>
 
@@ -1988,6 +2025,7 @@ html.theme-glass .top-load{
     </div>
     <div class="err" id="mErr"></div>
     <div class="modal-actions">
+      <button class="btn ghost" id="mClearProfile" type="button" hidden>Clear browser data</button>
       <button class="btn ghost" id="mCancel" type="button">Cancel</button>
       <button class="btn primary" id="mSave" type="button">Add &amp; sign in</button>
     </div>
@@ -2043,6 +2081,16 @@ html.theme-glass .top-load{
     <div class="field">
       <label>Accent, sidebar &amp; logo colour</label>
       <div class="accent-row" id="accentRow"></div>
+    </div>
+    <div class="field">
+      <label>Animations</label>
+      <div class="seg" id="segAnim" role="group" aria-label="Animation intensity">
+        <button type="button" data-val="full">Full</button>
+        <button type="button" data-val="subtle">Subtle</button>
+        <button type="button" data-val="off">Off</button>
+      </div>
+      <input type="hidden" id="sAnimLevel" value="full">
+      <span class="hint">Full plays every ambient loop and switch effect. Subtle keeps transitions but stops repeating background motion. Off turns animations and ripples off.</span>
     </div>
     <div class="section-title">Sound</div>
     <div class="field">
@@ -2121,6 +2169,31 @@ html.theme-glass .top-load{
     <div class="field">
       <label for="sReqNone">Prompt when there is none</label>
       <textarea id="sReqNone" rows="3"></textarea>
+    </div>
+    <div class="section-title">App &amp; data</div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.0.12</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
+    </div>
+    <div class="upd-box" id="sUpdateBox" hidden>
+      <code id="sUpdateCmd"></code>
+      <button class="btn small" id="sUpdateCopy" type="button">Copy command</button>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Check for updates automatically</strong><span>Asks GitHub once when the app opens and shows a dot on the gear when a newer version is out.</span></div>
+      <label class="tgl" title="Check for updates automatically"><input type="checkbox" id="sUpdateCheckAuto" aria-label="Check for updates automatically"><span class="tgl-track"></span></label>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Data folder</strong><span>Settings, accounts, chat history and uploads live on this PC. Open the folder to back it up.</span></div>
+      <button class="btn small" id="sDataOpen" type="button">Open folder</button>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Settings backup</strong><span>Export your appearance, sound, switching and handoff settings to a JSON file, or restore them from one.</span></div>
+      <div class="srow-actions">
+        <button class="btn small" id="sExportSettings" type="button">Export</button>
+        <button class="btn small" id="sImportSettings" type="button">Import</button>
+        <input type="file" id="sImportInput" accept="application/json,.json" hidden>
+      </div>
     </div>
     <div class="err" id="setErr"></div>
     <div class="modal-actions">
@@ -4206,6 +4279,8 @@ function openAccModal(acc) {
   editingId = acc ? acc.Id : null;
   $('#mTitle').textContent = acc ? 'Edit account' : 'Add account';
   $('#mSave').textContent = acc ? 'Save' : 'Add & sign in';
+  const clearBtn = $('#mClearProfile');
+  if (clearBtn) clearBtn.hidden = !acc;
   $('#mSub').textContent = acc
     ? 'Update how this account shows up in the switcher.'
     : 'A Chrome window opens at claude.ai so you can sign in. It closes by itself once you are signed in.';
@@ -4235,6 +4310,31 @@ function closeAccModal() {
   const op = ov._opener; ov._opener = null;
   if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
 }
+
+$('#mClearProfile').addEventListener('click', async () => {
+  const id = editingId;
+  const acc = id && state && (state.accounts || []).find((a) => a.Id === id);
+  if (!acc) return;
+  const ok = await uiConfirm({
+    title: 'Clear browser data for ' + acc.Name + '?',
+    body: 'This removes the saved browser profile for this account (cookies, signed-in session and cache). The account stays in your list, and you will need to sign in to it again.',
+    confirmLabel: 'Clear browser data',
+    cancelLabel: 'Keep it',
+    danger: true,
+  });
+  if (!ok) return;
+  const btn = $('#mClearProfile');
+  btn.disabled = true;
+  try {
+    await api('POST', '/api/accounts/' + id + '/profile');
+    closeAccModal();
+    toast('Browser data cleared for ' + acc.Name + ' — sign in again when ready.');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.querySelectorAll('input[name="mType"]').forEach((el) => el.addEventListener('change', setTypeHint));
 
@@ -4689,6 +4789,19 @@ function sampleImageAccent(url) {
 }
 
 let themeSigLast = '';
+let animLevelLast = '';
+function applyAnimLevel(level) {
+  const v = ['full', 'subtle', 'off'].includes(level) ? level : 'full';
+  if (v === animLevelLast) return;
+  animLevelLast = v;
+  const c = document.documentElement.classList;
+  c.toggle('anim-subtle', v === 'subtle');
+  c.toggle('anim-off', v === 'off');
+}
+function syncHiddenFlag() { document.documentElement.classList.toggle('win-hidden', !!document.hidden); }
+document.addEventListener('visibilitychange', syncHiddenFlag);
+syncHiddenFlag();
+
 function applyTheme(s) {
   if (!s) return;
   const root = document.documentElement;
@@ -4829,10 +4942,12 @@ function syncBgControls() {
 function mergeSettings(j) {
   if (state && j && j.settings) {
     state.settings = Object.assign({}, state.settings, j.settings);
+    applyAnimLevel(state.settings.animLevel);
     maybeApplyTheme(state.settings);
     // Only sync the live appearance controls here. The rest of the settings
     // form may hold unsaved edits - opening Settings re-syncs everything.
     syncBgControls();
+    if (UPDATE_STATE.tried) refreshUpdateUi();
   }
 }
 
@@ -5096,7 +5211,7 @@ function closeColorStudio(revert) {
     closeColorStudio(true);
   }, true);
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && colorStudio.open) { ev.stopPropagation(); closeColorStudio(true); }
+    if (ev.key === 'Escape' && colorStudio.open) { ev.preventDefault(); ev.stopImmediatePropagation(); closeColorStudio(true); }
   }, true);
 })();
 
@@ -5205,15 +5320,75 @@ function setSeg(segId, inputId, val) {
 }
 bindSeg('#segDoneSound', '#sDoneSound');
 bindSeg('#segExpired', '#sExpired');
+bindSeg('#segAnim', '#sAnimLevel');
+
+// ---------------- update check
+const UPDATE_STATE = { info: null, busy: false, tried: false, error: '' };
+
+function refreshUpdateUi() {
+  const info = UPDATE_STATE.info;
+  const cur = (state && state.versionName) ? state.versionName : '';
+  const auto = !state || !state.settings || state.settings.updateCheck !== false;
+  const ver = $('#sVersion');
+  if (ver) ver.textContent = cur ? 'v' + cur : '';
+  const txt = $('#sUpdateText'), btn = $('#sUpdateCheck'), box = $('#sUpdateBox'), cmd = $('#sUpdateCmd');
+  const dot = $('#updateDot'), gear = $('#settingsBtn');
+  if (txt) {
+    txt.classList.remove('upd-ok', 'upd-new');
+    if (UPDATE_STATE.busy) txt.textContent = 'Checking GitHub for the newest release…';
+    else if (info && info.ok && info.updateAvailable) {
+      txt.textContent = 'Version v' + info.latest + ' is out — you have v' + (info.current || cur) + '. Run this command in PowerShell to update:';
+      txt.classList.add('upd-new');
+    } else if (info && info.ok) {
+      txt.textContent = 'You are on the newest version (v' + (info.current || cur) + ').';
+      txt.classList.add('upd-ok');
+    } else if (info && !info.ok) txt.textContent = UPDATE_STATE.error || ('Could not check GitHub: ' + (info.error || 'unknown error'));
+    else if (!auto) txt.textContent = 'Automatic update checks are off. Use Check now any time.';
+    else txt.textContent = 'Checks GitHub for the newest release.';
+  }
+  if (btn) { btn.disabled = UPDATE_STATE.busy; btn.textContent = UPDATE_STATE.busy ? 'Checking…' : (info && !info.ok ? 'Try again' : 'Check now'); }
+  const cmdText = (info && info.ok && info.updateAvailable && (info.installCommand || (state && state.installCommand))) || '';
+  if (box && cmd) { box.hidden = !cmdText; if (cmdText) cmd.textContent = cmdText; }
+  const hasNew = !!(info && info.ok && info.updateAvailable);
+  if (dot) dot.hidden = !hasNew;
+  if (gear) {
+    const label = hasNew ? 'Settings — update v' + info.latest + ' available' : 'Settings';
+    gear.title = hasNew ? 'Update available: v' + info.latest + ' — open Settings' : 'Appearance & settings';
+    gear.setAttribute('aria-label', label);
+  }
+}
+
+async function checkForUpdates(manual) {
+  if (UPDATE_STATE.busy) return;
+  UPDATE_STATE.busy = true;
+  UPDATE_STATE.error = '';
+  refreshUpdateUi();
+  try {
+    const info = await api('GET', '/api/update' + (manual ? '?force=1' : ''));
+    UPDATE_STATE.info = info;
+    if (!manual && info && info.ok && info.updateAvailable) {
+      try { toast('Update available: v' + info.latest + ' — check Settings'); } catch (e) {}
+    }
+  } catch (e) {
+    UPDATE_STATE.error = 'Could not check GitHub: ' + (e && e.message ? e.message : 'network error') + '.';
+    if (!UPDATE_STATE.info) UPDATE_STATE.info = { ok: false, current: state && state.versionName, error: e && e.message };
+  } finally {
+    UPDATE_STATE.busy = false;
+    refreshUpdateUi();
+  }
+}
 
 function syncSettingsModal() {
   const s = (state && state.settings) || {};
   syncBgControls();
   setSeg('#segDoneSound', '#sDoneSound', ['voice', 'chime', 'off'].includes(s.doneSound) ? s.doneSound : 'voice');
+  setSeg('#segAnim', '#sAnimLevel', ['full', 'subtle', 'off'].includes(s.animLevel) ? s.animLevel : 'full');
   const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v; };
   const chk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
   chk('#sUiSounds', s.uiSounds !== false);
   chk('#sNotifyDesktop', s.notifyDesktop !== false);
+  chk('#sUpdateCheckAuto', s.updateCheck !== false);
+  refreshUpdateUi();
   chk('#sAutoContinue', s.autoContinue !== false);
   chk('#sHandoffFile', s.handoffSaveFile !== false);
   set('#sDownloadDir', s.downloadDir || '');
@@ -5256,6 +5431,60 @@ $('#settingsBtn').addEventListener('click', openSettings);
 $('#setCancel').addEventListener('click', closeSettings);
 if ($('#setClose')) $('#setClose').addEventListener('click', closeSettings);
 $('#setOverlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#setOverlay')) closeSettings(); });
+
+$('#sUpdateCheck').addEventListener('click', () => { checkForUpdates(true); });
+$('#sUpdateCopy').addEventListener('click', async () => {
+  const cmd = ($('#sUpdateCmd') && $('#sUpdateCmd').textContent) || '';
+  if (!cmd) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(cmd);
+    else throw new Error('Clipboard unavailable');
+    uiBlip('save');
+    toast('Update command copied');
+  } catch (e) {
+    toast('Select the command and copy it (Ctrl+C).', true);
+  }
+});
+$('#sDataOpen').addEventListener('click', async () => {
+  try {
+    const j = await api('POST', '/api/data/open');
+    toast('Opened ' + (j && j.dir ? j.dir : 'the data folder'));
+  } catch (e) { toast(e.message, true); }
+});
+$('#sExportSettings').addEventListener('click', async () => {
+  const btn = $('#sExportSettings');
+  btn.disabled = true;
+  try {
+    const j = await api('POST', '/api/settings/export');
+    uiBlip('save');
+    toast('Settings exported to ' + (j && j.name ? j.name : 'your Downloads folder'));
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+});
+$('#sImportSettings').addEventListener('click', () => $('#sImportInput').click());
+$('#sImportInput').addEventListener('change', async (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { toast('That settings file is too large (2 MB max).', true); return; }
+  btnBusy($('#sImportSettings'), true);
+  try {
+    let doc = null;
+    try { doc = JSON.parse(await f.text()); } catch (e) { throw new Error('That file is not valid JSON.'); }
+    const j = await api('POST', '/api/settings/import', doc);
+    if (j && j.settings) {
+      if (state) state.settings = Object.assign({}, state.settings, j.settings);
+      themeSigLast = '';
+      applyAnimLevel(state && state.settings.animLevel);
+      applyTheme(state && state.settings);
+      syncSettingsModal();
+      uiBlip('save');
+      toast('Settings imported');
+    }
+  } catch (e) { toast(e.message, true); }
+  finally { btnBusy($('#sImportSettings'), false); }
+});
+function btnBusy(btn, on) { if (!btn) return; btn.disabled = !!on; if (on) btn.classList.add('busy'); else btn.classList.remove('busy'); }
 
 $('#bgDim').addEventListener('input', () => {
   const v = Number($('#bgDim').value);
@@ -5367,6 +5596,8 @@ $('#saveSettings').addEventListener('click', async () => {
       doneSound: $('#sDoneSound').value,
       uiSounds: $('#sUiSounds').checked,
       notifyDesktop: $('#sNotifyDesktop').checked,
+      animLevel: $('#sAnimLevel').value,
+      updateCheck: $('#sUpdateCheckAuto').checked,
       autoContinue: $('#sAutoContinue').checked,
       handoffSaveFile: $('#sHandoffFile').checked,
       downloadDir: $('#sDownloadDir').value,
@@ -5559,8 +5790,34 @@ window.addEventListener('resize', () => { const m = $('#modelMenu'); if (m && !m
 
 // ---------------- Escape / shortcuts
 
+function trapModalTab(ev) {
+  if (ev.key !== 'Tab' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  // The confirm dialog runs its own two-button trap.
+  const cf = $('#confirmOverlay');
+  if (cf && cf.classList.contains('show')) return;
+  let root = null;
+  if (colorStudio.open) root = $('#colorStudio');
+  else {
+    const open = document.querySelectorAll('.overlay.show');
+    if (open.length) root = open[open.length - 1];
+  }
+  if (!root) return;
+  const sel = 'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const list = Array.from(root.querySelectorAll(sel)).filter((el) => !el.hidden && el.offsetParent !== null && !el.closest('[hidden]'));
+  if (!list.length) { ev.preventDefault(); return; }
+  const first = list[0], last = list[list.length - 1], active = document.activeElement;
+  const inside = root.contains(active);
+  if (ev.shiftKey) {
+    if (!inside || active === first) { ev.preventDefault(); try { last.focus(); } catch (e) {} }
+  } else if (!inside || active === last) {
+    ev.preventDefault(); try { first.focus(); } catch (e) {}
+  }
+}
+
 document.addEventListener('keydown', (ev) => {
+  trapModalTab(ev);
   if (ev.key === 'Escape') {
+    if (colorStudio.open) return;
     if ($('#lightbox').classList.contains('show')) return closeLightbox();
     if (chatMenuFor) return closeChatMenu();
     if (renameChatId) return closeRenameModal();
@@ -5808,10 +6065,16 @@ function onState(s) {
     firstRunShown = true;
     openAccModal(null);
   }
+  if (!UPDATE_STATE.tried && s && s.settings && s.settings.updateCheck !== false) {
+    UPDATE_STATE.tried = true;
+    setTimeout(() => { checkForUpdates(false); }, 1400);
+  }
+  if (UPDATE_STATE.info) refreshUpdateUi();
 }
 
 function render() {
   if (!state) return;
+  applyAnimLevel(state.settings.animLevel);
   maybeApplyTheme(state.settings);
   if (setModalOpen) syncBgControls();
   syncModelControls();
@@ -6084,6 +6347,7 @@ function setupNumberSteppers() {
   if (!fine) return;
   const SEL = 'button, a.btn, .nav-row, .newchat, .sugg, .swatch, .cs-trigger, .cs-opt, .acc-main';
   document.addEventListener('pointerdown', (e) => {
+    if (document.documentElement.classList.contains('anim-off')) return;
     const host = e.target && e.target.closest ? e.target.closest(SEL) : null;
     if (!host || host.disabled) return;
     const r = host.getBoundingClientRect();

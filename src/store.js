@@ -76,6 +76,8 @@ const DEFAULT_SETTINGS = {
   doneSound: 'voice',
   uiSounds: true,         // subtle synthesized click/toggle sounds
   notifyDesktop: true,    // Windows notification when a reply is done or an account runs out
+  animLevel: 'full',      // full | subtle | off — visual animation intensity
+  updateCheck: true,      // quietly look for a newer GitHub release
   chatsCollapsed: false,
   chatSortDesc: true,
   downloadDir: '',        // empty = the user's Downloads folder
@@ -203,6 +205,8 @@ function normalizeSettings(raw) {
   s.handoffSaveFile = asBool(s.handoffSaveFile, true);
   s.uiSounds = asBool(s.uiSounds, true);
   s.notifyDesktop = asBool(s.notifyDesktop, true);
+  s.animLevel = ['full', 'subtle', 'off'].includes(s.animLevel) ? s.animLevel : 'full';
+  s.updateCheck = asBool(s.updateCheck, true);
   s.handoffPrompt = cleanText(s.handoffPrompt, DEFAULT_SETTINGS.handoffPrompt, 60000);
   s.requestPendingPrompt = cleanText(s.requestPendingPrompt, DEFAULT_SETTINGS.requestPendingPrompt, 20000);
   s.requestNonePrompt = cleanText(s.requestNonePrompt, DEFAULT_SETTINGS.requestNonePrompt, 8000);

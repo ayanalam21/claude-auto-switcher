@@ -10,12 +10,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { signExe } = require('./sign');
 
 const root = path.join(__dirname, '..');
 const buildDir = __dirname;
 const outDir = process.env.BUILD_OUT_DIR ? path.resolve(process.env.BUILD_OUT_DIR) : path.join(root, 'dist', 'lite');
 const downloadsDir = process.env.DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
-const ZIP_NAME = 'Claude-Auto-Switcher-2.0.11-win-x64-lite.zip';
+const ZIP_NAME = 'Claude-Auto-Switcher-2.0.12-win-x64-lite.zip';
 const EXE_NAME = 'Claude Auto Switcher.exe';
 const CSC_CANDIDATES = [
   process.env.CSC_PATH,
@@ -68,6 +69,7 @@ async function main() {
     path.join(buildDir, 'launcher-lite.cs'),
   ], { stdio: 'inherit' });
   console.log('Built ->', exePath, (fs.statSync(exePath).size / 1024).toFixed(1) + ' KB');
+  signExe(exePath);
 
   // 4. README + zip into Downloads.
   const readmeSrc = path.join(buildDir, 'README-lite.txt');

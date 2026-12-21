@@ -25,16 +25,44 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run test suites
+        shell: pwsh
+        run: |
+          foreach ($t in @('installer-check.js', 'feature-check.js', 'mock-test.js', 'switch-check.js')) {
+            Write-Host "== test/$t"
+            node "test/$t"
+            if ($LASTEXITCODE -ne 0) { throw "test/$t failed with exit code $LASTEXITCODE" }
+          }
+
       - name: Build full and lite zips
         shell: pwsh
+        env:
+          CAS_SIGN_PFX_BASE64: ${{ secrets.CAS_SIGN_PFX_BASE64 }}
+          CAS_SIGN_PFX_PASSWORD: ${{ secrets.CAS_SIGN_PFX_PASSWORD }}
+          CAS_SIGN_CMD: ${{ vars.CAS_SIGN_CMD }}
+          CAS_SIGN_TIMESTAMP: ${{ vars.CAS_SIGN_TIMESTAMP }}
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'release-out'
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $env:DOWNLOADS_DIR = $out
-          node build/build.js
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node build/build-lite.js
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:CAS_SIGN_PFX_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'cas-sign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CAS_SIGN_PFX_BASE64))
+            $env:CAS_SIGN_PFX = $pfx
+          }
+          try {
+            node build/build.js
+            if ($LASTEXITCODE -ne 0) { throw "build/build.js failed with exit code $LASTEXITCODE" }
+            node build/build-lite.js
+            if ($LASTEXITCODE -ne 0) { throw "build/build-lite.js failed with exit code $LASTEXITCODE" }
+          } finally {
+            if ($env:CAS_SIGN_PFX) { Remove-Item -LiteralPath $env:CAS_SIGN_PFX -Force -ErrorAction SilentlyContinue }
+          }
+          Get-ChildItem $out -Filter *.zip | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Set-Content -LiteralPath ($_.FullName + '.sha256') -Value ($hash + '  ' + $_.Name) -Encoding ascii
+            Write-Host "$($_.Name)  sha256=$hash"
+          }
           Get-ChildItem $out | Format-Table Name, Length
 
       - name: Verify tag matches package.json
@@ -51,6 +79,6 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $out = Join-Path $env:RUNNER_TEMP 'release-out'
-          $files = Get-ChildItem $out -Filter *.zip | ForEach-Object { $_.FullName }
-          if (-not $files) { throw 'No zip files were produced by the build.' }
+          $files = Get-ChildItem $out | Where-Object { $_.Extension -in '.zip', '.sha256' } | ForEach-Object { $_.FullName }
+          if (-not $files) { throw 'No release files were produced by the build.' }
           gh release create $tag $files --title "Claude Auto Switcher $tag" --generate-notes

@@ -3,11 +3,13 @@
 Everything is already prepared in this folder:
 
 - `.github/workflows/release.yml` — every time you push a version tag (`v2.0.0`, `v2.0.1`, ...)
-  GitHub builds the full exe and the lite exe on a Windows machine and attaches both zips to a
-  GitHub Release automatically.
+  GitHub first runs the test gate (`installer-check`, `feature-check`, `mock-test`, `switch-check`),
+  then builds the full exe and the lite exe on a Windows machine, writes a `.sha256` checksum for
+  each zip, signs the exes when signing is configured, and attaches everything to a GitHub Release.
 - `install.ps1` — the installer your friends run in PowerShell. It fetches the **latest**
-  release, downloads the right zip, installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, closes any
-  running copy and opens the app. Running it again updates to the newest version.
+  release, downloads the right zip (retrying and resuming if the connection drops), verifies the
+  published `.sha256` checksum when present, installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`,
+  closes the old copy only after the new one is on disk, and opens the app.
 - `.gitignore` — keeps `node_modules\`, `dist\` and build junk out of the repo.
 
 ## One-time setup
@@ -53,10 +55,11 @@ Everything is already prepared in this folder:
    Open your repo on GitHub -> **Actions** tab. "Build and Release" runs for ~2–3 minutes and
    builds both exes. When it turns green, the **Releases** page has both zips attached.
 
-   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v2.0.11`
-   -> attach the `Claude-Auto-Switcher-2.0.11-win-x64.zip` (and lite zip) written by
+   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v2.0.12`
+   -> attach the `Claude-Auto-Switcher-2.0.12-win-x64.zip` (and lite zip) written by
    `node build\build.js` / `node build\build-lite.js` (in your Downloads folder or `DOWNLOADS_DIR`) ->
-   "Publish release". The installer finds the newest release either way.
+   "Publish release". The installer finds the newest release either way. (Without the `.sha256`
+   files attached, the installer simply skips the checksum step.)
 
 ## What friends run
 
@@ -86,9 +89,25 @@ git push origin v2.0.1
 
 Wait for Actions to finish — everyone's install command now gets `v2.0.1` automatically.
 
+## Optional: code signing
+
+Signing removes most SmartScreen / antivirus warnings. The build scripts and release workflow
+support two hooks; without either one, builds print `Code signing skipped` and work as before.
+
+- **Certificate file (signtool):** add repository secrets `CAS_SIGN_PFX_BASE64` (the `.pfx` file
+  base64-encoded) and `CAS_SIGN_PFX_PASSWORD`. The workflow decodes the `.pfx` to a temporary file,
+  signs both exes with the Windows SDK `signtool.exe`, and deletes the file afterwards. Locally,
+  set `CAS_SIGN_PFX` to the `.pfx` path and `CAS_SIGN_PFX_PASSWORD`; optional `CAS_SIGN_TIMESTAMP`
+  (default `http://timestamp.digicert.com`) and `CAS_SIGNTOOL`.
+- **Custom command (Azure Trusted Signing or any provider):** add a repository variable
+  `CAS_SIGN_CMD`, e.g.
+  `trusted-signing-cli -e https://weu.codesigning.azure.net -a <account> -c <profile> -d ClaudeAutoSwitcher {exe}`
+  (plus whatever credentials that tool needs in the workflow environment). Optional variable
+  `CAS_SIGN_TIMESTAMP`. `{exe}` is replaced with the quoted path of the built exe.
+
 ## Notes
 
 - The repo must be **public** for friends to download without a GitHub login.
-- The exe is unsigned (patched node.exe), so Windows SmartScreen may say
+- The exe is unsigned unless you configure signing above, so Windows SmartScreen may say
   "Windows protected your PC" on other PCs: More info -> Run anyway.
 - The repo owner is `ayanalam21` (`$Owner` in `install.ps1`).

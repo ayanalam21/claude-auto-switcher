@@ -1,5 +1,5 @@
-Claude Auto Switcher 2.0
-========================
+Claude Auto Switcher 2.0.12
+===========================
 
 Its own chat window for Claude, with several accounts behind it. Each account
 lives in a separate Chrome profile; you chat in the app's window, and when the
@@ -118,7 +118,13 @@ Message box
     streaks, names from -> to and a live stage) and finish with a "Switched"
     beat. Chat switches, account pills, new messages, notices, toasts,
     download chips and dialogs all animate; reduced-motion settings keep the
-    interface calm and still fully usable.
+    interface calm and still fully usable. Settings > Animations offers
+    Full / Subtle / Off, and ambient loops pause while the window is hidden.
+  - Account dialogues keep keyboard focus inside the open box (Tab / Shift+Tab
+    cycle through its controls, Esc closes only the topmost popup).
+  - The gear shows a dot when a newer release is on GitHub. Settings > App &
+    data shows the new version, a Copy command button for the installer, and a
+    Check now button.
   - Gear icon opens Settings:
       * Background: Clean white (default), Glass (tinted glass panels over
         your real desktop wallpaper with the wallpaper kept completely sharp),
@@ -134,6 +140,8 @@ Message box
       * Accent, sidebar & logo colour: Auto (picked from the background or
         custom colour, neutral for greys/black/white), swatches, or your own
         accent from the colour studio.
+      * Animations: Full (everything), Subtle (transitions only, no ambient
+        loops) or Off (no motion, ripples or switch portal).
       * Sound: when Claude finishes (Chime + say "Done", Chime only, Silent)
         and a toggle for soft interface sounds.
       * Desktop notifications: Windows notification + chime when Claude
@@ -147,6 +155,12 @@ Message box
         your Downloads folder), with an Open folder button.
       * Handoff & limits: history length, fallback cooldown, check interval,
         what to do on expired login, and the handoff message templates.
+      * App & data: update check (Check now, automatic check toggle), Open
+        data folder, and Export / Import settings (a JSON file saved in your
+        download folder).
+  - Editing an account also has "Clear browser data": it wipes that account's
+    saved Chrome profile (cookies, session, cache) and asks you to sign in
+    again, without removing the account from the list.
 
 REQUIREMENTS
 ------------
@@ -156,8 +170,9 @@ REQUIREMENTS
 
 GOOD TO KNOW
 ------------
-- The exe is not code-signed, so Windows SmartScreen may say "Windows protected
-  your PC". Click "More info" -> "Run anyway".
+- The exe is not code-signed by default, so Windows SmartScreen may say
+  "Windows protected your PC". Click "More info" -> "Run anyway". (The build
+  supports optional signing; see README.md.)
 - All data stays on this PC in %LOCALAPPDATA%\ClaudeSwitcher
   (accounts.json, switcher-config.json, conversation.json, chat-history.json,
   uploads\, themes\, profiles\, app-shell\).
@@ -180,8 +195,11 @@ GOOD TO KNOW
   giant block lettering (DOWNLOAD, INSTALL, READY). When the download
   finishes, fireworks, falling confetti and a big block-letter DONE
   celebration play, then an animated install checklist, then a READY finale.
-  Prefer no animation? Add -NoAnim (or set NO_COLOR) for plain progress lines;
-  redirected output falls back automatically.
+  Prefer no animation? Add -NoAnim (or set NO_COLOR) for plain progress lines
+  with MB done, percent and ETA; redirected output falls back automatically.
+  Interrupted downloads retry and resume where they left off, the running app
+  stays open until the new build is downloaded and unpacked, and the download
+  is checked against the release's SHA-256 checksum when one is published.
   It installs to %LOCALAPPDATA%\ClaudeSwitcher\app, opens the app, and leaves a
   ready-to-open Claude Auto Switcher.exe in your Downloads folder so you can
   double-click it again any time from File Explorer.

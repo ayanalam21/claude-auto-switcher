@@ -1960,23 +1960,50 @@ if ($script:CasAnim) {
 }
 $dlErr = $null
 if (-not $script:CasAnim) { Write-Host "Downloading $($asset.name) ..." }
-$req = $null; $resp = $null; $inStream = $null; $outStream = $null
-try {
-  $req = [System.Net.HttpWebRequest]::Create($asset.browser_download_url)
-  $req.UserAgent = 'claude-auto-switcher-installer'
-  $req.AllowAutoRedirect = $true
-  $req.Timeout = 30000
-  $req.ReadWriteTimeout = 60000
-  $resp = $req.GetResponse()
-  if ($resp.ContentLength -gt 0) { $total = [long]$resp.ContentLength }
-  $inStream = $resp.GetResponseStream()
-  $outStream = [System.IO.File]::Create($zip)
-  $buf = New-Object byte[] 1048576
-  $ar = $null
+# Up to three attempts. If an attempt drops part-way, the next one asks for
+# the rest with a Range header and keeps what is already on disk.
+$dlAttempts = 3
+$dlTry = 0
+while ($dlTry -lt $dlAttempts -and -not $downloadOk) {
+  $dlTry++
+  $req = $null; $resp = $null; $inStream = $null; $outStream = $null
+  $dlErr = $null
+  $have = 0L
+  if (Test-Path -LiteralPath $zip) {
+    try { $have = [long](Get-Item -LiteralPath $zip).Length } catch { $have = 0L }
+  }
+  $resuming = $have -gt 0
+  $speed = 0.0
   $lastFrame = -1000L
   $lastSpeedT = 0L; $lastSpeedB = 0L
   $lastText = -1000L
-  while ($true) {
+  $ar = $null
+  try {
+    $req = [System.Net.HttpWebRequest]::Create($asset.browser_download_url)
+    $req.UserAgent = 'claude-auto-switcher-installer'
+    $req.AllowAutoRedirect = $true
+    $req.Timeout = 30000
+    $req.ReadWriteTimeout = 60000
+    if ($resuming) { $req.AddRange($have) }
+    $resp = $req.GetResponse()
+    $append = $false
+    if ($resuming -and [int]$resp.StatusCode -eq 206) {
+      $append = $true
+      $bytesDone = $have
+      $total = -1L
+      $cr = $resp.Headers['Content-Range']
+      if ($cr -and $cr -match '/(\d+)\s*$') { $total = [long]$Matches[1] }
+      elseif ($resp.ContentLength -gt 0) { $total = $have + [long]$resp.ContentLength }
+    } else {
+      $bytesDone = 0L
+      $total = -1L
+      if ($resp.ContentLength -gt 0) { $total = [long]$resp.ContentLength }
+    }
+    $inStream = $resp.GetResponseStream()
+    if ($append) { $outStream = New-Object System.IO.FileStream($zip, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write) }
+    else { $outStream = [System.IO.File]::Create($zip) }
+    $buf = New-Object byte[] 1048576
+    while ($true) {
     if ($null -eq $ar) { $ar = $inStream.BeginRead($buf, 0, $buf.Length, $null, $null) }
     if (-not $ar.IsCompleted) {
       if ($script:CasAnim) {
@@ -2006,6 +2033,7 @@ try {
     if ($n -le 0) { break }
     $outStream.Write($buf, 0, $n)
     $bytesDone += $n
+    if ($lastSpeedT -eq 0L) { $lastSpeedB = $bytesDone - $n }
     $nowMs = $sw.ElapsedMilliseconds
     if (($nowMs - $lastSpeedT) -ge 250) {
       $dt = ($nowMs - $lastSpeedT) / 1000.0
@@ -2048,22 +2076,51 @@ try {
       }
     } elseif (($nowMs - $lastText) -ge 1500) {
       $lastText = $nowMs
-      Write-Host ("  ... " + (Get-CasMb $bytesDone) + " MB")
+      $line = "  ... " + (Get-CasMb $bytesDone) + " MB"
+      if ($total -gt 0) {
+        $pct = [int][Math]::Floor([Math]::Min(100.0, 100.0 * $bytesDone / [double]$total))
+        $line += " / " + (Get-CasMb $total) + " MB (" + $pct + "%)"
+        if ($speed -gt 0.05 -and $bytesDone -lt $total) {
+          $etaSec = [long][Math]::Ceiling(($total - $bytesDone) / (1048576.0 * $speed))
+          if ($etaSec -ge 60) { $line += "  eta " + [int][Math]::Floor($etaSec / 60) + "m " + [int]($etaSec % 60) + "s" }
+          else { $line += "  eta " + $etaSec + "s" }
+        }
+      }
+      Write-Host $line
     }
   }
-  if ($dlErr) { throw $dlErr }
-  if ($total -gt 0 -and $bytesDone -lt $total) {
-    throw ("The download ended early (" + (Get-CasMb $bytesDone) + " of " + (Get-CasMb $total) + " MB). Check your connection and run the command again.")
+    if ($dlErr) { throw $dlErr }
+    if ($total -gt 0 -and $bytesDone -lt $total) {
+      throw ("The download ended early (" + (Get-CasMb $bytesDone) + " of " + (Get-CasMb $total) + " MB).")
+    }
+    $outStream.Flush()
+    $downloadOk = $true
+  } catch {
+    $dlErr = $_
+  } finally {
+    try { if ($outStream) { $outStream.Dispose() } } catch {}
+    try { if ($inStream) { $inStream.Close() } } catch {}
+    try { if ($resp) { $resp.Close() } } catch {}
   }
-  $outStream.Flush()
-  $downloadOk = $true
-} catch {
-  $dlErr = $_
-} finally {
-  try { if ($outStream) { $outStream.Close() } } catch {}
-  try { if ($inStream) { $inStream.Close() } } catch {}
-  try { if ($resp) { $resp.Close() } } catch {}
-  if (-not $downloadOk) { try { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue } catch {} }
+  if (-not $downloadOk -and $dlTry -lt $dlAttempts) {
+    $left = 0L
+    if (Test-Path -LiteralPath $zip) { try { $left = [long](Get-Item -LiteralPath $zip).Length } catch { $left = 0L } }
+    $waitMs = 1000 * $dlTry
+    if ($script:CasAnim) {
+      $rSw = [System.Diagnostics.Stopwatch]::StartNew()
+      while ($rSw.ElapsedMilliseconds -lt $waitMs) {
+        Show-CasPanel -Progress 0 -Done $left -Total -1 -Elapsed $sw.Elapsed.TotalSeconds -Speed 0 -Eta -1 -Stage 'connection interrupted - retrying' -Marquee
+        [System.Threading.Thread]::Sleep(55)
+      }
+    } else {
+      $note = ''; if ($left -gt 0) { $note = ' and resuming from ' + (Get-CasMb $left) + ' MB' }
+      Write-Host ("Download interrupted - retrying in " + [int]($waitMs / 1000) + "s" + $note + " ...")
+      [System.Threading.Thread]::Sleep($waitMs)
+    }
+  }
+}
+if (-not $downloadOk) {
+  try { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue } catch {}
 }
 $sw.Stop()
 if (-not $downloadOk) {
@@ -2071,6 +2128,37 @@ if (-not $downloadOk) {
   try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
   if ($dlErr) { throw $dlErr }
   throw 'The download did not complete.'
+}
+
+# 3b. Verify the published SHA-256 checksum when the release ships one next to the zip.
+$sumWant = ''
+$sumAsset = $null
+try { $sumAsset = $release.assets | Where-Object { $_.name -eq ($asset.name + '.sha256') } | Select-Object -First 1 } catch {}
+if ($sumAsset) {
+  try {
+    $sumReq = [System.Net.HttpWebRequest]::Create($sumAsset.browser_download_url)
+    $sumReq.UserAgent = 'claude-auto-switcher-installer'
+    $sumReq.Timeout = 30000
+    $sumResp = $sumReq.GetResponse()
+    try {
+      $sumReader = New-Object System.IO.StreamReader($sumResp.GetResponseStream())
+      try { $sumText = $sumReader.ReadToEnd() } finally { $sumReader.Close() }
+    } finally { $sumResp.Close() }
+    if ($sumText -match '([0-9a-fA-F]{64})') { $sumWant = $Matches[1].ToLowerInvariant() }
+  } catch { $sumWant = '' }
+}
+if ($sumWant) {
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $fs = [System.IO.File]::OpenRead($zip)
+  try { $gotSum = ([System.BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '').ToLowerInvariant() }
+  finally { $fs.Close(); $sha.Dispose() }
+  if ($gotSum -ne $sumWant) {
+    try { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue } catch {}
+    Stop-CasAnimation
+    try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    throw 'The downloaded file did not match its published SHA-256 checksum. Please run the installer again.'
+  }
+  if (-not $script:CasAnim) { Write-Host 'Checksum verified (SHA-256).' -ForegroundColor Green }
 }
 $totalSecs = $sw.Elapsed.TotalSeconds
 if ($total -le 0) { $total = $bytesDone }
