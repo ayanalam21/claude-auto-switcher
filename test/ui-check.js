@@ -66,8 +66,16 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     let id = 1; const pending = new Map();
     ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); } });
     const call = (method, params = {}) => new Promise((r) => { const i = id++; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    // Some CI runners report reduced motion at the OS/browser level, which
+    // intentionally turns off animations, ripples and the switch portal. This
+    // suite checks those visuals, so emulate the standard desktop setting.
+    await call('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+    });
     await call('Emulation.setDeviceMetricsOverride', { width: 1240, height: 860, deviceScaleFactor: 1, mobile: false });
-    await cdp.sleep(500);
+    // Reload so load-time feature checks (ripples) observe the emulated media.
+    await call('Page.reload', { ignoreCache: true });
+    await cdp.sleep(2500);
     const shot = async (name) => {
       const s = await call('Page.captureScreenshot', { format: 'png' });
       const file = path.join(os.tmpdir(), name);
@@ -183,10 +191,15 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       title: document.querySelector("#chatTitle").textContent,
     })`));
     console.log('attachment render:', JSON.stringify(rendered), 'realMp4:', hasRealMp4);
-    const vidOk = hasRealMp4 ? rendered.vids === 1 : rendered.vids >= 0;
+    // The placeholder MP4 used when no local test-video.mp4 exists is not
+    // decodable, so the browser falls back to a file card and there is no
+    // custom video transport to assert on CI machines without the fixture.
+    const vidOk = hasRealMp4 ? rendered.vids === 1 : rendered.vids === 0;
     if (rendered.msgs !== 3 || rendered.imgs !== 1 || !vidOk || rendered.auds !== 1 || rendered.onlyAtts !== 2) throw new Error('attachment message rendering failed');
     if (rendered.nativeControls !== 0) throw new Error('native media controls leaked into the chat: ' + JSON.stringify(rendered));
-    if (rendered.scrubs !== 2 || rendered.mediaBtns < 3) throw new Error('custom media transport missing: ' + JSON.stringify(rendered));
+    const wantScrubs = hasRealMp4 ? 2 : 1;
+    const minBtns = hasRealMp4 ? 3 : 1;
+    if (rendered.scrubs !== wantScrubs || rendered.mediaBtns < minBtns) throw new Error('custom media transport missing: ' + JSON.stringify(rendered));
     if (rendered.title !== 'photo test.png') throw new Error('attachment-only chat title wrong: ' + rendered.title);
     await shot('switcher-attachment-message.png');
     // put the real conversation back
@@ -438,15 +451,19 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       const r = btn.getBoundingClientRect();
       btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
       const rip = !!btn.querySelector('.rip');
+      // Ripples are intentionally disabled for reduced-motion or coarse-pointer
+      // environments (as on some headless CI runners), matching the app.
+      const rippleOn = window.matchMedia('(hover:hover) and (pointer:fine)').matches &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const stepper = document.querySelector('#sChars');
       const before = Number(stepper.value);
       stepper.closest('.num-stepper').querySelectorAll('.num-step')[1].click();
       const after = Number(stepper.value);
       stepper.value = String(before);
-      return JSON.stringify({ tipShown, tipHidden, focusTipShown, nativeTitles, rip, stepDelta: after - before });
+      return JSON.stringify({ tipShown, tipHidden, focusTipShown, nativeTitles, rip, rippleOn, stepDelta: after - before });
     })()`));
     console.log('micro-interactions:', JSON.stringify(micro));
-    if (!micro.tipShown || !micro.tipHidden || !micro.rip || micro.stepDelta !== 1000) {
+    if (!micro.tipShown || !micro.tipHidden || (micro.rippleOn && !micro.rip) || micro.stepDelta !== 1000) {
       throw new Error('custom tooltip/ripple/stepper missing: ' + JSON.stringify(micro));
     }
     if (micro.nativeTitles !== 0) throw new Error('native title tooltips left on page: ' + micro.nativeTitles);

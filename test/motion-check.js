@@ -58,6 +58,11 @@ const config = { autoSwitch: true, checkIntervalMs: 60000, cooldownMinutes: 300,
       const c = cdp.connectRaw(port, page);
       await c.ready;
       await c.send('Runtime.enable');
+      // CI runners may report prefers-reduced-motion: reduce, which switches
+      // every animation off by design; emulate the normal desktop setting.
+      await c.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+      });
       c.ws.addEventListener('message', (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
         if (m.method === 'Runtime.exceptionThrown') {
