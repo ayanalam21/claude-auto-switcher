@@ -102,14 +102,17 @@ jobs:
             $body = @{ tag_name = $tag; name = "Claude Switcher $($tag.TrimStart('v'))"; draft = $true; generate_release_notes = $true } | ConvertTo-Json
             $draft = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $auth -ContentType 'application/json' -Body $body
           }
-          # Upload through the REST API, not `gh release upload`: gh rewrites
-          # spaces in asset names to dots, and the download keeps its real name
-          # ("Claude Switcher 0.1.zip").
+          # Upload through the REST API; GitHub stores spaces in asset names as
+          # dots, so "Claude Switcher 0.1.zip" is served as
+          # "Claude.Switcher.0.1.zip" and the local name is the one verified
+          # below after the same swap.
+          $ghName = { param($n) $n -replace ' ', '.' }
           $existing = @(Invoke-RestMethod -Uri "$api/releases/$($draft.id)/assets" -Headers $auth)
           foreach ($f in $files) {
             $name = Split-Path $f -Leaf
+            $stored = & $ghName $name
             foreach ($a in $existing) {
-              if ($a.name -eq $name) { Invoke-RestMethod -Method Delete -Uri "$api/releases/assets/$($a.id)" -Headers $auth | Out-Null }
+              if ($a.name -eq $name -or $a.name -eq $stored) { Invoke-RestMethod -Method Delete -Uri "$api/releases/assets/$($a.id)" -Headers $auth | Out-Null }
             }
             $enc = [Uri]::EscapeDataString($name)
             $ctype = if ($name.EndsWith('.zip')) { 'application/zip' } else { 'text/plain' }
@@ -119,7 +122,8 @@ jobs:
           $assets = @(Invoke-RestMethod -Uri "$api/releases/$($draft.id)/assets" -Headers $auth)
           foreach ($f in $files) {
             $name = Split-Path $f -Leaf
-            if (-not ($assets | Where-Object { $_.name -eq $name })) { throw "Release asset $name is missing." }
+            $stored = & $ghName $name
+            if (-not ($assets | Where-Object { $_.name -eq $name -or $_.name -eq $stored })) { throw "Release asset $name is missing." }
           }
           $edit = @{ draft = $false } | ConvertTo-Json
           Invoke-RestMethod -Method Patch -Uri "$api/releases/$($draft.id)" -Headers $auth -ContentType 'application/json' -Body $edit | Out-Null
