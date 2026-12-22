@@ -82,26 +82,45 @@ jobs:
 
       - name: Publish GitHub Release
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $tag = "${{ github.ref_name }}"
           $out = Join-Path $env:RUNNER_TEMP 'release-out'
-          $files = Get-ChildItem $out | Where-Object { $_.Extension -in '.zip', '.sha256' } | ForEach-Object { $_.FullName }
-          if (-not $files) { throw 'No release files were produced by the build.' }
+          $files = @(Get-ChildItem $out | Where-Object { $_.Extension -in '.zip', '.sha256' } | ForEach-Object { $_.FullName })
+          if (-not $files.Count) { throw 'No release files were produced by the build.' }
+          $repo = "${{ github.repository }}"
+          $api = "https://api.github.com/repos/$repo"
+          $auth = @{ Authorization = "Bearer ${{ github.token }}"; 'X-GitHub-Api-Version' = '2022-11-28'; 'User-Agent' = 'cas-release' }
           # Create as a draft so /releases/latest never exposes a partial asset
           # set, then upload, verify, and publish. Re-runs reuse the draft.
-          gh release view $tag --json isDraft 2>$null | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --title "Claude Switcher $tag" --generate-notes
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }
+          $draft = $null
+          try {
+            $rel = Invoke-RestMethod -Uri "$api/releases/tags/$tag" -Headers $auth
+            if ($rel.draft) { $draft = $rel }
+          } catch { $draft = $null }
+          if (-not $draft) {
+            $body = @{ tag_name = $tag; name = "Claude Switcher $($tag.TrimStart('v'))"; draft = $true; generate_release_notes = $true } | ConvertTo-Json
+            $draft = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $auth -ContentType 'application/json' -Body $body
           }
-          gh release upload $tag $files --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the release assets.' }
-          $assets = (gh release view $tag --json assets | ConvertFrom-Json).assets
+          # Upload through the REST API, not `gh release upload`: gh rewrites
+          # spaces in asset names to dots, and the download keeps its real name
+          # ("Claude Switcher 0.1.zip").
+          $existing = @(Invoke-RestMethod -Uri "$api/releases/$($draft.id)/assets" -Headers $auth)
+          foreach ($f in $files) {
+            $name = Split-Path $f -Leaf
+            foreach ($a in $existing) {
+              if ($a.name -eq $name) { Invoke-RestMethod -Method Delete -Uri "$api/releases/assets/$($a.id)" -Headers $auth | Out-Null }
+            }
+            $enc = [Uri]::EscapeDataString($name)
+            $ctype = if ($name.EndsWith('.zip')) { 'application/zip' } else { 'text/plain' }
+            $bytes = [System.IO.File]::ReadAllBytes($f)
+            Invoke-RestMethod -Method Post -Uri "https://uploads.github.com/repos/$repo/releases/$($draft.id)/assets?name=$enc" -Headers $auth -ContentType $ctype -Body $bytes | Out-Null
+          }
+          $assets = @(Invoke-RestMethod -Uri "$api/releases/$($draft.id)/assets" -Headers $auth)
           foreach ($f in $files) {
             $name = Split-Path $f -Leaf
             if (-not ($assets | Where-Object { $_.name -eq $name })) { throw "Release asset $name is missing." }
           }
-          gh release edit $tag --draft=false
-          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release.' }
+          $edit = @{ draft = $false } | ConvertTo-Json
+          Invoke-RestMethod -Method Patch -Uri "$api/releases/$($draft.id)" -Headers $auth -ContentType 'application/json' -Body $edit | Out-Null
+          Write-Host "Published $tag with $($files.Count) assets."
