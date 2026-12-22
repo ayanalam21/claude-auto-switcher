@@ -43,10 +43,10 @@ static class LiteLauncher
             int parsedPort;
             if (!string.IsNullOrEmpty(portEnv) && int.TryParse(portEnv, out parsedPort) && parsedPort > 0) port = parsedPort;
 
-            // Already running? Bring its window back and exit.
-            if (PingExisting(port)) return 0;
-
-            // 1. Materialise the embedded app script next to the data.
+            // 1. Materialise the embedded app script next to the data BEFORE
+            //    checking for a running copy: a newer lite exe must replace the
+            //    older app.cjs and restart the old process, otherwise updates
+            //    silently keep running the previous build forever.
             byte[] appBytes = ReadResource("app.cjs");
             if (appBytes == null)
             {
@@ -54,7 +54,30 @@ static class LiteLauncher
                 return 1;
             }
             string appPath = Path.Combine(dataDir, "app.cjs");
-            if (NeedsWrite(appPath, appBytes)) File.WriteAllBytes(appPath, appBytes);
+            bool changed = NeedsWrite(appPath, appBytes);
+            if (changed) File.WriteAllBytes(appPath, appBytes);
+
+            // Already running with the same app script? Bring its window back and exit.
+            int existingPid;
+            if (PingExisting(port, out existingPid) && !changed)
+            {
+                OpenExisting(port);
+                return 0;
+            }
+            if (PingExisting(port, out existingPid) && changed)
+            {
+                try
+                {
+                    Process old = Process.GetProcessById(existingPid);
+                    if (old != null && !old.HasExited)
+                    {
+                        old.Kill();
+                        old.WaitForExit(4000);
+                        Thread.Sleep(400);
+                    }
+                }
+                catch { }
+            }
 
             // 2. Make sure a Node runtime is available (downloaded once).
             string runtimeDir = Path.Combine(dataDir, "runtime");
@@ -104,8 +127,9 @@ static class LiteLauncher
         }
     }
 
-    static bool PingExisting(int port)
+    static bool PingExisting(int port, out int pid)
     {
+        pid = 0;
         string baseUrl = "http://127.0.0.1:" + port;
         try
         {
@@ -124,22 +148,29 @@ static class LiteLauncher
                 }
             }
             if (body == null || body.IndexOf("claude-auto-switcher", StringComparison.Ordinal) < 0) return false;
-            try
-            {
-                HttpWebRequest open = (HttpWebRequest)WebRequest.Create(baseUrl + "/api/shell/open");
-                open.Method = "POST";
-                open.Timeout = 4000;
-                open.Proxy = null;
-                open.ContentLength = 0;
-                using (HttpWebResponse r2 = (HttpWebResponse)open.GetResponse()) { }
-            }
-            catch { }
+            Match m = Regex.Match(body, "\"pid\"\\s*:\\s*(\\d+)");
+            if (m.Success) int.TryParse(m.Groups[1].Value, out pid);
             return true;
         }
         catch
         {
             return false;
         }
+    }
+
+    static void OpenExisting(int port)
+    {
+        string baseUrl = "http://127.0.0.1:" + port;
+        try
+        {
+            HttpWebRequest open = (HttpWebRequest)WebRequest.Create(baseUrl + "/api/shell/open");
+            open.Method = "POST";
+            open.Timeout = 4000;
+            open.Proxy = null;
+            open.ContentLength = 0;
+            using (HttpWebResponse r2 = (HttpWebResponse)open.GetResponse()) { }
+        }
+        catch { }
     }
 
     static string DownloadString(string url)

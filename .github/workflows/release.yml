@@ -25,10 +25,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify tag matches package.json
+        shell: pwsh
+        run: |
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          if ($pkg.version -ne $tag) { throw "Tag v$tag does not match package.json version $($pkg.version)" }
+
       - name: Run test suites
         shell: pwsh
         run: |
-          foreach ($t in @('installer-check.js', 'feature-check.js', 'mock-test.js', 'switch-check.js', 'tui-check.js')) {
+          foreach ($t in @('installer-check.js', 'feature-check.js', 'mock-test.js', 'switch-check.js', 'tui-check.js', 'ui-check.js', 'motion-check.js')) {
             Write-Host "== test/$t"
             node "test/$t"
             if ($LASTEXITCODE -ne 0) { throw "test/$t failed with exit code $LASTEXITCODE" }
@@ -67,18 +74,12 @@ jobs:
           # Fail loudly if a build script still stamps an old version: the
           # installer selects the zip by tag, so a stale name would be invisible.
           $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $zips = @(Get-ChildItem $out -Filter *.zip)
-          if ($zips.Count -lt 2) { throw "Expected a full and a lite zip, found $($zips.Count)." }
-          foreach ($z in $zips) {
-            if ($z.Name -notlike "*$($pkg.version)*") { throw "Zip $($z.Name) does not contain version $($pkg.version)." }
+          $zips = @(Get-ChildItem $out -Filter *.zip | ForEach-Object { $_.Name })
+          $wantFull = "Claude Switcher $($pkg.version).zip"
+          $wantLite = "Claude Switcher $($pkg.version)-lite.zip"
+          foreach ($w in @($wantFull, $wantLite)) {
+            if ($zips -notcontains $w) { throw "Expected release zip '$w' was not produced (found: $($zips -join ', '))." }
           }
-
-      - name: Verify tag matches package.json
-        shell: pwsh
-        run: |
-          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $tag = "${{ github.ref_name }}".TrimStart('v')
-          if ($pkg.version -ne $tag) { throw "Tag v$tag does not match package.json version $($pkg.version)" }
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -103,8 +104,8 @@ jobs:
             $draft = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $auth -ContentType 'application/json' -Body $body
           }
           # Upload through the REST API; GitHub stores spaces in asset names as
-          # dots, so "Claude Switcher 0.1.zip" is served as
-          # "Claude.Switcher.0.1.zip" and the local name is the one verified
+          # dots, so "Claude Switcher 2.1.0.zip" is served as
+          # "Claude.Switcher.2.1.0.zip" and the local name is the one verified
           # below after the same swap.
           $ghName = { param($n) $n -replace ' ', '.' }
           $existing = @(Invoke-RestMethod -Uri "$api/releases/$($draft.id)/assets" -Headers $auth)

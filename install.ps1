@@ -1964,8 +1964,16 @@ try {
     throw "GitHub API error: $($release.message)"
   }
   $verTag = ([string]$release.tag_name).TrimStart('v')
+  if (-not $verTag) { throw "The latest release has no version tag." }
+  # GitHub turns spaces in asset names into dots, so accept the local name and
+  # the dotted form, but nothing looser: "Claude Switcher <tag>[-lite].zip".
+  $zipPattern = '^Claude[ .]Switcher[ .]' + [regex]::Escape($verTag) + '(-lite)?\.zip$'
   $asset = $release.assets |
-    Where-Object { $_.name -like '*.zip' -and (($_.name -like '*lite*') -eq [bool]$Lite) -and ($verTag -eq '' -or $_.name -like "*$verTag*") } |
+    Where-Object {
+      $n = [string]$_.name
+      $m = [regex]::Match($n, $zipPattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+      $m.Success -and (($m.Groups[1].Value -eq '-lite') -eq [bool]$Lite)
+    } |
     Select-Object -First 1
   if (-not $asset) {
     throw "No matching zip found in the latest release ($($release.tag_name)). Check that the repo is public and has a release."
@@ -2317,6 +2325,14 @@ try {
   if ($startedCheck) { Update-CasChecklist -Note 'Closing the running app and replacing it...' -Force }
   else { Write-Host 'Closing the running app...' }
   Get-Process -Name 'Claude Switcher','Claude Auto Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  # The lite build runs the app as node.exe "<...>\ClaudeSwitcher\app.cjs"; that
+  # process holds port 8787 and must be closed too, or the new exe just hands
+  # off to the old server.
+  try {
+    Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine -match '(?i)ClaudeSwitcher.*app\.cjs' } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  } catch {}
   Start-Sleep -Milliseconds 600
 
   $copied = $false
@@ -2337,19 +2353,26 @@ try {
   # place, and roll back if the move fails. Copy-Item -Force writes in place,
   # so a failure mid-copy would otherwise destroy the working install.
   $swapped = $false
-  try {
-    if (Test-Path -LiteralPath $oldExe) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue }
-    if (Test-Path -LiteralPath $dstExe) { Move-Item -LiteralPath $dstExe -Destination $oldExe -Force }
-    Move-Item -LiteralPath $newExe -Destination $dstExe -Force
-    $swapped = $true
-  } catch {
+  $lastSwapErr = ''
+  for ($try = 0; $try -lt 6 -and -not $swapped; $try++) {
     try {
-      if (-not (Test-Path -LiteralPath $dstExe) -and (Test-Path -LiteralPath $oldExe)) {
-        Move-Item -LiteralPath $oldExe -Destination $dstExe -Force
-      }
-    } catch {}
+      if (Test-Path -LiteralPath $oldExe) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue }
+      if (Test-Path -LiteralPath $dstExe) { Move-Item -LiteralPath $dstExe -Destination $oldExe -Force }
+      Move-Item -LiteralPath $newExe -Destination $dstExe -Force
+      $swapped = $true
+    } catch {
+      $lastSwapErr = $_.Exception.Message
+      try {
+        if (-not (Test-Path -LiteralPath $dstExe) -and (Test-Path -LiteralPath $oldExe)) {
+          Move-Item -LiteralPath $oldExe -Destination $dstExe -Force
+        }
+      } catch {}
+      if (-not $swapped) { Start-Sleep -Milliseconds 700 }
+    }
+  }
+  if (-not $swapped) {
     try { Remove-Item -LiteralPath $newExe -Force -ErrorAction SilentlyContinue } catch {}
-    throw 'Could not replace the installed exe (it may still be running). The previous version was kept.'
+    throw ('Could not replace the installed exe (it may still be running). The previous version was kept.' + $(if ($lastSwapErr) { ' [' + $lastSwapErr + ']' } else { '' }))
   }
   if (Test-Path -LiteralPath $srcRead) {
     try { Copy-Item -LiteralPath $srcRead -Destination (Join-Path $installDir 'README.txt') -Force }
@@ -2381,7 +2404,37 @@ try {
         if ($part.Trim().Trim('"').TrimEnd('\') -ieq $installDir.TrimEnd('\')) { $onPath = $true; break }
       }
       if (-not $onPath) {
-        [Environment]::SetEnvironmentVariable('Path', (($pathParts + $installDir) -join ';'), 'User')
+        # Write the User PATH back through the registry so an existing
+        # REG_EXPAND_SZ value (entries like %USERPROFILE%\bin) stays expandable.
+        # [Environment]::SetEnvironmentVariable flattens it to REG_SZ.
+        $wrotePath = $false
+        try {
+          $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+          if ($envKey) {
+            try {
+              $kind = $envKey.GetValueKind('Path')
+              if ($kind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString -and $kind -ne [Microsoft.Win32.RegistryValueKind]::String) {
+                $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+              }
+            } catch { $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+            $rawPath = [string]$envKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $rawParts = @($rawPath -split ';' | Where-Object { $_ -and $_.Trim() })
+            $alreadyRaw = $false
+            foreach ($p in $rawParts) {
+              $exp = $p
+              try { $exp = [Environment]::ExpandEnvironmentVariables($p) } catch {}
+              if ($exp.Trim().Trim('"').TrimEnd('\') -ieq $installDir.TrimEnd('\')) { $alreadyRaw = $true; break }
+            }
+            if (-not $alreadyRaw) {
+              $envKey.SetValue('Path', (($rawParts + $installDir) -join ';'), $kind)
+            }
+            $envKey.Close()
+            $wrotePath = $true
+          }
+        } catch {}
+        if (-not $wrotePath) {
+          [Environment]::SetEnvironmentVariable('Path', (($pathParts + $installDir) -join ';'), 'User')
+        }
       }
       $casOnPath = $true
     } catch {
@@ -2481,9 +2534,39 @@ try {
       } catch {}
       throw 'The new build could not be started. The previous version was restored.'
     }
+    # Wait for the new build to actually answer before throwing away the
+    # rollback copy. A broken exe that starts and crashes must roll back.
+    $booted = $false
+    $casPort = 8787
+    try { if ($env:SWITCHER_PORT) { $casPort = [int]$env:SWITCHER_PORT } } catch {}
+    for ($b = 0; $b -lt 24; $b++) {
+      Start-Sleep -Milliseconds 500
+      try {
+        $pingReq = [System.Net.HttpWebRequest]::Create('http://127.0.0.1:' + $casPort + '/api/ping')
+        $pingReq.Timeout = 800
+        $pingReq.Proxy = $null
+        $pingResp = $pingReq.GetResponse()
+        try {
+          $pingReader = New-Object System.IO.StreamReader($pingResp.GetResponseStream())
+          try { $pingBody = $pingReader.ReadToEnd() } finally { $pingReader.Close() }
+        } finally { $pingResp.Close() }
+        if ($pingBody -and $pingBody.Contains('claude-auto-switcher')) { $booted = $true; break }
+      } catch {}
+    }
+    if (-not $booted) {
+      try {
+        Get-Process -Name 'Claude Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 500
+        if (Test-Path -LiteralPath $oldExe) {
+          Copy-Item -LiteralPath $oldExe -Destination $dstExe -Force
+          Start-Process -FilePath $dstExe -WorkingDirectory $installDir
+        }
+      } catch {}
+      throw 'The new build did not start correctly. The previous version was restored.'
+    }
   }
   $script:CasCheckStates[3] = 2
-  # Launched successfully (or launch was skipped): drop the rollback copy.
+  # Launched and answering (or launch was skipped): drop the rollback copy.
   try { if ($swapped -and (Test-Path -LiteralPath $oldExe)) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue } } catch {}
   if ($startedCheck) {
     if ($NoLaunch) {

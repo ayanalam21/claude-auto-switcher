@@ -26,19 +26,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // key: `${port}:${targetId}` -> { ws, nextId, pending, ready }
 const conns = new Map();
+const CONNECT_TIMEOUT_MS = 8000;
 
 function connect(port, targetId, wsUrl) {
   const key = `${port}:${targetId}`;
   const existing = conns.get(key);
-  if (existing && existing.ws.readyState === 1) return existing;
+  // Reuse a socket that is already open OR still connecting. Creating a second
+  // WebSocket for the same target races the first one and can leak both.
+  if (existing && (existing.ws.readyState === 0 || existing.ws.readyState === 1)) return existing;
 
   const ws = new WebSocket(wsUrl);
   const c = { ws, nextId: 1, pending: new Map(), ready: null, key };
   c.ready = new Promise((resolve, reject) => {
-    ws.addEventListener('open', () => resolve());
-    ws.addEventListener('error', () => reject(new Error('CDP websocket error')));
+    let settled = false;
+    const connectTimer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      if (conns.get(key) === c) conns.delete(key);
+      try { ws.close(); } catch { /* ignore */ }
+      reject(new Error('CDP connect timeout'));
+    }, CONNECT_TIMEOUT_MS);
+    const done = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(connectTimer);
+      fn(arg);
+    };
+    ws.addEventListener('open', () => done(resolve));
+    ws.addEventListener('error', () => done(reject, new Error('CDP websocket error')));
     ws.addEventListener('close', () => {
-      conns.delete(key);
+      clearTimeout(connectTimer);
+      done(reject, new Error('CDP connection closed'));
+      if (conns.get(key) === c) conns.delete(key);
       for (const p of c.pending.values()) p.reject(new Error('CDP connection closed'));
       c.pending.clear();
     });
@@ -156,29 +175,56 @@ async function newPage(port, url) {
 // <profile>/DevToolsActivePort. Reading it back is the only reliable way to know
 // which debugging port belongs to which profile (fixed ports can collide between
 // accounts after a restart).
-function readActivePort(profileDir) {
+function readActivePortInfo(profileDir) {
   try {
     const txt = fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8');
-    const first = txt.split(/\r?\n/)[0].trim();
-    const p = Number(first);
-    return Number.isInteger(p) && p > 0 ? p : null;
+    const lines = txt.split(/\r?\n/);
+    const p = Number((lines[0] || '').trim());
+    if (!Number.isInteger(p) || p <= 0) return null;
+    return { port: p, wsPath: (lines[1] || '').trim() };
   } catch {
     return null;
   }
 }
 
+function readActivePort(profileDir) {
+  const info = readActivePortInfo(profileDir);
+  return info ? info.port : null;
+}
+
+/**
+ * True only when `port` is a live DevTools endpoint belonging to THIS profile.
+ * The OS can recycle a dead profile's port for some other app (or another
+ * profile's Chrome); line 2 of DevToolsActivePort is the browser's websocket
+ * path, so comparing it against /json/version proves the identity.
+ */
+async function portBelongsToProfile(port, profileDir, timeoutMs = 1500) {
+  const info = readActivePortInfo(profileDir);
+  if (!info || info.port !== port) return false;
+  try {
+    const v = await getJson(port, '/json/version', timeoutMs);
+    const ws = String((v && v.webSocketDebuggerUrl) || '');
+    if (!ws) return false;
+    if (!info.wsPath) return true;
+    try { return new URL(ws).pathname === info.wsPath; } catch { return false; }
+  } catch {
+    return false;
+  }
+}
+
 /** Port of a live browser running this exact profile dir, or null. */
 async function livePort(profileDir) {
-  const p = readActivePort(profileDir);
-  if (!p) return null;
+  const info = readActivePortInfo(profileDir);
+  if (!info) return null;
+  const p = info.port;
   // A busy browser can take >1s to answer /json/version. Giving up on the first
   // slow probe used to launch a second Chrome, kill the live one and orphan the
   // profile, so retry with a longer timeout before declaring it dead.
-  if (await isAlive(p)) return p;
+  if (await portBelongsToProfile(p, profileDir)) return p;
   await sleep(500);
-  if (await isAlive(p, 3000)) return p;
+  if (await portBelongsToProfile(p, profileDir, 3000)) return p;
   await sleep(900);
-  if (await isAlive(p, 3000)) return p;
+  if (await portBelongsToProfile(p, profileDir, 3000)) return p;
   return null;
 }
 
@@ -220,7 +266,7 @@ async function waitForPort(profileDir, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const p = readActivePort(profileDir);
-    if (p && (await isAlive(p))) return p;
+    if (p && (await portBelongsToProfile(p, profileDir))) return p;
     await sleep(250);
   }
   return null;
@@ -232,11 +278,11 @@ async function waitForPortOrExit(profileDir, timeoutMs, proc) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const p = readActivePort(profileDir);
-    if (p && (await isAlive(p))) return p;
-    if (proc && proc.exitCode !== null) {
+    if (p && (await portBelongsToProfile(p, profileDir))) return p;
+    if (proc && (proc.exitCode !== null || proc.spawnError)) {
       await sleep(350);
       const p2 = readActivePort(profileDir);
-      if (p2 && (await isAlive(p2))) return p2;
+      if (p2 && (await portBelongsToProfile(p2, profileDir))) return p2;
       return null;
     }
     await sleep(200);
@@ -269,7 +315,6 @@ function spawnBrowser(exe, profileDir, startUrl, hidden) {
   const args = [
     `--user-data-dir=${profileDir}`,
     '--remote-debugging-port=0',
-    '--remote-allow-origins=*',
     '--no-first-run',
     '--no-default-browser-check',
     '--hide-crash-restore-bubble',
@@ -290,6 +335,10 @@ function spawnBrowser(exe, profileDir, startUrl, hidden) {
   // hides Chrome's real top-level window. Only hide the process for headless
   // sessions - the sign-in window must actually appear on screen.
   const proc = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: !!hidden });
+  proc.spawnError = null;
+  // Without an error listener a failed spawn (AV lock, missing exe) throws an
+  // uncaught 'error' event and takes the whole app down.
+  proc.on('error', (e) => { proc.spawnError = e; });
   proc.unref();
   return proc;
 }

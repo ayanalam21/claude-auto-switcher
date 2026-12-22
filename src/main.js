@@ -8,6 +8,8 @@
 // conversation over in the prompt sent to Claude.
 
 const http = require('http');
+const net = require('net');
+const dns = require('dns');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -21,8 +23,8 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '0.1';
-const APP_VERSION = 16;
+const APP_VERSION_NAME = '2.1.0';
+const APP_VERSION = 17;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -36,7 +38,10 @@ const NO_SHELL = process.argv.includes('--no-shell') || TUI_MODE || SERVE_ONLY;
 
 store.ensureDirs();
 
-let accounts = store.loadAccounts();
+let accounts = [];
+let accountsLoadFailed = false;
+try { accounts = store.loadAccounts(); }
+catch (e) { accountsLoadFailed = true; accounts = []; }
 let settings = store.loadSettings();
 let currentId = settings.currentId || (accounts[0] && accounts[0].Id) || null;
 
@@ -77,6 +82,14 @@ function archiveChat() {
   } else {
     history.unshift({ id: id || crypto.randomBytes(12).toString('hex'), title, updatedAt: Date.now(), messages: stored });
   }
+  // Keep the archive bounded: 200 most recently active chats.
+  if (history.length > 200) history.length = 200;
+}
+function touchCurrentChat() {
+  const id = runtime.currentChatId;
+  if (!id) return;
+  const e = history.find((c) => c.id === id);
+  if (e) { e.updatedAt = Date.now(); saveHistory(); }
 }
 function saveHistory() {
   try { store.writeJsonAtomic(historyFile, history, true); } catch (e) { log('Could not save chat history: ' + e.message, 'error'); }
@@ -267,7 +280,10 @@ function expandDownloadPath(raw) {
 /** Where downloads from Claude / the app are saved (user setting, else ~/Downloads). */
 function downloadsDir() {
   const raw = expandDownloadPath(String(settings.downloadDir || '').trim()).replace(/^"+|"+$/g, '').trim();
-  return raw ? path.resolve(raw) : store.defaultDownloadDir();
+  if (!raw) return store.defaultDownloadDir();
+  // A relative path resolves against the user's home folder — never against
+  // the process working directory (which differs between exe and `npm start`).
+  return path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(os.homedir(), raw.replace(/^[\\/]+/, ''));
 }
 
 function uniqueFilePath(dir, name) {
@@ -322,6 +338,7 @@ function wallpaperCandidates() {
 let wallpaperCheckedAt = 0;
 /** Re-copy the desktop wallpaper when Windows has switched to a newer one. */
 function refreshWallpaperIfChanged() {
+  if (settings.themePreset !== 'glass') return;
   const now = Date.now();
   if (now - wallpaperCheckedAt < 20000) return;
   wallpaperCheckedAt = now;
@@ -467,7 +484,9 @@ function findAccount(id) {
 }
 
 function saveAccounts() {
-  store.saveAccounts(accounts);
+  if (accountsLoadFailed && !accounts.length) return; // never overwrite a damaged file with an empty list
+  try { store.saveAccounts(accounts); }
+  catch (e) { log('Could not save accounts: ' + (e && e.message ? e.message : e), 'error'); }
 }
 
 function saveSettings() {
@@ -502,12 +521,21 @@ function publicSettings() {
 let updateCache = null; // { at, data }
 
 function compareVersions(a, b) {
-  const pa = String(a || '').replace(/^v/i, '').split(/[.\-+]/).map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || '').replace(/^v/i, '').split(/[.\-+]/).map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] || 0) - (pb[i] || 0);
+  const parse = (v) => {
+    const s = String(v || '').trim().replace(/^v/i, '').split('+')[0];
+    const dash = s.indexOf('-');
+    const nums = (dash >= 0 ? s.slice(0, dash) : s).split('.').map((n) => parseInt(n, 10) || 0);
+    return { nums, pre: dash >= 0 ? s.slice(dash + 1) : '' };
+  };
+  const va = parse(a), vb = parse(b);
+  const len = Math.max(va.nums.length, vb.nums.length);
+  for (let i = 0; i < len; i++) {
+    const d = (va.nums[i] || 0) - (vb.nums[i] || 0);
     if (d) return d > 0 ? 1 : -1;
   }
+  if (va.pre && !vb.pre) return -1;   // a prerelease sorts below its release
+  if (!va.pre && vb.pre) return 1;
+  if (va.pre && vb.pre) return va.pre === vb.pre ? 0 : (va.pre > vb.pre ? 1 : -1);
   return 0;
 }
 
@@ -519,7 +547,16 @@ async function checkLatestRelease(force) {
       headers: { 'User-Agent': 'claude-auto-switcher', Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(7000),
     });
-    if (!r.ok) throw new Error(r.status === 404 ? 'No published release was found yet.' : `GitHub replied ${r.status}.`);
+    if (!r.ok) {
+      const remain = r.headers.get('x-ratelimit-remaining');
+      const reset = Number(r.headers.get('x-ratelimit-reset') || 0);
+      if (r.status === 404) throw new Error('No published release was found yet.');
+      if ((r.status === 403 || r.status === 429) && (remain === '0' || reset)) {
+        const mins = reset ? Math.max(1, Math.ceil((reset * 1000 - Date.now()) / 60000)) : 0;
+        throw new Error('GitHub rate limit reached' + (mins ? ' — try again in about ' + mins + ' min.' : '.'));
+      }
+      throw new Error(`GitHub replied ${r.status}.`);
+    }
     const rel = await r.json();
     const tag = String(rel.tag_name || '').replace(/^v/i, '');
     if (!tag) throw new Error('GitHub did not report a version.');
@@ -551,7 +588,14 @@ function publicState() {
     versionName: APP_VERSION_NAME,
     installCommand: INSTALL_COMMAND,
     accounts: accounts.map((a) => ({
-      ...a,
+      Id: a.Id,
+      Name: a.Name,
+      Email: a.Email || '',
+      Type: a.Type || '',
+      Status: a.Status || 'unknown',
+      LimitedUntil: a.LimitedUntil || null,
+      LastLimitDetail: a.LastLimitDetail || '',
+      LastUsedAt: a.LastUsedAt || '',
       view: runtime.views[a.Id] || null,
       isCurrent: a.Id === currentId,
       loginPending: !!runtime.loginFlow[a.Id],
@@ -578,7 +622,15 @@ function broadcast() {
   let payload;
   try { payload = `data: ${JSON.stringify(publicState())}\n\n`; } catch { return; }
   for (const res of sseClients) {
-    try { res.write(payload); } catch { sseClients.delete(res); }
+    try {
+      const ok = res.write(payload);
+      // A client that stopped reading (sleeping tab, dead socket) must not
+      // grow Node's write buffer forever — drop it; the UI resyncs on reconnect.
+      if (!ok && res.writableLength > 2 * 1024 * 1024) {
+        sseClients.delete(res);
+        try { res.destroy(); } catch { /* ignore */ }
+      }
+    } catch { sseClients.delete(res); }
   }
 }
 
@@ -607,13 +659,20 @@ async function getLiveTarget(acc) {
   return { port, target: claude.findClaudeTarget(pages) };
 }
 
+const AUTH_PAGE_RE = /^https?:\/\/(accounts\.google\.com|auth\.anthropic\.com)\/|^https?:\/\/claude\.(ai|com)\/(login|signin|oauth|magic-link)/i;
+
 async function ensureClaudeTab(port, url = claude.CLAUDE_URL) {
   let pages = await cdp.listPages(port);
   for (let i = 0; i < 10 && !pages.length; i++) { await cdp.sleep(250); pages = await cdp.listPages(port); }
   let target = claude.findClaudeTarget(pages);
   if (target) return target;
   if (pages.length) {
-    target = pages[0];
+    // Never navigate an in-progress sign-in page (Google OAuth, magic link,
+    // Anthropic auth) back to claude.ai — that kills the login mid-flow.
+    if (pages.some((p) => AUTH_PAGE_RE.test(String(p.url || '')))) return null;
+    const blank = pages.find((p) => !p.url || p.url === 'about:blank' || /^chrome-error:/i.test(String(p.url)));
+    if (!blank) return null;
+    target = blank;
     await cdp.send(port, target, 'Page.navigate', { url });
     await cdp.sleep(500);
     return target;
@@ -698,7 +757,7 @@ async function shutdownHiddenBrowser(acc) {
 
 /** Open the visible sign-in window for an account and start watching for completion. */
 async function startLoginFlow(acc) {
-  runtime.loginFlow[acc.Id] = true;
+  runtime.loginFlow[acc.Id] = Date.now();
   const profileDir = store.profileDir(acc.Id);
   try {
     // The sign-in window has to be a real visible window. Reuse it only if this
@@ -868,6 +927,7 @@ async function ensureChatPage(acc, opts = {}) {
     }
   }
 
+  if (clearExpiredLimit(acc)) saveAccounts();
   runtime.views[acc.Id] = { state: 'ok', detail: '', url: '' };
   return { ok: true, port, target };
 }
@@ -883,9 +943,8 @@ function pickNext(excludeIds = new Set()) {
     if (excludeIds.has(a.Id)) continue;
     if (runtime.loginFlow[a.Id]) continue;
     if (a.Status === 'expired' || a.Status === 'login') continue;
-    if (a.Status === 'limited') {
-      if (!a.LimitedUntil || new Date(a.LimitedUntil).getTime() > now) continue;
-    }
+    if (isLimitedNow(a)) continue;
+    clearExpiredLimit(a);
     return a;
   }
   return null;
@@ -896,6 +955,7 @@ function pickNext(excludeIds = new Set()) {
  * usable account and prepare a fresh chat there. Returns true when switched.
  */
 async function switchAwayFrom(deadAcc, det) {
+  if (currentId !== deadAcc.Id) return false; // a manual switch happened meanwhile
   runtime.switching = { from: deadAcc.Id, to: null, stage: 'Looking for the next account' };
   broadcast();
   try {
@@ -927,6 +987,7 @@ async function switchAwayFrom(deadAcc, det) {
       if (!page.ok) {
         if (page.limited) {
           markAccountDead(next, page.detection || { state: 'limited', detail: '', text: '' });
+          try { await shutdownHiddenBrowser(next); } catch { /* ignore */ }
           log(`${next.Name} is out of usage too — skipping.`, 'warn');
           continue;
         }
@@ -935,15 +996,18 @@ async function switchAwayFrom(deadAcc, det) {
           next.LastLimitDetail = 'Sign-in required';
           runtime.views[next.Id] = { state: 'expired', detail: 'Sign-in required', url: '' };
           saveAccounts();
+          try { await shutdownHiddenBrowser(next); } catch { /* ignore */ }
           log(`${next.Name} needs a sign-in — skipping.`, 'warn');
           continue;
         }
         log(`Could not open ${next.Name}: ${page.reason}`, 'error');
+        try { await shutdownHiddenBrowser(next); } catch { /* ignore */ }
         continue;
       }
       const d2 = await safeDetect(page.port, page.target);
       if (d2 && (d2.state === 'limited' || d2.state === 'expired' || d2.state === 'login')) {
         markAccountDead(next, d2.state === 'login' ? { ...d2, state: 'expired', detail: 'Sign-in required' } : d2);
+        try { await shutdownHiddenBrowser(next); } catch { /* ignore */ }
         continue;
       }
       if (!findAccount(next.Id)) {
@@ -995,14 +1059,31 @@ function pendingUserMessage() {
   for (let i = conversation.messages.length - 1; i >= 0; i--) {
     const m = conversation.messages[i];
     if (m.role === 'system') continue;
-    return m.role === 'user' ? m : null;
+    // A message the user stopped stays in the transcript as history, but it
+    // must never be auto-sent again (including after a restart).
+    return m.role === 'user' && !m.stopped ? m : null;
   }
   return null;
 }
 
+function isLimitedNow(a) {
+  if (!a || a.Status !== 'limited') return false;
+  if (!a.LimitedUntil) return true;
+  return new Date(a.LimitedUntil).getTime() > Date.now();
+}
+
+function clearExpiredLimit(a) {
+  if (!a || a.Status !== 'limited') return false;
+  if (a.LimitedUntil && new Date(a.LimitedUntil).getTime() <= Date.now()) {
+    a.Status = 'ready'; a.LimitedUntil = null; a.LastLimitDetail = '';
+    return true;
+  }
+  return false;
+}
+
 /** An account that could plausibly answer right now. */
 function isUsableNow(a) {
-  return !!a && !runtime.loginFlow[a.Id] && a.Status !== 'limited' && a.Status !== 'expired' && a.Status !== 'login';
+  return !!a && !runtime.loginFlow[a.Id] && !isLimitedNow(a) && a.Status !== 'expired' && a.Status !== 'login';
 }
 
 function canEverBecomeUsable() {
@@ -1066,12 +1147,14 @@ async function primeConversation(accId, deadName, opts) {
   if (!priorMsgs.length) return;
   const prior = priorMsgs.map((m) => ({ role: m.role, text: messagePromptText(m) }));
   runtime.generating = true;
-  runtime.abort = { aborted: false };
+  const abort = { aborted: false };
+  runtime.abort = abort;
   runtime.phase = 'carrying the conversation over…';
   runtime.retryTurn = false;
   broadcast();
   try {
     const page = await ensureChatPage(cur, { fresh: true });
+    if (abort.aborted) return;
     if (!page.ok) {
       if (page.limited) {
         const det = page.detection && page.detection.state === 'limited' ? page.detection : { state: 'limited', detail: '', text: '' };
@@ -1115,6 +1198,10 @@ async function primeConversation(accId, deadName, opts) {
         broadcastThrottled();
       },
     });
+    if (abort.aborted) {
+      if (typed.ok) { try { await claude.stopGenerating(page.port, page.target); } catch { /* ignore */ } }
+      return;
+    }
     if (!typed.ok) {
       const det = await safeDetect(page.port, page.target);
       if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
@@ -1189,6 +1276,7 @@ async function primeConversation(accId, deadName, opts) {
     addSystem(`Could not continue the conversation on ${cur.Name} (${stream.reason || 'no answer'}).`);
   } catch (e) {
     const msg = String((e && e.message) || e);
+    if (abort.aborted) return;
     const canRetry = /CDP|websocket|socket|Target closed|No target|Session closed|context/i.test(msg)
       && !(runtime.disconnectRetryAt && runtime.disconnectRetryAt[cur.Id] && Date.now() - runtime.disconnectRetryAt[cur.Id] < 90000);
     if (canRetry) {
@@ -1224,7 +1312,8 @@ async function runTurn() {
   if (runtime.generating || runtime.resetting) return;
   runtime.generating = true;
   runtime.retryTurn = false;
-  runtime.abort = { aborted: false };
+  const abort = { aborted: false };
+  runtime.abort = abort;
   broadcast();
 
   try {
@@ -1232,13 +1321,15 @@ async function runTurn() {
     const maxAttempts = Math.max(2, accounts.length + 1);
 
     while (attempts < maxAttempts) {
+      if (abort.aborted) break;
       attempts++;
       const cur = findAccount(currentId);
       if (!cur) {
         addSystem('No active account. Add an account to start chatting.');
         break;
       }
-      if (cur.Status === 'limited') {
+      if (abort.aborted) break;
+      if (isLimitedNow(cur)) {
         // Already known to be out of usage: move on before touching its browser.
         const nxt = pickNext(new Set([cur.Id]));
         if (nxt) {
@@ -1270,7 +1361,26 @@ async function runTurn() {
         break;
       }
 
-      const page = await ensureChatPage(cur);
+      // Does the live page already know the earlier conversation? Decide before
+      // opening the page so a handoff always lands in a FRESH chat — never in
+      // an adopted or navigated chat that may already hold the transcript.
+      const nonSystemBefore = conversation.messages
+        .slice(0, uIdx)
+        .filter((m) => m.role === 'user' || m.role === 'assistant').length;
+      const syncedOk = runtime.synced.accountId === cur.Id && runtime.synced.count >= nonSystemBefore;
+      let needHandoff = !syncedOk;
+      let page = await ensureChatPage(cur, needHandoff ? { fresh: true } : undefined);
+      const targetChanged = page.ok && !needHandoff && (
+        (runtime.synced.chatUrl && page.target && page.target.url && page.target.url !== runtime.synced.chatUrl) ||
+        (runtime.synced.targetId && page.target && page.target.id && page.target.id !== runtime.synced.targetId)
+      );
+      if (targetChanged) {
+        // The tab navigated or the target changed: the page no longer holds the
+        // transcript we counted. Start a fresh chat and carry the handoff.
+        const freshPage = await ensureChatPage(cur, { fresh: true });
+        if (freshPage.ok) page = freshPage;
+        needHandoff = true;
+      }
       if (!page.ok) {
         if (page.limited) {
           const det = page.detection && page.detection.state === 'limited' ? page.detection : { state: 'limited', detail: '', text: '' };
@@ -1291,13 +1401,9 @@ async function runTurn() {
         break;
       }
 
-      // Does the live page already know the earlier conversation?
-      // (Counted in real user/assistant messages so system notes don't confuse it.)
-      const nonSystemBefore = conversation.messages
-        .slice(0, uIdx)
-        .filter((m) => m.role === 'user' || m.role === 'assistant').length;
-      const synced = runtime.synced.accountId === cur.Id ? runtime.synced.count : 0;
-      const isHandoff = synced < nonSystemBefore;
+      const isHandoff = needHandoff;
+      const chatUrl = (page.target && page.target.url) || '';
+      const targetId = (page.target && page.target.id) || '';
       let prompt = userMsg.text || '';
       const filesToSend = [];
       const usedFiles = new Set();
@@ -1333,10 +1439,9 @@ async function runTurn() {
       runtime.phase = filesToSend.length ? `uploading ${filesToSend.length} file${filesToSend.length === 1 ? '' : 's'}…` : 'sending…';
       broadcast();
       const pref = await claude.applyPreferences(page.port,page.target,settings.modelPreference || 'default',settings.effortPreference || 'default');
-      if(!pref || !pref.ok) {
-        addSystem((pref && pref.reason || 'Could not apply Claude settings') + '. Change the model or effort and resend.');
-        break;
-      }
+      // A preference the current plan doesn't offer must never block the message.
+      if (!pref || !pref.ok) log(`${cur.Name}: model/effort preference not applied (${(pref && pref.reason) || 'unavailable'}) — continuing with Claude's current setting.`, 'warn');
+      if (abort.aborted) break;
       const typed = await claude.typeAndSubmit(page.port, page.target, prompt, {
         files: filesToSend,
         onProgress: (p) => {
@@ -1368,7 +1473,7 @@ async function runTurn() {
 
       // The prompt is on the page now. Record that immediately: a later timeout
       // or disconnect must not make the next message re-send the whole handoff.
-      runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 };
+      runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1, chatUrl, targetId };
       const asst = {
         id: newMsgId('m'),
         role: 'assistant',
@@ -1396,7 +1501,7 @@ async function runTurn() {
         const knownCount = conversation.messages
           .slice(0, asstIdx + 1)
           .filter((m) => m.role === 'user' || m.role === 'assistant').length;
-        runtime.synced = { accountId: cur.Id, count: knownCount };
+        runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl, targetId };
         if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
         if (!cur.Email) {
           claude.getAccountInfo(page.port, page.target).then((info) => {
@@ -1414,19 +1519,20 @@ async function runTurn() {
         if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
         // The prompt itself went out, so the page knows everything up to this user message
         // (plus the partial reply if there is one).
-        runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 + (asst.text ? 1 : 0) };
+        runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 + (asst.text ? 1 : 0), chatUrl, targetId };
         saveConversation();
+        touchCurrentChat();
         break;
       }
 
       // Failed — drop the empty placeholder
       conversation.messages.splice(conversation.messages.indexOf(asst), 1);
       broadcast();
+      if (abort.aborted) break;
 
       if (stream.limited) {
         const det = stream.detection.state === 'login' ? { ...stream.detection, state: 'expired', detail: 'Session expired' } : stream.detection;
         markAccountDead(cur, det);
-        runtime.abort = { aborted: false };
         if (await switchAwayFrom(cur, det)) continue; // retry the pending message on the next account
         addSystem('Every account is out of usage right now. Your message will go through automatically once a limit resets.');
         if (canEverBecomeUsable()) runtime.retryTurn = true;
@@ -1452,10 +1558,14 @@ async function runTurn() {
         continue;
       }
       if (stream.reason === 'timeout') {
+        // Leave the page idle instead of still generating, so the next send works.
+        try { await claude.stopGenerating(page.port, page.target); } catch { /* ignore */ }
+        runtime.synced = { accountId: null, count: 0, chatUrl: '' };
         addSystem('Claude did not finish answering in time. Try sending again.');
       } else {
         addSystem(`Claude did not answer (${stream.reason || 'unknown error'}). Try again.`);
       }
+      if (pendingUserMessage() && canEverBecomeUsable()) runtime.retryTurn = true;
       break;
     }
   } catch (e) {
@@ -1480,13 +1590,17 @@ async function tick() {
   try {
     const now = Date.now();
     let dirty = false;
+    // Wallpaper refresh moved off the HTTP hot path (was a blocking registry
+    // query inside /api/state).
+    try { refreshWallpaperIfChanged(); } catch { /* ignore */ }
     for (const a of accounts) {
       if (a.Status === 'limited' && a.LimitedUntil && new Date(a.LimitedUntil).getTime() <= now) {
         a.Status = 'unknown';
         a.LimitedUntil = null;
         a.LastLimitDetail = '';
         dirty = true;
-        log(`${a.Name}: limit window ended — available again.`);
+        log(`${a.Name}: limit window ended - available again.`);
+        if (a.Id === currentId && pendingUserMessage()) runtime.retryTurn = true;
       }
     }
     if (dirty) saveAccounts();
@@ -1497,6 +1611,9 @@ async function tick() {
       try {
         const port = await cdp.livePort(store.profileDir(acc.Id));
         if (!port) {
+          // Chrome can take several seconds to start and write its port file.
+          // Only treat a missing port as "window closed" after the launch grace.
+          if (Date.now() - (Number(runtime.loginFlow[acc.Id]) || 0) < 15000) continue;
           // The user closed the sign-in window without finishing.
           runtime.loginFlow[acc.Id] = false;
           delete runtime.modes[acc.Id];
@@ -1512,7 +1629,9 @@ async function tick() {
         }
         const pages = await cdp.listPages(port);
         let target = claude.findClaudeTarget(pages);
-        if (!target) target = await ensureClaudeTab(port);
+        // pages exist but none is claude.ai: the visible window is on a Google /
+        // magic-link sign-in page. Leave it alone; do not navigate it away.
+        if (!target) continue;
         const det = await safeDetect(port, target);
         if (!det) continue;
         if (det.state === 'limited') {
@@ -1532,19 +1651,24 @@ async function tick() {
     const cur = findAccount(currentId);
     if (cur && !runtime.generating && !runtime.switching && !runtime.resetting && !runtime.loginFlow[cur.Id]) {
       try {
-        if (cur.Status === 'limited' && settings.autoSwitch && pickNext(new Set([cur.Id]))) {
+        if (isLimitedNow(cur) && settings.autoSwitch && pickNext(new Set([cur.Id]))) {
           // Known to be out of usage from before (e.g. previous session) — move on.
           log(`${cur.Name} is out of usage — moving to the next account.`, 'warn');
           await switchAwayFrom(cur, { state: 'limited', detail: cur.LastLimitDetail || '' });
         } else {
+          if (cur.Status === 'limited' && clearExpiredLimit(cur)) dirty = true;
           const { port, target } = await getLiveTarget(cur);
           if (port && target) {
             const det = await safeDetect(port, target);
+            // The user may have switched accounts while we were awaiting CDP.
+            // Never act on a stale snapshot of the previous account.
+            if (currentId !== cur.Id || findAccount(currentId) !== cur || runtime.generating || runtime.switching || runtime.resetting) return;
             if (det) {
               runtime.views[cur.Id] = { state: det.state, detail: det.detail, url: det.url };
               if (det.state === 'ok') {
                 // A composer has to be present before calling the account ready.
                 const rdy = await claude.waitReady(port, target, 900);
+                if (currentId !== cur.Id || runtime.generating || runtime.switching || runtime.resetting) return;
                 if (rdy && rdy.ready) {
                   if (cur.Status !== 'ready' && !runtime.loginFlow[cur.Id]) {
                     cur.Status = 'ready';
@@ -1613,7 +1737,10 @@ function openShell() {
   const exe = cdp.findBrowser();
   if (!exe) {
     // Last resort: open the UI in whatever the default browser is.
-    try { spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* ignore */ }
+    try {
+      const p = spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true });
+      p.on('error', () => {}); p.unref();
+    } catch { /* ignore */ }
     return;
   }
   const shellDir = path.join(store.DATA_DIR, 'app-shell');
@@ -1627,7 +1754,9 @@ function openShell() {
     '--hide-crash-restore-bubble',
   ];
   try {
-    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+    const p = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false });
+    p.on('error', (e) => log('Could not open the app window: ' + e.message, 'error'));
+    p.unref();
   } catch (e) {
     log('Could not open the app window: ' + e.message, 'error');
   }
@@ -1637,11 +1766,11 @@ function openShell() {
 function openLocalhost() {
   const url = `http://127.0.0.1:${APP_PORT}/local`;
   try {
-    if (process.platform === 'win32') {
-      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    } else {
-      spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
-    }
+    const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
+    const bin = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
+    const p = spawn(bin, args, { detached: true, stdio: 'ignore', windowsHide: true });
+    p.on('error', (e) => log('Could not open localhost in the browser: ' + e.message, 'error'));
+    p.unref();
     return true;
   } catch (e) {
     log('Could not open localhost in the browser: ' + e.message, 'error');
@@ -1934,7 +2063,6 @@ async function handleApi(req, res, url) {
 
   if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, versionName: APP_VERSION_NAME, pid: process.pid });
   if (method === 'GET' && url.pathname === '/api/state') {
-    try { refreshWallpaperIfChanged(); } catch { /* ignore */ }
     return sendJson(res, 200, publicState());
   }
 
@@ -1950,7 +2078,9 @@ async function handleApi(req, res, url) {
     res.write(`data: ${JSON.stringify(publicState())}\n\n`);
     sseClients.add(res);
     const beat = setInterval(() => {
-      try { res.write(`event: ping\ndata: ${Date.now()}\n\n`); } catch { clearInterval(beat); sseClients.delete(res); }
+      // SSE comment heartbeat: browsers ignore it, Node clients that parse
+      // `data:` lines never mistake it for a state snapshot.
+      try { res.write(`: ping ${Date.now()}\n\n`); } catch { clearInterval(beat); sseClients.delete(res); }
     }, 15000);
     const drop = () => { clearInterval(beat); sseClients.delete(res); };
     req.on('close', drop);
@@ -2090,17 +2220,19 @@ async function handleApi(req, res, url) {
           await startLoginFlow(acc);
           return sendJson(res, 200, { ok: true, login: true });
         }
-        const alreadyLive = acc.Id === currentId && acc.Status !== 'limited' && runtime.modes[acc.Id] && (await cdp.livePort(store.profileDir(acc.Id)));
+        const alreadyLive = acc.Id === currentId && !isLimitedNow(acc) && runtime.modes[acc.Id] && (await cdp.livePort(store.profileDir(acc.Id)));
         if (alreadyLive) {
           return sendJson(res, 200, { ok: true, already: true });
         }
         const wasCurrent = acc.Id === currentId;
+        const oldCurrent = wasCurrent ? null : findAccount(currentId);
         // Surface the manual switch through the same live switching state the
         // auto-switcher uses, so the UI shows its switch animation and other
         // requests wait instead of racing this one.
         runtime.switching = { from: wasCurrent ? null : currentId, to: acc.Id, stage: 'Opening ' + acc.Name };
         broadcast();
         let page;
+        let retryAfterSwitch = false;
         try {
           page = await ensureChatPage(acc, { fresh: true });
           if (!page.ok) {
@@ -2119,15 +2251,20 @@ async function handleApi(req, res, url) {
             return sendJson(res, 500, { error: page.reason || 'Could not open this account.' });
           }
           setCurrent(acc.Id);
+          if (acc.Status === 'limited') { acc.Status = 'ready'; acc.LimitedUntil = null; acc.LastLimitDetail = ''; saveAccounts(); }
+          if (oldCurrent && oldCurrent.Id !== acc.Id) {
+            try { await shutdownHiddenBrowser(oldCurrent); } catch { /* ignore */ }
+          }
           const msgs = conversation.messages.filter((m) => m.role !== 'system').length;
           if (!wasCurrent && !pendingUserMessage()) {
             addSystem(`Now using ${acc.Name}.` + (msgs ? ' Your history carries over with the next message.' : ''));
           }
-          maybeRetryTurn().catch(() => {});
+          retryAfterSwitch = true;
           return sendJson(res, 200, { ok: true });
         } finally {
           if (runtime.switching && runtime.switching.to === acc.Id) runtime.switching = null;
           broadcast();
+          if (retryAfterSwitch) maybeRetryTurn().catch(() => {});
         }
       } catch (e) {
         return sendJson(res, 500, { error: e.message });
@@ -2208,17 +2345,29 @@ async function handleApi(req, res, url) {
       for (const [k, v] of runtime.sendSeen) if (Date.now() - v.at > 600000) runtime.sendSeen.delete(k);
     }
     saveConversation();
+    touchCurrentChat();
     broadcast();
     runTurn().catch((e) => log('runTurn crashed: ' + e.message, 'error'));
     return sendJson(res, 200, { ok: true, message: msg });
   }
 
   if (method === 'POST' && url.pathname === '/api/chat/stop') {
+    // Stop means stop: cancel the pending auto-continue, abort the active turn
+    // token, and tell the page to stop generating. Also drop the retry flag so
+    // the message is not re-sent on the next account.
+    cancelAutoContinue();
     if (runtime.abort) runtime.abort.aborted = true;
+    runtime.retryTurn = false;
+    if (runtime.phase) runtime.phase = '';
+    // Mark the waiting message stopped so it is not re-sent on the next tick
+    // or after an app restart. The user can send a new message to continue.
+    const waiting = pendingUserMessage();
+    if (waiting) { waiting.stopped = true; saveConversation(); }
     const cur = findAccount(currentId);
     if (cur) {
       getLiveTarget(cur).then(({ port, target }) => { if (port && target) claude.stopGenerating(port, target); }).catch(() => {});
     }
+    broadcast();
     return sendJson(res, 200, { ok: true });
   }
 
@@ -2392,14 +2541,40 @@ async function handleApi(req, res, url) {
         // API. Redirects are followed manually so each hop is checked too.
         // (Local fixture servers are allowed only for the automated test suite.)
         const allowLocal = process.env.SWITCHER_ALLOW_LOCAL_DOWNLOAD === '1';
-        const blocked = (t) => {
+        const blockedIp = (ip) => {
+          const h = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
+          if (net.isIPv4(h)) {
+            const [a, b] = h.split('.').map(Number);
+            return a === 0 || a === 10 || a === 127 || a >= 224 ||
+              (a === 100 && b >= 64 && b <= 127) ||
+              (a === 169 && b === 254) ||
+              (a === 172 && b >= 16 && b <= 31) ||
+              (a === 192 && b === 168) ||
+              (a === 192 && b === 0) ||
+              (a === 198 && (b === 18 || b === 19));
+          }
+          const v = h.replace(/%.*$/, '');
+          if (!net.isIPv6(v)) return false;
+          const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(v);
+          if (mapped) return blockedIp(mapped[1]);
+          if (v === '::' || v === '::1') return true;
+          return /^(f[cd]|fe[89ab]|ff)/i.test(v);
+        };
+        const blocked = async (t) => {
           if (!/^https?:$/.test(t.protocol)) return true;
           const h = String(t.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
           if (!h) return true;
           if (!allowLocal) {
             if (h === 'localhost' || h.endsWith('.localhost')) return true;
-            if (h === '::1' || h === '::' || /^0*:0*:0*:0*:0*:0*:0*:0*1$/.test(h)) return true;
-            if (/^127\./.test(h) || /^0\./.test(h) || /^169\.254\./.test(h)) return true;
+            if (blockedIp(h)) return true;
+            // Hostnames that resolve to private/loopback ranges are blocked too
+            // (e.g. 127.0.0.1.nip.io), not just literal IP addresses.
+            if (!net.isIP(h)) {
+              try {
+                const list = await dns.promises.lookup(h, { all: true });
+                if (!list.length || list.some((x) => blockedIp(x.address))) return true;
+              } catch { return true; }
+            }
           }
           const p = Number(t.port || (t.protocol === 'https:' ? 443 : 80));
           return p === APP_PORT && !allowLocal;
@@ -2407,7 +2582,7 @@ async function handleApi(req, res, url) {
         let current = u;
         let r = null;
         for (let hop = 0; hop < 6; hop++) {
-          if (blocked(current)) return sendJson(res, 400, { error: 'That link points to a local or private address and cannot be downloaded.' });
+          if (await blocked(current)) return sendJson(res, 400, { error: 'That link points to a local or private address and cannot be downloaded.' });
           try {
             r = await fetch(current.href, {
               redirect: 'manual',
@@ -2485,8 +2660,11 @@ async function handleApi(req, res, url) {
     const dir = downloadsDir();
     try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return sendJson(res, 500, { error: 'Could not open the download folder: ' + e.message }); }
     try {
-      if (process.platform === 'win32') spawn('explorer', [dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-      else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
+      const args = process.platform === 'win32' ? [dir] : [dir];
+      const bin = process.platform === 'win32' ? 'explorer' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
+      const p = spawn(bin, args, { detached: true, stdio: 'ignore', windowsHide: true });
+      p.on('error', () => {});
+      p.unref();
       return sendJson(res, 200, { ok: true, dir });
     } catch (e) {
       return sendJson(res, 500, { error: 'Could not open the download folder: ' + e.message });
@@ -2498,8 +2676,10 @@ async function handleApi(req, res, url) {
     try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return sendJson(res, 500, { error: 'Could not open the data folder: ' + e.message }); }
     if (NO_SHELL) return sendJson(res, 200, { ok: true, dir });
     try {
-      if (process.platform === 'win32') spawn('explorer', [dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-      else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' }).unref();
+      const bin = process.platform === 'win32' ? 'explorer' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
+      const p = spawn(bin, [dir], { detached: true, stdio: 'ignore', windowsHide: true });
+      p.on('error', () => {});
+      p.unref();
       return sendJson(res, 200, { ok: true, dir });
     } catch (e) {
       return sendJson(res, 500, { error: 'Could not open the data folder: ' + e.message });
@@ -2653,15 +2833,24 @@ async function bootstrap() {
     }
     if (a.Status === 'limited' && a.LimitedUntil && new Date(a.LimitedUntil).getTime() <= now) {
       a.Status = 'unknown'; a.LimitedUntil = null; a.LastLimitDetail = '';
+    } else if (a.Status === 'limited' && (!a.LimitedUntil || isNaN(new Date(a.LimitedUntil).getTime()))) {
+      // No usable reset time (old/corrupt record): do not block the account forever.
+      a.Status = 'unknown'; a.LimitedUntil = null; a.LastLimitDetail = '';
     }
   }
-  saveAccounts();
+  if (accountsLoadFailed) {
+    log('accounts.json could not be read — a backup copy was kept beside it. Add your accounts again below.', 'error');
+  } else {
+    saveAccounts();
+  }
+  // A message left unanswered before the last shutdown goes out again once an account is usable.
+  if (pendingUserMessage()) runtime.retryTurn = true;
   sweepUploads(true);
   if (settings.themePreset === 'glass') { try { syncWallpaper(); } catch { /* ignore */ } }
 
   // Bring the active account's background page up so it can be watched.
   const cur = findAccount(currentId);
-  const curLimited = cur && cur.Status === 'limited' && cur.LimitedUntil && new Date(cur.LimitedUntil).getTime() > Date.now();
+  const curLimited = cur && isLimitedNow(cur);
   if (cur && !curLimited && !runtime.loginFlow[cur.Id] && cur.Status !== 'expired' && cur.Status !== 'login' && cdp.findBrowser()) {
     try {
       const page = await ensureChatPage(cur);
@@ -2694,10 +2883,18 @@ async function main() {
   // that only prints a frame) must never boot the server: answer and exit.
   const tuiArgs = process.argv.slice(2);
   const tuiConsole = process.env.CAS_TUI === '1' || (!!process.stdout.isTTY && !!process.stdin.isTTY && typeof process.stdout.columns === 'number');
-  const oneShotTui = TUI_MODE && (tuiArgs.some((a) => a === '--help' || a === '-h' || a === '--version' || a === '-V' || a === '--snapshot') || (tuiArgs.includes('--demo') && !tuiConsole));
+  const oneShotTui = TUI_MODE && tuiArgs.some((a) => a === '--help' || a === '-h' || a === '--version' || a === '-V' || a === '--snapshot');
   if (oneShotTui) {
     const code = startTui();
     process.exit(typeof code === 'number' ? code : 0);
+  }
+  // `--demo` is fully offline: print the piped frame / plain transcript or run
+  // the interactive demo without ever booting the local server.
+  if (TUI_MODE && tuiArgs.includes('--demo')) {
+    const app = startTui();
+    if (app && typeof app.start === 'function') return;
+    if (!tuiArgs.includes('--plain')) process.exit(typeof app === 'number' ? app : 0);
+    return;
   }
   // Already running? Just bring the app window back.
   try {

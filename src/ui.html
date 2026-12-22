@@ -398,12 +398,12 @@ body.chat-view .topbar{box-shadow:0 1px 0 var(--line)}
   padding:9px 20px;font-size:12.5px;border-bottom:1px solid var(--line);text-align:center;line-height:1.5;
 }
 .banner b{font-weight:600}
-.banner.warn{background:rgba(223,177,115,.13);color:#7a5418}
-.banner.warn b{color:#5f3f0e}
-.banner.info{background:rgba(143,187,152,.14);color:#2f6b45}
-.banner.info b{color:#1f5233}
-.banner.busy{background:rgba(var(--accent-rgb),.14);color:#8f3c21}
-.banner.busy b{color:#722c15}
+.banner.warn{background:rgba(223,177,115,.13);color:var(--banner-warn,#7a5418)}
+.banner.warn b{color:var(--banner-warn-b,#5f3f0e)}
+.banner.info{background:rgba(143,187,152,.14);color:var(--banner-info,#2f6b45)}
+.banner.info b{color:var(--banner-info-b,#1f5233)}
+.banner.busy{background:rgba(var(--accent-rgb),.14);color:var(--banner-busy,#8f3c21)}
+.banner.busy b{color:var(--banner-busy-b,#722c15)}
 html.theme-glass .banner.warn{color:#e9d0a8}
 html.theme-glass .banner.warn b{color:#f6e2c0}
 html.theme-glass .banner.info{color:#bfdcc5}
@@ -504,6 +504,19 @@ html.theme-glass .banner.busy b{color:#fde4d8}
 }
 .md a:hover{text-decoration-color:var(--accent)}
 .md strong{font-weight:650;color:var(--ink)}
+.md em{font-style:italic}
+.md del{opacity:.72}
+.md .md-h{font-weight:650;color:var(--ink);line-height:1.35;margin:13px 0 6px;white-space:normal}
+.md .md-h:first-child{margin-top:0}
+.md .md-h1{font-size:1.28em}
+.md .md-h2{font-size:1.17em}
+.md .md-h3{font-size:1.07em}
+.md .md-h4{font-size:1em}
+.md .md-list{margin:8px 0;padding-left:23px;white-space:normal;display:flex;flex-direction:column;gap:4px}
+.md .md-list li{line-height:1.6;padding-left:2px}
+.md .md-list li::marker{color:var(--muted)}
+.md blockquote{margin:9px 0;padding:2px 0 2px 12px;border-left:2px solid var(--accent-border);color:var(--muted);white-space:pre-wrap}
+.md hr.md-hr{border:0;border-top:1px solid var(--line);margin:13px 0;height:0}
 html.theme-glass .md .codebox{background:rgba(5,9,18,.58);border-color:rgba(255,255,255,.14)}
 html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-color:rgba(255,255,255,.10)}
 .msg.assistant .bubble.waiting .md::before{
@@ -809,7 +822,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 /* ============================== drop overlay / lightbox ============================== */
 .drop-overlay{
   position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
-  background:rgba(10,10,9,.72);backdrop-filter:blur(5px);pointer-events:none;
+  background:rgba(10,10,9,.72);backdrop-filter:blur(2px);pointer-events:none;
 }
 .drop-overlay.show{display:flex}
 .drop-box{
@@ -821,7 +834,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .drop-box span{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
 .lightbox{
   position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;
-  background:rgba(0,0,0,.84);backdrop-filter:blur(4px);padding:34px;
+  background:rgba(0,0,0,.84);backdrop-filter:blur(2px);padding:34px;
   opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity .18s ease,visibility 0s linear .18s;
 }
@@ -883,7 +896,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 
 /* ============================== modals ============================== */
 .overlay{
-  position:fixed;inset:0;background:rgba(10,10,9,.62);backdrop-filter:blur(3px);
+  position:fixed;inset:0;background:rgba(10,10,9,.62);backdrop-filter:blur(2px);
   display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;
   opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity .16s ease,visibility 0s linear .16s;
@@ -1145,7 +1158,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   transition:opacity .18s,transform .18s;z-index:80;max-width:90vw;text-align:center;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.error{border-color:rgba(190,60,45,.45);color:#8f2f24;background:#f8e4e0}
+.toast.error{border-color:var(--toast-err-line,rgba(190,60,45,.45));color:var(--toast-err-ink,#8f2f24);background:var(--toast-err-bg,#f8e4e0)}
 /* Visually hidden but always exposed to assistive tech. */
 .sr-only{position:absolute !important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
@@ -1584,12 +1597,12 @@ html.theme-glass .overlay{background:rgba(5,9,18,.48)}
 html.theme-glass .drawer-back{background:rgba(5,9,18,.38)}
 html.theme-glass .composer-box textarea{background:transparent}
 html.theme-glass .toast{
-  background:rgba(17,23,38,.92);backdrop-filter:blur(4px) saturate(150%);-webkit-backdrop-filter:blur(4px) saturate(150%);
+  background:rgba(17,23,38,.92);backdrop-filter:blur(2px) saturate(150%);-webkit-backdrop-filter:blur(2px) saturate(150%);
   border-color:rgba(255,255,255,.16);
 }
 html.theme-glass .folder-box{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
 html.theme-glass .folder-box:focus-within{background:rgba(255,255,255,.13)}
-html.theme-glass .notice-rail{background:rgba(18,25,42,.88);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border-color:rgba(255,255,255,.16)}
+html.theme-glass .notice-rail{background:rgba(18,25,42,.88);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border-color:rgba(255,255,255,.16)}
 html.theme-glass .top-load{
   background:linear-gradient(90deg,rgba(255,255,255,0),#ffffff 50%,rgba(255,255,255,0));
   height:2.5px;box-shadow:0 0 14px rgba(255,255,255,.45);
@@ -1988,6 +2001,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
                       <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
                       <button class="cs-opt" type="button" role="option" data-value="Sonnet" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
                       <button class="cs-opt" type="button" role="option" data-value="Opus" data-sub="Deepest reasoning" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus</span><span class="cs-opt-sub">Deepest reasoning</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable" data-sub="Long-horizon reasoning" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.440-4 5.9-.6L12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable</span><span class="cs-opt-sub">Long-horizon reasoning</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
                       <button class="cs-opt" type="button" role="option" data-value="Haiku" data-sub="Light and quick" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6.5.3-11 4.2-11 9.4 0 1.7.5 3.2 1.4 4.4M9 17.8C6.7 19.6 4 20 4 20s.4-2.8 2.3-5.1M20 4c0 8-5.2 12.6-11 13.4"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Haiku</span><span class="cs-opt-sub">Light and quick</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
                     </div>
                   </div>
@@ -2223,7 +2237,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v0.1</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.1.0</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -2414,11 +2428,13 @@ async function api(method, url, body, opts) {
   let lastErr = null;
   for (let attempt = 0; ; attempt++) {
     try {
+      const timeoutMs = Number(o.timeoutMs) > 0 ? Number(o.timeoutMs) : 30000;
       const res = await fetch(url, {
         method,
         headers: body ? { 'Content-Type': 'application/json' } : {},
         body: body ? JSON.stringify(body) : undefined,
         cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
       });
       let j = null;
       try { j = await res.json(); } catch (e) { /* ignore */ }
@@ -2434,8 +2450,10 @@ async function api(method, url, body, opts) {
       return j;
     } catch (e) {
       const msg = String((e && e.message) || '');
-      const network = (e && e.name === 'TypeError') || /failed to fetch|networkerror|load failed|fetch failed|internet disconnected/i.test(msg);
+      const timedOut = (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) || /timed out|aborted/i.test(msg);
+      const network = timedOut || (e && e.name === 'TypeError') || /failed to fetch|networkerror|load failed|fetch failed|internet disconnected/i.test(msg);
       if (!network) throw e;
+      if (timedOut) throw new Error('The app is taking too long to answer. Try that again.');
       lastErr = e;
       if (attempt < retries) {
         await new Promise((r) => setTimeout(r, delay * (attempt + 1)));
@@ -2452,7 +2470,7 @@ async function saveDownload(payload, trigger) {
   if (trigger && trigger.classList && trigger.classList.contains('saving')) return null;
   if (trigger && trigger.classList) trigger.classList.add('saving');
   try {
-    const j = await api('POST', '/api/download', payload);
+    const j = await api('POST', '/api/download', payload, { timeoutMs: 620000 });
     if (trigger && trigger.classList) {
       trigger.classList.remove('saving');
       trigger.classList.add('done');
@@ -3032,6 +3050,9 @@ function kindFromMime(mime, name) {
 function addFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length || !state) return;
+  // While a message is mid-send the composer is locked: attaching more files
+  // would silently drop or mis-order them.
+  if (sendingMsg) { toast('Wait for the current message to finish sending.', true); return; }
   for (const f of files) {
     if (pending.length >= MAX_ATTACH) { toast('You can attach up to ' + MAX_ATTACH + ' files per message.', true); break; }
     if (f.size > MAX_UPLOAD) { toast('“' + f.name + '” is too large (max ' + Math.round(MAX_UPLOAD / 1048576) + ' MB).', true); continue; }
@@ -3708,17 +3729,88 @@ function buildMsgEl(m) {
 // ---------------- reply formatting (fenced code, inline code, links, bold)
 
 function richInlineHtml(src) {
-  return esc(src)
-    .replace(/`([^`\n]+)`/g, '<code class="inline">$1</code>')
+  const held = [];
+  const hold = (html) => { held.push(html); return '\u0000' + (held.length - 1) + '\u0000'; };
+  let s = esc(src)
+    .replace(/`([^`\n]+)`/g, (_, c) => hold('<code class="inline">' + c + '</code>'))
+    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) =>
+      hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'))
+    .replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
+    .replace(/(^|[^\w])__(?!_)([^_\n]+)__(?![_\w])/g, '$1<strong>$2</strong>')
+    .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+    .replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?![*\w])/g, '$1<em>$2</em>')
+    .replace(/(^|[^\w])_(?!\s)([^_\n]+?)_(?![_\w])/g, '$1<em>$2</em>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)] || '');
+}
+
+/** Inline + block formatting for non-code stretches: headings, lists, quotes, rules. */
+function richBlocksHtml(src) {
+  const lines = String(src || '').split('\n');
+  let out = '', buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    out += richInlineHtml(buf.join('\n'));
+    buf = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const h = /^\s{0,3}(#{1,4})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (h) {
+      flush();
+      const lv = h[1].length;
+      out += '<div class="md-h md-h' + lv + '">' + richInlineHtml(h[2]) + '</div>';
+      continue;
+    }
+    if (/^\s{0,3}([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
+      flush();
+      out += '<hr class="md-hr">';
+      continue;
+    }
+    const ul = /^\s{0,3}[-*+•]\s+(.+)$/.exec(line);
+    const ol = /^\s{0,3}(\d{1,3})[.)]\s+(.+)$/.exec(line);
+    if (ul || ol) {
+      flush();
+      const ordered = !!ol;
+      const items = [];
+      while (i < lines.length) {
+        const l2 = lines[i];
+        const m2 = ordered ? /^\s{0,3}(\d{1,3})[.)]\s+(.+)$/.exec(l2) : /^\s{0,3}[-*+•]\s+(.+)$/.exec(l2);
+        if (ordered ? !m2 : !m2) break;
+        items.push(richInlineHtml(ordered ? m2[2] : m2[1]));
+        i++;
+      }
+      i--;
+      const tag = ordered ? 'ol' : 'ul';
+      const start = ordered && ol[1] !== '1' ? ' start="' + ol[1] + '"' : '';
+      out += '<' + tag + ' class="md-list"' + start + '>' + items.map((t) => '<li>' + t + '</li>').join('') + '</' + tag + '>';
+      continue;
+    }
+    const q = /^\s{0,3}>\s?(.*)$/.exec(line);
+    if (q) {
+      flush();
+      const qs = [];
+      while (i < lines.length) {
+        const m2 = /^\s{0,3}>\s?(.*)$/.exec(lines[i]);
+        if (!m2) break;
+        qs.push(m2[1]);
+        i++;
+      }
+      i--;
+      out += '<blockquote>' + richInlineHtml(qs.join('\n')) + '</blockquote>';
+      continue;
+    }
+    buf.push(line);
+  }
+  flush();
+  return out;
 }
 
 function richMsgHtml(text) {
   const fence = /```([^\n`]*)\n?([\s\S]*?)```/g;
   let out = '', last = 0, m;
   while ((m = fence.exec(text))) {
-    out += richInlineHtml(text.slice(last, m.index));
+    out += richBlocksHtml(text.slice(last, m.index));
     const info = String(m[1] || '').trim().toLowerCase();
     const lang = (info.split(/\s+/)[0] || '').replace(/^language-/, '') || 'code';
     const body = m[2].replace(/\n$/, '');
@@ -3730,7 +3822,7 @@ function richMsgHtml(text) {
     }
     last = fence.lastIndex;
   }
-  out += richInlineHtml(text.slice(last));
+  out += richBlocksHtml(text.slice(last));
   return out;
 }
 
@@ -3742,7 +3834,7 @@ function renderRichMsg(el, text, streaming) {
   const wasStreaming = typeof el.__richKey === 'string' && el.__richKey[0] === 'S';
   el.__richKey = key;
   // While a reply is still streaming keep it as plain fast text; format once done.
-  if (streaming || (text.indexOf('```') < 0 && !/[*`\[]/.test(text))) {
+  if (streaming || (text.indexOf('```') < 0 && !/[*`\[_~#>-]|^\s*\d+[.)]\s/m.test(text))) {
     el.textContent = text;
     return;
   }
@@ -4033,7 +4125,16 @@ function renderHistory() {
   const collapsed = !!state.settings.chatsCollapsed && !q;
   const busy = busyForHistory();
   const activeId = state.currentChatId || '';
-  const shown = (!q && !histExpanded) ? filtered.slice(0, 8) : filtered;
+  let shown = filtered;
+  if (!q && !histExpanded) {
+    shown = filtered.slice(0, 8);
+    // The chat that is open right now stays visible even when it is older than
+    // the eight most recent rows.
+    if (activeId && !shown.some((c) => c.id === activeId)) {
+      const active = filtered.find((c) => c.id === activeId);
+      if (active) shown = filtered.slice(0, 7).concat(active);
+    }
+  }
   const sig = JSON.stringify([shown.map((c) => [c.id, c.title, c.updatedAt]), collapsed, busy, q, all.length, filtered.length, histExpanded, activeId]);
   if (sig === list.dataset.sig) {
     wrap.hidden = collapsed;
@@ -4829,6 +4930,19 @@ let surfaceSigLast = '';
  * from the chosen room colour, so the whole UI visibly follows the colour
  * scheme instead of sitting underneath fixed charcoal-grey panels.
  */
+function setDarkInkVars() {
+  const root = document.documentElement.style;
+  root.setProperty('--banner-warn', '#e9d0a8');
+  root.setProperty('--banner-warn-b', '#f6e2c0');
+  root.setProperty('--banner-info', '#bfdcc5');
+  root.setProperty('--banner-info-b', '#d8eedc');
+  root.setProperty('--banner-busy', '#f0c4b1');
+  root.setProperty('--banner-busy-b', '#fde4d8');
+  root.setProperty('--toast-err-ink', '#f5c9c1');
+  root.setProperty('--toast-err-bg', 'rgba(74,26,21,.94)');
+  root.setProperty('--toast-err-line', 'rgba(230,144,132,.55)');
+}
+
 function applySurfaceVars(hex, isImage, tintHex, isGlass) {
 
   const sig = String(hex) + '|' + (isImage ? 'image' : '') + '|' + String(tintHex || '') + '|' + (isGlass ? 'glass' : '');
@@ -4867,6 +4981,7 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
     root.setProperty('--red', '#ff9d90');
     root.setProperty('--red-text', '#ff9d90');
     root.setProperty('--shadow', '0 24px 70px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.3)');
+    setDarkInkVars();
     return;
   }
   clearGlassOnly();
@@ -4884,6 +4999,7 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
     root.setProperty('--faint', '#8b887f');
     root.setProperty('--green-text', '#b8e6c2');
     root.setProperty('--red-text', '#ff9d90');
+    setDarkInkVars();
     return;
   }
   // Tint the panes from the scheme's accent hue, not just the room colour:
@@ -4919,11 +5035,21 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
     root.setProperty('--faint', surf(0.52, 0.8, null));
     root.setProperty('--red-text', '#b3261e');
     root.setProperty('--green-text', '#2f8f61');
+    root.setProperty('--banner-warn', '#7a5418');
+    root.setProperty('--banner-warn-b', '#5f3f0e');
+    root.setProperty('--banner-info', '#2f6b45');
+    root.setProperty('--banner-info-b', '#1f5233');
+    root.setProperty('--banner-busy', '#8f3c21');
+    root.setProperty('--banner-busy-b', '#722c15');
+    root.setProperty('--toast-err-ink', '#8f2f24');
+    root.setProperty('--toast-err-bg', '#f8e4e0');
+    root.setProperty('--toast-err-line', 'rgba(190,60,45,.45)');
     return;
   }
   root.colorScheme = 'dark';
   root.setProperty('--red-text', '#ff9d90');
   root.setProperty('--green-text', '#9be3b4');
+  setDarkInkVars();
   root.setProperty('--ov', '255,255,255');
   root.setProperty('--bg', surf(0.13, 0.92, 0.80));
   root.setProperty('--side-bg', surf(0.095, 1, 0.86));
@@ -5095,7 +5221,8 @@ function applyTheme(s) {
     return;
   }
   if (s.themePreset === 'color' && HEX_RE.test(s.themeColor || '')) return finish(deriveAccent(s.themeColor.toLowerCase()));
-  finish([217, 119, 87]);
+  if (s.themePreset === 'image' && s.themeImage) return; // sampleImageAccent resolves above
+  finish(deriveAccent(s.themeColor && HEX_RE.test(s.themeColor) ? s.themeColor.toLowerCase() : '#f6f5f2'));
 }
 
 function maybeApplyTheme(s) {
@@ -5677,7 +5804,7 @@ function syncSettingsModal() {
 }
 
 let settingsDirty = false;
-const SETTINGS_DIRTY_SELECTOR = '#sDoneSound,#sUiSounds,#sNotifyDesktop,#sAutoContinue,#sHandoffFile,#sDownloadDir,#sChars,#sCooldown,#sInterval,#sExpired,#sPrompt,#sReqPending,#sReqNone,#sUpdateCheckAuto';
+const SETTINGS_DIRTY_SELECTOR = '#sDoneSound,#sUiSounds,#sNotifyDesktop,#sAutoContinue,#sHandoffFile,#sDownloadDir,#sChars,#sCooldown,#sInterval,#sExpired,#sPrompt,#sReqPending,#sReqNone,#sUpdateCheckAuto,#sAnimLevel';
 function setSettingsDirty(on) {
   settingsDirty = !!on;
   const btn = $('#saveSettings');
@@ -6152,6 +6279,7 @@ document.addEventListener('focusin', (e) => {
   closeModelMenu();
 });
 window.addEventListener('resize', () => { const m = $('#modelMenu'); if (m && !m.hidden) closeModelMenu(); });
+window.addEventListener('scroll', () => { const m = $('#modelMenu'); if (m && !m.hidden) closeModelMenu(); }, true);
 
 // ---------------- Escape / shortcuts
 
@@ -6246,8 +6374,10 @@ function speakDone() {
 function playDoneSound() {
   const mode = (state && state.settings && state.settings.doneSound) || 'voice';
   if (mode === 'off') return;
-  ensureAudio();
-  playChime();
+  // The chime belongs to the interface sounds toggle; the spoken "Done" is a
+  // separate voice cue and still plays when the UI is muted.
+  const snd = (state && state.settings) || {};
+  if (snd.uiSounds !== false || mode === 'voice') { ensureAudio(); if (snd.uiSounds !== false) playChime(); }
   if (mode === 'voice') setTimeout(speakDone, 150);
 }
 

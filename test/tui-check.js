@@ -81,7 +81,7 @@ console.log('A. source + wiring');
   check('main.js hands over to the bundled TUI', mainSrc.includes("require('./tui')") && mainSrc.includes('function startTui()') && /if \(TUI_MODE\) startTui\(\);/.test(mainSrc));
   check('main.js runs the TUI when an app is already serving', (mainSrc.match(/if \(TUI_MODE\) startTui\(\);/g) || []).length >= 2);
   check('main.js strips --tui and binary paths from TUI argv', mainSrc.includes("filter((a) => a !== '--tui' && a !== '--tui-server'"));
-  check('main.js answers one-shot TUI flags without booting the server', mainSrc.includes("tuiArgs.some((a) => a === '--help'") && mainSrc.includes("tuiArgs.includes('--demo') && !tuiConsole") && /const code = startTui\(\);\s*process\.exit\(typeof code === 'number' \? code : 0\);/.test(mainSrc));
+  check('main.js answers one-shot TUI flags without booting the server', mainSrc.includes("tuiArgs.some((a) => a === '--help'") && mainSrc.includes("tuiArgs.includes('--demo')") && /const code = startTui\(\);\s*process\.exit\(typeof code === 'number' \? code : 0\);/.test(mainSrc));
   check('main.js startTui returns the TUI exit code', mainSrc.includes('return tui.main(argv);'));
   check('main.js keeps app logs off the terminal in TUI mode', mainSrc.includes('if (!TUI_MODE && !SERVE_ONLY) {') && mainSrc.includes('bootstrap().catch('));
 
@@ -243,9 +243,9 @@ async function offlineAppTests() {
   // typing + Shift+Enter newline + backspace
   app.feed('hello');
   check('typed bytes land in the composer', app.ui.input === 'hello' && app.ui.cursor === 5);
-  app.feed('\x1b[13;2u'); // unhandled CSI-u sequence must not corrupt input
+  app.feed('\x1b[0;1u'); // unknown CSI-u sequence must not corrupt input
   check('unknown CSI-u sequences are swallowed without corrupting input', app.ui.input === 'hello');
-  app.onKey('', { name: 'enter', shift: true });
+  app.feed('\x1b[13;2u'); // Shift+Enter via the kitty / CSI-u keyboard protocol
   app.feed('world');
   check('Shift+Enter inserts a newline', app.ui.input === 'hello\nworld');
   app.onKey('', { name: 'backspace' });

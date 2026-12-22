@@ -21,7 +21,10 @@ function detectFn() {
 
   const LIMIT_RE = /(you(?:'ve| have)?\s*(?:reached|hit)\s+(?:your|the)\s+(?:usage |message |daily |weekly |5-hour |session |free )?limit|you(?:'re| are)\s+out of (?:extra )?usage|(?:usage|message|rate) limit reached|limit reached[\s·\-–—]+resets?|you have reached your limit|claude ai usage limit reached|out of extra usage|you've hit your limit|you(?:'ve| have) reached your limit|limit will reset|resets? (?:at|in)\s+\d|upgrade to (?:keep chatting|continue|send more)|free messages? (?:will )?return|keep chatting with claude (?:pro|max))/i;
   const EXPIRED_RE = /(login expired|session expired|re-?authenticate your anthropic profile|run \/login to sign in)/i;
-  const SKIP_SEL = '[data-testid="user-message"], .font-claude-message, [data-testid="assistant-message"], [data-testid="chat-message"], [data-is-streaming], [data-cds="AssistantMessage"], [data-cds="UserMessage"], article[data-perf-row]:not([data-perf-row="human"])';
+  const SKIP_SEL = '[data-testid="user-message"], .font-claude-message, [data-testid="assistant-message"], [data-testid="chat-message"], [data-is-streaming], [data-cds="AssistantMessage"], [data-cds="UserMessage"], article[data-perf-row]:not([data-perf-row="human"]), [data-testid="transcript-list"], article[data-transcript-row], .ProseMirror, [contenteditable="true"], [data-testid="chat-input"]';
+  // Limit/login notices only count when they sit in a banner, dialog, alert or
+  // status region — never in the conversation transcript itself.
+  const BANNER_SEL = '[role="dialog"], [role="alert"], [role="alertdialog"], [role="status"], [aria-live], [data-testid*="limit" i], [data-testid*="banner" i], [data-testid*="upsell" i], [data-testid*="quota" i], [data-testid*="usage" i]';
 
   function isVisible(el) {
     if (!el || !el.getBoundingClientRect) return false;
@@ -43,10 +46,11 @@ function detectFn() {
       if (!LIMIT_RE.test(text) && !EXPIRED_RE.test(text)) continue;
       const parent = node.parentElement;
       if (!parent || parent.closest(SKIP_SEL)) continue;
+      if (!parent.closest(BANNER_SEL)) continue;
       if (parent.closest('[data-testid="sidebar"], nav, aside')) continue; // chat titles, nav chrome
       if (parent.closest('script, style, noscript')) continue;
       if (!isVisible(parent)) continue;
-      const block = parent.closest('[role="dialog"], [role="alert"], [role="alertdialog"], [data-testid], div, section') || parent;
+      const block = parent.closest(BANNER_SEL) || parent;
       hits.push({ text, context: (block.innerText || text).replace(/\s+/g, ' ').trim().slice(0, 600) });
       if (hits.length >= 4) break;
     }
@@ -62,10 +66,6 @@ function detectFn() {
   const bodyText = (document.body && document.body.innerText) || '';
   const cc = /Claude AI usage limit reached\|(\d{10,13})/.exec(bodyText);
   if (cc) return { state: 'limited', detail: 'Claude AI usage limit reached', url: href, text: bodyText.slice(Math.max(0, cc.index - 100), cc.index + 200) };
-  if (EXPIRED_RE.test(bodyText.slice(0, 20000))) {
-    return { state: 'expired', detail: 'Login expired', url: href, text: 'Login expired' };
-  }
-  // Logged-out landing / sign-in screen even if the host isn't claude.ai.
   // Logged-out landing / sign-in screen even if the host isn't claude.ai.
   const composer = document.querySelector('div[contenteditable="true"], textarea, [data-testid="chat-input"]');
   if (!composer && document.readyState === 'complete') {
@@ -602,8 +602,9 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       connFails = 0;
     } catch (e) {
       const msg = String((e && e.message) || '');
-      // A closed/navigated tab or a dead browser is not "still waiting".
-      if (/CDP|websocket|socket|ECONN|Target|No target|Session|context|navigated|closed/i.test(msg)) connFails += 1;
+      // Every consecutive eval failure counts — a page exception must not spin
+      // silently until the 5-minute timeout.
+      connFails += 1;
       if (connFails >= 5 && Date.now() - lastChange > 8500) {
         return { ok: false, reason: 'disconnected', text: lastText, sawReply, error: msg };
       }
@@ -642,19 +643,8 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       // longer before accepting the text (older layouts have no action bar).
       const idle = Date.now() - lastChange;
       if (!st.isNewLayout || st.hasActions || idle > 5000) {
-        if (isLimitText(lastText)) {
-          let det = null;
-          try { det = await detect(port, target); } catch { /* ignore */ }
-          if (!det || det.state === 'ok' || det.state === 'unknown') {
-            det = {
-              state: EXPIRED_TEXT_RE.test(lastText) ? 'expired' : 'limited',
-              detail: lastText.slice(0, 300),
-              text: lastText,
-              url: target.url,
-            };
-          }
-          return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
-        }
+        // Only a real banner (detect) marks the account limited — never the
+        // wording of the assistant's own answer.
         if (onUpdate) onUpdate(lastText, false);
         return { ok: true, text: lastText };
       }
@@ -684,19 +674,6 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       }
     }
   }
-  if (isLimitText(lastText)) {
-    let det = null;
-    try { det = await detect(port, target); } catch { /* ignore */ }
-    if (!det || det.state === 'ok' || det.state === 'unknown') {
-      det = {
-        state: EXPIRED_TEXT_RE.test(lastText) ? 'expired' : 'limited',
-        detail: lastText.slice(0, 300),
-        text: lastText,
-        url: target.url,
-      };
-    }
-    return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
-  }
   return { ok: false, reason: 'timeout', text: lastText };
 }
 
@@ -708,7 +685,7 @@ async function applyPreferences(port,target,model,effort) {
   const controls=()=>Array.from(document.querySelectorAll('button,[role="menuitem"],[role="menuitemradio"],[role="option"]')).filter(visible);
   const label=e=>(e.innerText+' '+(e.getAttribute('aria-label')||'')).trim();
   const opener=()=>controls().find(e=>/model.selector|model.picker|model-selector/i.test(e.getAttribute('data-testid')||'')) ||
-    controls().find(e=>/\b(Sonnet|Opus|Haiku)\b/i.test(label(e)) && !e.closest('[role="menu"]') && label(e).length<100);
+    controls().find(e=>/\b(Sonnet|Opus|Haiku|Fable)\b/i.test(label(e)) && !e.closest('[role="menu"]') && label(e).length<100);
   if(model!=='default') {
     let b=opener(); if(!b) return {ok:false,reason:'Claude model selector unavailable'};
     if(!new RegExp(model,'i').test(label(b))) {

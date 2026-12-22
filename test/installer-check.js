@@ -51,7 +51,7 @@ check('install.ps1 has no leftover chunk markers', !text.includes('@@CHUNK'));
   check('installer validates the resumed range offset', text.includes("^bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)\\s*$") && text.includes('$crStart -ne $have'));
   check('installer treats HTTP 416 as an already-complete file', text.includes('StatusCode -eq 416'));
   check('installer swaps the exe atomically with rollback', text.includes("$dstExe + '.new'") && text.includes("$dstExe + '.old'") && text.includes('The previous version was kept'));
-  check('installer only selects assets for the release tag', text.includes('$verTag') && text.includes('*$verTag*'));
+  check('installer only selects assets for the release tag', text.includes('$verTag') && text.includes('$zipPattern') && text.includes('Claude[ .]Switcher[ .]'));
   check('installer Downloads copy is written atomically', text.includes("$downloadsCopy + '.new'"));
   check('installer does not let README or colour output abort the install', text.includes('README.txt was not updated') && text.includes('function Write-CasLine'));
 }

@@ -18,8 +18,8 @@ const http = require('http');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 // Kept in step with package.json by test/tui-check.js.
-const TUI_VERSION = '0.1';
-const TUI_VERSION_NUM = 16;
+const TUI_VERSION = '2.1.0';
+const TUI_VERSION_NUM = 17;
 // Braille dots look best in Windows Terminal and most modern terminals; set
 // CAS_ASCII=1 (or --ascii-spinner) for the classic | / - \ fallback.
 const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -58,18 +58,19 @@ function mix(a, b, f) {
   return '#' + c.map((n) => n.toString(16).padStart(2, '0')).join('');
 }
 
-let STY_SEQ = 0;
-const STY_IDS = new WeakMap();
-function styleSeq(s) {
-  let id = STY_IDS.get(s);
-  if (!id) { id = ++STY_SEQ; STY_IDS.set(s, id); }
-  return id;
+function styleKey(s) {
+  if (!s) return '';
+  const fg = s.fg || '', bg = s.bg || '';
+  return (COLOR ? fg + '|' + bg : '|') + '|' + (s.b ? 1 : 0) + (s.d ? 1 : 0) + (s.i ? 1 : 0) + (s.u ? 1 : 0) + (s.r ? 1 : 0);
 }
+// Keyed by the style's actual properties (not object identity): per-frame style
+// objects are short-lived, so an identity-keyed cache leaked an entry per run,
+// forever. The signature cache stays small and bounded.
 const SGR_CACHE = new Map();
 function sgr(s) {
   if (!s) return RESET;
-  const id = styleSeq(s);
-  let v = SGR_CACHE.get(id);
+  const key = styleKey(s);
+  let v = SGR_CACHE.get(key);
   if (v !== undefined) return v;
   const codes = [];
   if (COLOR) {
@@ -82,25 +83,32 @@ function sgr(s) {
   if (s.u) codes.push('4');
   if (s.r) codes.push('7');
   v = codes.length ? `\x1b[0;${codes.join(';')}m` : RESET;
-  SGR_CACHE.set(id, v);
+  if (SGR_CACHE.size > 4096) SGR_CACHE.clear();
+  SGR_CACHE.set(key, v);
   return v;
 }
 /** Emit one fully-styled row of runs to a string. */
 function emitRow(runs) {
-  let out = '', curId = -1, curSgr = '';
+  let out = '', curKey = '\u0000', curSgr = '';
   for (const r of runs) {
     if (!r.t) continue;
-    let s = r.s || null;
-    if (!COLOR && s) s = { b: s.b, d: s.d, i: s.i, u: s.u, r: s.r };
-    const id = s ? styleSeq(s) : 0;
-    if (id !== curId) { curSgr = sgr(s); out += curSgr; curId = id; }
+    const s = r.s || null;
+    const key = styleKey(s);
+    if (key !== curKey) { curSgr = sgr(s); out += curSgr; curKey = key; }
     out += r.t;
   }
   return out + RESET;
 }
 function stripAnsi(s) { return String(s).replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ''); }
 
-function run(t, s) { return { t: String(t), s: s || null }; }
+/** Strip terminal control sequences from untrusted text before styling. */
+function safeText(t) {
+  return String(t).replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, '')
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+    .replace(/\x1b/g, '')
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x85\x9b]/g, '');
+}
+function run(t, s) { return { t: safeText(t), s: s || null }; }
 /** Apply a base style under runs (run-level properties win). */
 function withBase(runs, base) {
   if (!base) return runs;
@@ -1463,8 +1471,14 @@ async function runPlain(port, opts) {
     lastBusy = busy;
   };
 
-  const sub = subscribeEvents(port, absorb, (st) => { if (st === 'connecting') say(c('… reconnecting', { fg: P.faint })); });
-  try { absorb(await api(port, 'GET', '/api/state')); } catch (e) { say(c('Could not reach the app: ' + e.message, { fg: P.red })); }
+  const demo = !!opts.demo;
+  const sub = demo ? { close() {} } : subscribeEvents(port, absorb, (st) => { if (st === 'connecting') say(c('… reconnecting', { fg: P.faint })); });
+  if (demo) {
+    say(c('demo mode — nothing is sent to Claude', { fg: P.faint, i: true }));
+    absorb(demoState(Date.now()));
+  } else {
+    try { absorb(await api(port, 'GET', '/api/state')); } catch (e) { say(c('Could not reach the app: ' + e.message, { fg: P.red })); }
+  }
 
   const rl = require('readline').createInterface({ input: inp, output: out, terminal: !!inp.isTTY, prompt: '' });
   const prompt = () => { if (inp.isTTY) { out.write(c('› ', { fg: P.accent, b: true })); } };
@@ -1475,8 +1489,12 @@ async function runPlain(port, opts) {
       const text = line.trim();
       if (text) {
         try {
-          if (text.startsWith('/')) await runPlainCommand(text, port, state);
-          else {
+          if (text.startsWith('/')) {
+            if (demo && !/^\/(help|exit|quit)\b/i.test(text)) say(c('demo mode — commands are read-only here', { fg: P.amber }));
+            else await runPlainCommand(text, port, state);
+          } else if (demo) {
+            say(c('demo mode — nothing is sent to Claude', { fg: P.amber }));
+          } else {
             await api(port, 'POST', '/api/chat/send', { text, clientId: tuiClientId() });
           }
         } catch (e) { say(c('✗ ' + e.message, { fg: P.red })); }
@@ -1688,7 +1706,7 @@ class TuiApp {
     if (this.out.columns) this.cols = this.out.columns;
     if (this.out.rows) this.rows = this.out.rows;
     if (this.attachStreams) {
-      this.write('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
+      this.write('\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[2J\x1b[H');
       const inp = this.stdin;
       if (inp.isTTY) { try { inp.setRawMode(true); } catch { /* ignore */ } }
       inp.resume(); if (inp.setEncoding) inp.setEncoding('utf8');
@@ -1726,6 +1744,27 @@ class TuiApp {
       }, 40);
     };
     while (buf.length) {
+      // Bracketed paste: everything up to ESC[201~ is literal text, newlines
+      // included; control bytes inside a paste never trigger shortcuts.
+      if (this.pasteBuf !== null && this.pasteBuf !== undefined) {
+        const end = buf.indexOf('\x1b[201~');
+        if (end < 0) {
+          // hold back a trailing partial marker
+          const keep = Math.min(buf.length, 5);
+          const tail = buf.slice(buf.length - keep);
+          const cut = /\x1b(\[?2?0?1?~?)?$/.test(tail) ? buf.length - tail.replace(/.*(\x1b(?:\[(?:2(?:0(?:1)?)?)?)?)$/, '$1').length : 0;
+          const take = cut > 0 ? buf.slice(0, buf.length - cut) : buf;
+          this.inBuf = buf.slice(take.length);
+          const ins = take.replace(/\r\n?/g, '\n');
+          if (ins) this.onKey(ins, { name: '', text: ins, paste: true });
+          return;
+        }
+        const ins = buf.slice(0, end).replace(/\r\n?/g, '\n');
+        if (ins) this.onKey(ins, { name: '', text: ins, paste: true });
+        buf = buf.slice(end + 6);
+        this.pasteBuf = null;
+        continue;
+      }
       if (buf[0] === '\x1b') {
         // OSC 9999 resize report from the console proxy: ESC ] 9999 ; cols ; rows BEL
         let m = /^\x1b\]9999;(\d+);(\d+)(?:\x07|\x1b\\)/.exec(buf);
@@ -1748,7 +1787,8 @@ class TuiApp {
       }
       const code = buf.charCodeAt(0);
       if (code === 0x0d) { buf = buf.slice(buf[1] === '\n' ? 2 : 1); this.onKey('', { name: 'enter' }); continue; }
-      if (code === 0x0a) { buf = buf.slice(1); this.onKey('', { name: 'enter' }); continue; }
+      // Ctrl+J (LF without a preceding CR) is a soft newline, not Send.
+      if (code === 0x0a) { buf = buf.slice(1); this.onKey('', { name: 'enter', ctrl: true, soft: true }); continue; }
       if (code === 0x09) { buf = buf.slice(1); this.onKey('', { name: 'tab' }); continue; }
       if (code === 0x7f || code === 0x08) { buf = buf.slice(1); this.onKey('', { name: 'backspace' }); continue; }
       if (code >= 1 && code <= 26) { const letter = String.fromCharCode(96 + code); buf = buf.slice(1); this.onKey('', { name: letter, ctrl: true }); continue; }
@@ -1765,6 +1805,32 @@ class TuiApp {
 
   handleCsi(params, final) {
     const p = String(params || '');
+    if (final === '~') {
+      const first = parseInt(p.split(';')[0], 10);
+      if (first === 200) { this.pasteBuf = ''; return; }
+      if (first === 201) { this.pasteBuf = null; return; }
+      // xterm modifyOtherKeys: CSI 27 ; mod ; code ~
+      if (first === 27) {
+        const parts = p.split(';').map((n) => parseInt(n, 10));
+        const mod = parts[1] || 1, code = parts[2] || 0;
+        if (code === 13 && (mod === 2 || mod === 3 || mod === 4)) { this.onKey('', { name: 'enter', shift: true }); return; }
+      }
+    }
+    // Kitty / CSI-u keyboard protocol: CSI code ; mod u
+    if (final === 'u') {
+      const parts = p.split(';').map((n) => parseInt(n, 10));
+      const code = parts[0] || 0, mod = (parts[1] || 1) - 1;
+      const shift = !!(mod & 1), alt = !!(mod & 2), ctrl = !!(mod & 4);
+      if (code === 13) { this.onKey('', { name: 'enter', shift, alt, ctrl }); return; }
+      if (code === 9) { this.onKey('', { name: 'tab', shift }); return; }
+      if (code === 27) { this.onKey('', { name: 'escape' }); return; }
+      if (code === 127 || code === 8) { this.onKey('', { name: 'backspace', alt, ctrl }); return; }
+      if (code >= 32) {
+        const ch = String.fromCodePoint(code);
+        this.onKey(ctrl ? '' : ch, { name: '', text: ch, ctrl, alt, shift });
+        return;
+      }
+    }
     const name = final === 'A' ? 'up' : final === 'B' ? 'down' : final === 'C' ? 'right' : final === 'D' ? 'left' :
       final === 'H' ? 'home' : final === 'F' ? 'end' : final === 'Z' ? 'tab' :
       final === '~' ? ({ 1: 'home', 7: 'home', 4: 'end', 8: 'end', 3: 'delete', 5: 'pageup', 6: 'pagedown' }[parseInt(p, 10)] || '') :
@@ -1789,7 +1855,7 @@ class TuiApp {
       try { if (this.stdin.isTTY) this.stdin.setRawMode(false); } catch { /* ignore */ }
       try { if (this._onData) { this.stdin.removeListener('data', this._onData); this.stdin.pause(); } } catch { /* ignore */ }
       try { if (this._onResize && this.out.removeListener) this.out.removeListener('resize', this._onResize); } catch { /* ignore */ }
-      this.write('\x1b[0m\x1b[?25h\x1b[?1049l');
+      this.write('\x1b[0m\x1b[?2004l\x1b[?25h\x1b[?1049l');
     }
   }
 
@@ -1917,6 +1983,32 @@ class TuiApp {
   composerKey(str, key) {
     const ui = this.ui, name = key.name || '';
     const input = ui.input, cur = ui.cursor;
+    // Cursor movement and deletion step whole code points, never through the
+    // middle of a surrogate pair (emoji and other astral characters).
+    const prevCp = (s, i) => {
+      if (i <= 0) return 0;
+      const lo = s.charCodeAt(i - 1);
+      if (lo >= 0xdc00 && lo <= 0xdfff && i >= 2) {
+        const hi = s.charCodeAt(i - 2);
+        if (hi >= 0xd800 && hi <= 0xdbff) return i - 2;
+      }
+      return i - 1;
+    };
+    const nextCp = (s, i) => {
+      if (i >= s.length) return s.length;
+      const hi = s.charCodeAt(i);
+      if (hi >= 0xd800 && hi <= 0xdbff && i + 1 < s.length) {
+        const lo = s.charCodeAt(i + 1);
+        if (lo >= 0xdc00 && lo <= 0xdfff) return i + 2;
+      }
+      return i + 1;
+    };
+    if (name === 'enter' || name === 'return') {
+      // Shift+Enter, Ctrl+Enter, Alt+Enter and Ctrl+J insert a soft newline;
+      // plain Enter sends.
+      if (key.shift || key.ctrl || key.alt || key.meta || key.soft) { this.insert('\n'); return; }
+      this.act(() => this.submit()); return;
+    }
     if (key.ctrl) {
       const k = name.toLowerCase();
       if (k === 'a') { const p = input.lastIndexOf('\n', cur - 1) + 1; ui.cursor = p; this.scheduleRender(); return; }
@@ -1930,32 +2022,30 @@ class TuiApp {
       if (k === 'l') { this.forceClear = true; this.renderNow(); return; }
       return;
     }
-    if (name === 'enter' || name === 'return') {
-      if (key.shift) { this.insert('\n'); return; }
-      this.act(() => this.submit()); return;
-    }
     if (name === 'backspace') {
-      if (cur > 0) { ui.input = input.slice(0, cur - 1) + input.slice(cur); ui.cursor = cur - 1; this.scheduleRender(); }
+      if (cur > 0) { const p = prevCp(input, cur); ui.input = input.slice(0, p) + input.slice(cur); ui.cursor = p; this.scheduleRender(); }
       return;
     }
     if (name === 'delete') {
-      if (cur < input.length) { ui.input = input.slice(0, cur) + input.slice(cur + 1); this.scheduleRender(); }
+      if (cur < input.length) { const q = nextCp(input, cur); ui.input = input.slice(0, cur) + input.slice(q); this.scheduleRender(); }
       return;
     }
-    if (name === 'left') { if (cur > 0) { ui.cursor = cur - 1; this.scheduleRender(); } return; }
-    if (name === 'right') { if (cur < input.length) { ui.cursor = cur + 1; this.scheduleRender(); } return; }
+    if (name === 'left') { if (cur > 0) { ui.cursor = prevCp(input, cur); this.scheduleRender(); } return; }
+    if (name === 'right') { if (cur < input.length) { ui.cursor = nextCp(input, cur); this.scheduleRender(); } return; }
     if (name === 'home') { ui.cursor = input.lastIndexOf('\n', cur - 1) + 1; this.scheduleRender(); return; }
     if (name === 'end') { const n = input.indexOf('\n', cur); ui.cursor = n < 0 ? input.length : n; this.scheduleRender(); return; }
     if (name === 'up' || name === 'down') {
       if (input.includes('\n')) {
         const before = input.slice(0, cur);
         const lineStart = before.lastIndexOf('\n') + 1;
-        const col = cur - lineStart;
+        const col = strWidth(before.slice(lineStart));
         if (name === 'up') {
           if (lineStart > 0) {
             const prevStart = input.lastIndexOf('\n', lineStart - 2) + 1;
-            const prevLen = (lineStart - 1) - prevStart;
-            ui.cursor = prevStart + Math.min(col, prevLen);
+            const prevLine = input.slice(prevStart, lineStart - 1);
+            let p = prevStart, seen = 0;
+            for (const ch of prevLine) { const w = chWidth(ch); if (seen + w > col) break; seen += w; p += ch.length; }
+            ui.cursor = p;
             this.scheduleRender();
           }
         } else {
@@ -1963,7 +2053,10 @@ class TuiApp {
           if (nl >= 0) {
             const nextStart = nl + 1;
             const nextEnd = input.indexOf('\n', nextStart) < 0 ? input.length : input.indexOf('\n', nextStart);
-            ui.cursor = nextStart + Math.min(col, nextEnd - nextStart);
+            const nextLine = input.slice(nextStart, nextEnd);
+            let p = nextStart, seen = 0;
+            for (const ch of nextLine) { const w = chWidth(ch); if (seen + w > col) break; seen += w; p += ch.length; }
+            ui.cursor = p;
             this.scheduleRender();
           }
         }
@@ -2396,7 +2489,7 @@ function main(argv) {
   const proxied = process.env.CAS_TUI === '1';
   const interactive = proxied || (!!process.stdout.isTTY && !!process.stdin.isTTY && typeof process.stdout.columns === 'number');
   if (opts.plain || (!interactive && !opts.demo)) {
-    runPlain(port, { out: process.stdout, in: process.stdin }).catch((e) => { process.stderr.write('cas: ' + (e && e.message ? e.message : e) + '\n'); process.exit(1); });
+    runPlain(port, { out: process.stdout, in: process.stdin, demo: !!opts.demo }).catch((e) => { process.stderr.write('cas: ' + (e && e.message ? e.message : e) + '\n'); process.exit(1); });
     return null;
   }
   if (opts.demo && !interactive) {

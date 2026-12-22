@@ -111,9 +111,19 @@ function readJson(file, fallback) {
 
 function writeJsonAtomic(file, data, compact) {
   ensureDirs();
-  const tmp = file + '.tmp';
+  const tmp = file + '.' + process.pid + '.' + crypto.randomBytes(4).toString('hex') + '.tmp';
   fs.writeFileSync(tmp, compact ? JSON.stringify(data) : JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  let lastErr = null;
+  for (let i = 0; i < 6; i++) {
+    try { fs.renameSync(tmp, file); return; } catch (e) {
+      lastErr = e;
+      if (!/^E(PERM|BUSY|ACCES)$/i.test(e.code || '')) break;
+      const until = Date.now() + 40 * (i + 1);
+      while (Date.now() < until) { /* brief spin; callers are synchronous */ }
+    }
+  }
+  try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+  throw lastErr;
 }
 
 function normalizeAccount(raw) {
@@ -134,7 +144,20 @@ function normalizeAccount(raw) {
 }
 
 function loadAccounts() {
-  const raw = readJson(ACCOUNTS_FILE, []);
+  let txt = '';
+  try { txt = fs.readFileSync(ACCOUNTS_FILE, 'utf8').replace(/^\uFEFF/, ''); }
+  catch (e) {
+    if (e && e.code === 'ENOENT') return [];
+    throw e;
+  }
+  let raw;
+  try { raw = JSON.parse(txt); }
+  catch {
+    // Keep the damaged file beside the original instead of overwriting the
+    // account list with an empty one on the next save.
+    try { fs.copyFileSync(ACCOUNTS_FILE, ACCOUNTS_FILE + '.corrupt-' + Date.now()); } catch { /* ignore */ }
+    throw new Error('accounts.json is not valid JSON; a backup was kept beside it.');
+  }
   const list = Array.isArray(raw) ? raw.map(normalizeAccount) : [];
   return list;
 }
@@ -154,7 +177,11 @@ function normalizeSettings(raw) {
   // neutral automatic accent, so nothing stays stuck on the old sunset orange.
   // Accents the user really chose (anything outside the old preset palette)
   // and custom background images stay as they are.
-  const storedVersion = Number((base && typeof base === 'object' && base.themeVersion) || 0);
+  // Only migrate an existing settings file. A fresh install has no stored
+  // version yet and must never have the user's first picked accent reset.
+  const storedVersion = base && typeof base === 'object' && base.themeVersion !== undefined
+    ? Number(base.themeVersion) || 0
+    : THEME_VERSION;
   if (storedVersion < THEME_VERSION) {
     const legacyRooms = ['hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs'];
     const accentKey = String(s.themeAccent || '').toLowerCase();
@@ -212,6 +239,8 @@ function normalizeSettings(raw) {
   s.handoffPrompt = cleanText(s.handoffPrompt, DEFAULT_SETTINGS.handoffPrompt, 60000);
   s.requestPendingPrompt = cleanText(s.requestPendingPrompt, DEFAULT_SETTINGS.requestPendingPrompt, 20000);
   s.requestNonePrompt = cleanText(s.requestNonePrompt, DEFAULT_SETTINGS.requestNonePrompt, 8000);
+  s.modelPreference = ['default', 'Sonnet', 'Opus', 'Haiku', 'Fable'].includes(s.modelPreference) ? s.modelPreference : 'default';
+  s.effortPreference = ['default', 'Low', 'Medium', 'High', 'Max'].includes(s.effortPreference) ? s.effortPreference : 'default';
   s.downloadDir = typeof s.downloadDir === 'string' ? s.downloadDir.replace(/[\x00-\x1f]/g, '').trim().slice(0, 400) : '';
   s.themeVersion = THEME_VERSION;
   s.checkIntervalMs = Math.max(1000, Math.min(30000, Number(s.checkIntervalMs) || DEFAULT_SETTINGS.checkIntervalMs));
@@ -244,10 +273,11 @@ function normalizeSettings(raw) {
 
 function loadSettings() {
   const s = normalizeSettings(null);
-  // Persist the migration once so later normalizations see the version.
+  // Write the normalized file once at boot (fresh installs included) so the
+  // first settings save cannot re-run the theme migrations.
   try {
     const base = readJson(SETTINGS_FILE, null);
-    if (base && Number(base.themeVersion || 0) < THEME_VERSION) saveSettings(s);
+    if (!base || typeof base !== 'object' || Number(base.themeVersion || 0) < THEME_VERSION) saveSettings(s);
   } catch { /* ignore */ }
   return s;
 }
