@@ -28,7 +28,7 @@ jobs:
       - name: Run test suites
         shell: pwsh
         run: |
-          foreach ($t in @('installer-check.js', 'feature-check.js', 'mock-test.js', 'switch-check.js')) {
+          foreach ($t in @('installer-check.js', 'feature-check.js', 'mock-test.js', 'switch-check.js', 'tui-check.js')) {
             Write-Host "== test/$t"
             node "test/$t"
             if ($LASTEXITCODE -ne 0) { throw "test/$t failed with exit code $LASTEXITCODE" }

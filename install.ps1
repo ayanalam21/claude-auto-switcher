@@ -2285,6 +2285,8 @@ if ($startedCheck) {
 $downloadsDir = $null
 $downloadsCopy = ''
 $dstExe = ''
+$casReady = $false
+$casOnPath = $false
 try {
   try {
     Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
@@ -2298,6 +2300,7 @@ try {
   $script:CasCheckStates[0] = 2
 
   $srcExe  = Join-Path $tmp 'Claude Auto Switcher.exe'
+  $srcCas  = Join-Path $tmp 'cas.exe'
   $srcRead = Join-Path $tmp 'README.txt'
   if (-not (Test-Path -LiteralPath $srcExe)) { throw 'The downloaded zip did not contain Claude Auto Switcher.exe.' }
 
@@ -2352,6 +2355,28 @@ try {
     try { Copy-Item -LiteralPath $srcRead -Destination (Join-Path $installDir 'README.txt') -Force }
     catch { Write-Host 'README.txt was not updated (file in use) - continuing.' -ForegroundColor Yellow }
   }
+
+  # 5a. Terminal launcher: cas.exe lives next to the app, and the app folder is
+  # added to the user PATH so `cas` works from any new PowerShell window.
+  if (Test-Path -LiteralPath $srcCas) {
+    try {
+      Copy-Item -LiteralPath $srcCas -Destination (Join-Path $installDir 'cas.exe') -Force
+      $casReady = $true
+      $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+      if ($null -eq $userPath) { $userPath = '' }
+      $pathParts = @($userPath -split ';' | Where-Object { $_ -and $_.Trim() })
+      $onPath = $false
+      foreach ($part in $pathParts) {
+        if ($part.Trim().Trim('"').TrimEnd('\') -ieq $installDir.TrimEnd('\')) { $onPath = $true; break }
+      }
+      if (-not $onPath) {
+        [Environment]::SetEnvironmentVariable('Path', (($pathParts + $installDir) -join ';'), 'User')
+      }
+      $casOnPath = $true
+    } catch {
+      Write-Host 'cas.exe was not installed (file in use) - the terminal interface is still available via --tui.' -ForegroundColor Yellow
+    }
+  }
   $script:CasCheckStates[1] = 2
 
   # 5b. Leave a ready-to-open copy in the user's real Downloads folder so the app
@@ -2401,6 +2426,14 @@ try {
           $placed = $true
         }
       } catch { Start-Sleep -Milliseconds 700 }
+    }
+    if ($placed) {
+      # Keep the terminal launcher beside the Downloads copy too, so `cas` works from that folder.
+      try {
+        if ($casReady -and (Test-Path -LiteralPath (Join-Path $installDir 'cas.exe'))) {
+          Copy-Item -LiteralPath (Join-Path $installDir 'cas.exe') -Destination (Join-Path $downloadsDir 'cas.exe') -Force
+        }
+      } catch {}
     }
     if (-not $placed) {
       # Never leave an older, launchable exe behind: launching it would try to
@@ -2467,6 +2500,10 @@ if ($downloadsDir -and $downloadsCopy) {
   Write-CasLine "Could not save a copy to $downloadsDir - use the installed path above." 'Yellow'
 }
 Write-CasLine "Installed to: $dstExe" 'Green'
+if ($casReady) {
+  if ($casOnPath) { Write-CasLine 'Terminal: open a NEW PowerShell window and type  cas  (cas --help lists options).' 'Cyan' }
+  else { Write-CasLine ('Terminal: run  "' + (Join-Path $installDir 'cas.exe') + '"  from PowerShell.') 'Cyan' }
+}
 if (-not $NoLaunch) { Write-CasLine 'Claude Auto Switcher is opening...' 'Green' }
 Write-Host ''
 if ($downloadsCopy) {

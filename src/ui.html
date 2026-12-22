@@ -1658,20 +1658,34 @@ html.theme-glass .top-load{
   opacity:.28;transform:scale(0);animation:ripOut .56s cubic-bezier(.2,.7,.3,1) forwards;
 }
 @keyframes ripOut{55%{opacity:.2}to{transform:scale(2.4);opacity:0}}
-/* custom number stepper (native spinners hidden) */
+/* custom number stepper: one cohesive capsule, value centred, buttons tucked inside */
 .field input[type=number]{-moz-appearance:textfield}
 .field input[type=number]::-webkit-inner-spin-button,
 .field input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.num-stepper{display:flex;align-items:center;gap:6px;min-width:0}
-.num-stepper input[type=number]{flex:1;min-width:0;width:auto;text-align:center;font-variant-numeric:tabular-nums}
-.num-step{
-  width:34px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;
-  border:1px solid var(--line2);background:var(--field);color:var(--muted);
-  font-size:17px;font-weight:600;line-height:1;padding:0 0 2px;
-  transition:background .12s,color .12s,border-color .12s,transform .1s;
+.num-stepper{
+  display:flex;align-items:stretch;gap:2px;min-width:0;padding:3px;
+  border:1px solid var(--line2);border-radius:12px;background:var(--field);
+  transition:border-color .14s,box-shadow .14s,background .14s;
 }
-.num-step:hover{background:var(--field-hover);color:var(--ink);border-color:var(--accent-border)}
-.num-step:active{transform:scale(.9)}
+.num-stepper:hover{background:var(--field-hover)}
+.num-stepper:focus-within{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
+.num-stepper input[type=number]{
+  flex:1;min-width:2ch;width:auto;height:32px;padding:0 8px;border:0;border-radius:8px;
+  background:transparent;box-shadow:none;text-align:center;font-variant-numeric:tabular-nums;
+  font-size:13.5px;font-weight:600;letter-spacing:.01em;color:var(--ink);cursor:text;
+}
+.num-stepper input[type=number]:focus,.num-stepper input[type=number]:hover{
+  border:0;box-shadow:none;background:transparent;
+}
+.num-step{
+  width:36px;height:32px;flex:none;display:grid;place-items:center;border-radius:8px;
+  border:0;background:transparent;color:var(--muted);
+  font-size:18px;font-weight:600;line-height:1;padding:0 0 2px;cursor:pointer;
+  transition:background .12s,color .12s,transform .1s;
+}
+.num-step:hover{background:rgba(var(--accent-rgb),.16);color:var(--accent)}
+.num-step:active{transform:scale(.88)}
+.num-step:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* ============================== switch portal / view transitions ============================== */
 .switch-veil{
@@ -2209,7 +2223,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.0.13</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.0.14</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>

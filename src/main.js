@@ -21,13 +21,18 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.0.13';
-const APP_VERSION = 14;
+const APP_VERSION_NAME = '2.0.14';
+const APP_VERSION = 15;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const INSTALL_COMMAND = 'irm https://raw.githubusercontent.com/' + GITHUB_OWNER + '/' + GITHUB_REPO + '/main/install.ps1 | iex';
-const NO_SHELL = process.argv.includes('--no-shell');
+// Terminal mode: `Claude Auto Switcher.exe --tui` serves the same UI in the console
+// (started by cas.exe, which owns the console). `--tui-server` boots the local
+// server without opening the app window, used when cas.exe finds no running app.
+const TUI_MODE = process.argv.includes('--tui');
+const SERVE_ONLY = process.argv.includes('--tui-server');
+const NO_SHELL = process.argv.includes('--no-shell') || TUI_MODE || SERVE_ONLY;
 
 store.ensureDirs();
 
@@ -450,7 +455,11 @@ function log(msg, level = 'info') {
   const entry = { t: new Date().toISOString(), level, msg };
   runtime.logs.push(entry);
   if (runtime.logs.length > 80) runtime.logs.shift();
-  try { console.log(`[${new Date().toLocaleTimeString()}] ${msg}`); } catch { /* no console in GUI exe */ }
+  // In terminal mode the console belongs to the TUI (or to cas.exe): writing
+  // log lines to stdout would scribble over the interface.
+  if (!TUI_MODE && !SERVE_ONLY) {
+    try { console.log(`[${new Date().toLocaleTimeString()}] ${msg}`); } catch { /* no console in GUI exe */ }
+  }
 }
 
 function findAccount(id) {
@@ -1957,7 +1966,9 @@ async function handleApi(req, res, url) {
   }
 
   if (method === 'POST' && url.pathname === '/api/shell/open') {
-    if (!NO_SHELL) openShell();
+    // Explicit request (the terminal's /app command): open even when the server
+    // was started headless by cas. Startup still respects NO_SHELL.
+    openShell();
     return sendJson(res, 200, { ok: true });
   }
 
@@ -2679,6 +2690,15 @@ function showMessage(text, title = 'Claude Auto Switcher') {
 }
 
 async function main() {
+  // One-shot terminal runs (--help, --version, --snapshot, and a piped --demo
+  // that only prints a frame) must never boot the server: answer and exit.
+  const tuiArgs = process.argv.slice(2);
+  const tuiConsole = process.env.CAS_TUI === '1' || (!!process.stdout.isTTY && !!process.stdin.isTTY && typeof process.stdout.columns === 'number');
+  const oneShotTui = TUI_MODE && (tuiArgs.some((a) => a === '--help' || a === '-h' || a === '--version' || a === '-V' || a === '--snapshot') || (tuiArgs.includes('--demo') && !tuiConsole));
+  if (oneShotTui) {
+    const code = startTui();
+    process.exit(typeof code === 'number' ? code : 0);
+  }
   // Already running? Just bring the app window back.
   try {
     const r = await fetch(`http://127.0.0.1:${APP_PORT}/api/ping`, { signal: AbortSignal.timeout(1000) });
@@ -2691,7 +2711,10 @@ async function main() {
       const remoteNum = Number(j.v) || 0;
       const sameOrNewer = remoteName ? compareVersions(remoteName, APP_VERSION_NAME) >= 0 : remoteNum >= APP_VERSION;
       if (sameOrNewer) {
-        try { await fetch(`http://127.0.0.1:${APP_PORT}/api/shell/open`, { method: 'POST', signal: AbortSignal.timeout(5000) }); } catch { /* ignore */ }
+        if (TUI_MODE) startTui();
+        else if (!SERVE_ONLY) {
+          try { await fetch(`http://127.0.0.1:${APP_PORT}/api/shell/open`, { method: 'POST', signal: AbortSignal.timeout(5000) }); } catch { /* ignore */ }
+        }
         return;
       }
       // An OLDER build of this app (old dashboard, no app window) is holding the port.
@@ -2712,7 +2735,7 @@ async function main() {
   } catch { /* not running */ }
 
   server.on('error', (e) => {
-    try { console.error('Server error:', e.message); } catch { /* no console in GUI exe */ }
+    if (!TUI_MODE && !SERVE_ONLY) { try { console.error('Server error:', e.message); } catch { /* no console in GUI exe */ } }
     if (e && e.code === 'EADDRINUSE') {
       showMessage(`Port ${APP_PORT} is already in use by another program.\nClose whatever is using it, or set the SWITCHER_PORT environment variable, then start Claude Auto Switcher again.`, 'Claude Auto Switcher');
     } else {
@@ -2720,10 +2743,26 @@ async function main() {
     }
     process.exit(1);
   });
-  server.listen(APP_PORT, '127.0.0.1', async () => {
+  server.listen(APP_PORT, '127.0.0.1', () => {
     if (!NO_SHELL) openShell();
-    await bootstrap();
+    // Paint the terminal interface as soon as the port is live; the account
+    // checks in bootstrap() finish in the background and stream in over SSE.
+    if (TUI_MODE) startTui();
+    bootstrap().catch((e) => log('Startup check failed: ' + (e && e.message ? e.message : e), 'error'));
   });
+}
+
+/** Hand the console over to the bundled terminal interface (src/tui.js). */
+function startTui() {
+  try {
+    const tui = require('./tui');
+    const argv = process.argv.slice(1).filter((a) => a !== '--tui' && a !== '--tui-server' && !/\.(exe|js|cjs)$/i.test(a));
+    return tui.main(argv);
+  } catch (e) {
+    try { console.error('cas: ' + (e && e.stack ? e.stack : e)); } catch { /* ignore */ }
+    process.exit(1);
+    return 1;
+  }
 }
 
 main();

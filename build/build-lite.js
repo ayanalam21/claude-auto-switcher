@@ -11,10 +11,11 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { signExe } = require('./sign');
+const { buildCas } = require('./cas');
 
 const root = path.join(__dirname, '..');
 const buildDir = __dirname;
-// Single source of truth for the release version.
+// Single source of truth for the release version (lite build).
 const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const outDir = process.env.BUILD_OUT_DIR ? path.resolve(process.env.BUILD_OUT_DIR) : path.join(root, 'dist', 'lite');
 const downloadsDir = process.env.DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
@@ -73,6 +74,10 @@ async function main() {
   console.log('Built ->', exePath, (fs.statSync(exePath).size / 1024).toFixed(1) + ' KB');
   signExe(exePath);
 
+  // 3b. Terminal launcher (cas.exe).
+  const casPath = path.join(outDir, 'cas.exe');
+  buildCas(casPath);
+
   // 4. README + zip into Downloads.
   const readmeSrc = path.join(buildDir, 'README-lite.txt');
   const readmeOut = path.join(outDir, 'README.txt');
@@ -80,7 +85,7 @@ async function main() {
   fs.mkdirSync(downloadsDir, { recursive: true });
   const zipPath = path.join(downloadsDir, ZIP_NAME);
   try { if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath); } catch { /* ignore */ }
-  const ps = `Compress-Archive -Path '${exePath}','${readmeOut}' -DestinationPath '${zipPath}' -CompressionLevel Optimal -Force`;
+  const ps = `Compress-Archive -Path '${exePath}','${casPath}','${readmeOut}' -DestinationPath '${zipPath}' -CompressionLevel Optimal -Force`;
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'inherit' });
   console.log('Zip   ->', zipPath, (fs.statSync(zipPath).size / 1048576).toFixed(2) + ' MB');
 }

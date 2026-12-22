@@ -1,4 +1,4 @@
-Claude Auto Switcher 2.0.13
+Claude Auto Switcher 2.0.14
 ===========================
 
 Its own chat window for Claude, with several accounts behind it. Each account
@@ -162,6 +162,50 @@ Message box
     saved Chrome profile (cookies, session, cache) and asks you to sign in
     again, without removing the account from the list.
 
+TERMINAL MODE (cas)
+-------------------
+Prefer the keyboard? The installer adds this app's folder to your user PATH, so
+open a NEW PowerShell, Windows Terminal or cmd window and type:
+
+    cas
+
+The full chat runs right in the terminal: sidebar with your chats and accounts,
+markdown replies with streaming, notice banners, a composer with history and a
+command palette. If the app is not already running, cas starts it headlessly
+(no window) so the terminal is the whole app.
+
+Keys
+  Enter              send (Shift+Enter makes a new line)
+  Up / Down          message history
+  Ctrl+P             command palette (fuzzy search every command)
+  Ctrl+O             reopen a past conversation
+  Ctrl+N             new chat
+  Tab                move focus into the sidebar; arrows pick chats/accounts,
+                     Enter opens, Esc returns to the composer
+  PgUp / PgDn        scroll the conversation
+  Esc                stop the reply in progress / close a popup
+  Ctrl+C twice       leave the terminal
+
+Commands
+  /new               start a fresh chat
+  /chats, /open <n>  list past chats and reopen one
+  /accounts          list accounts with status
+  /add <label>       add an account and open its sign-in window
+  /use <name>        switch the active account
+  /login <name>      open the sign-in window for an account
+  /reset <name>      clear an account's usage-limit flag
+  /auto on|off       toggle automatic switching
+  /stop              stop the current reply
+  /app               open the normal desktop window
+  /help              all commands and shortcuts
+
+More ways to run it
+  cas --plain        line mode: read commands and messages from stdin and
+                     print replies as plain text (for pipes and scripts)
+  cas --demo         try the interface offline with sample data
+  cas --port <n>     talk to a local app on another port
+  cas --help         every option
+
 REQUIREMENTS
 ------------
 - Windows 10 or 11, 64-bit. Nothing else to install - the runtime is baked in.
@@ -200,7 +244,8 @@ GOOD TO KNOW
   Interrupted downloads retry and resume where they left off, the running app
   stays open until the new build is downloaded and unpacked, and the download
   is checked against the release's SHA-256 checksum when one is published.
-  It installs to %LOCALAPPDATA%\ClaudeSwitcher\app, opens the app, and leaves a
+  It installs to %LOCALAPPDATA%\ClaudeSwitcher\app (with cas.exe and that folder
+  added to your PATH for the terminal mode), opens the app, and leaves a
   ready-to-open Claude Auto Switcher.exe in your Downloads folder so you can
   double-click it again any time from File Explorer.
 - The app reuses accounts and profiles from the old Claude Switcher if present.

@@ -3,6 +3,7 @@
 A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own chat client.
 
 - **Custom chat window.** The app opens its own chromeless window (a Chrome `--app` window pointed at the local server) with a conversation view, message box, account sidebar and settings. You never chat on claude.ai directly.
+- **Terminal interface (`cas`).** Full-screen chat right in Windows Terminal, PowerShell or cmd: sidebar with chats and accounts, markdown replies with streaming, notice banners, a composer with history, `Ctrl+P` command palette, `Ctrl+O` chat picker, `Tab` sidebar focus and `Esc` to stop/close. `cas` starts the local server headlessly if it is not already running, so the terminal is the whole app; the desktop window is untouched. `cas --plain` is line mode for pipes and scripts (`/use`, `/new`, `/chats`, `/open`, `/auto`, `/app`), `cas --demo` runs offline with sample data. Installed to `%LOCALAPPDATA%\ClaudeSwitcher\app\cas.exe` and added to your user PATH by the installer.
 - **One isolated Chrome profile per account.** Each account runs in a background (headless) Chrome process with its own profile, so sessions never mix. The same data folder as the old switcher is reused (`%LOCALAPPDATA%\ClaudeSwitcher`), so existing signed-in profiles are picked up.
 - **Claude email OR Google accounts.** Add an account, pick its type, and a normal Chrome window opens at claude.ai for the one-time sign-in (`Continue with Google` works because it is real, non-automated Chrome). It closes itself once signed in.
 - **Auto-switch on usage limit.** The active account's background page is checked every few seconds for usage-limit messages and expired logins. When one appears, the app marks that account as out of usage with its reset time (or a fallback cooldown), moves to the next usable account round-robin, opens a fresh chat there, and sends the conversation transcript plus the pending message as a handoff prompt. The reply streams back into the app's chat window.
@@ -28,7 +29,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude-Auto-Switcher-2.0.13-win-x64.zip` (about 37 MB) - it contains the exe + a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude-Auto-Switcher-2.0.14-win-x64.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -47,6 +48,7 @@ node test\switch-check.js
 node test\ui-check.js
 node test\motion-check.js
 node test\installer-check.js
+node test\tui-check.js
 ```
 
 ## How the pieces work
@@ -59,8 +61,10 @@ node test\installer-check.js
 | `src/handoff.js` | Reset-time parsing and the handoff prompt builder (transcript + pending request). |
 | `src/store.js` | Accounts/settings persistence in the old switcher's data folder and `accounts.json` format. |
 | `src/ui.html` | The chat client UI: sidebar accounts, conversation thread, composer, activity drawer, add/edit account and settings modals. All controls (dropdowns, sliders, switches, steppers, confirm dialog, tooltips) are custom-drawn. Embedded into the exe at build time. |
-| `build/build.js` | esbuild bundle → Node single-executable blob → rcedit icon/version → postject inject → PE subsystem set to Windows GUI (no console window) → optional code signing → release zip. |
-| `build/build-lite.js` | Tiny launcher (downloads the Node runtime on first run) → optional code signing → lite zip. |
+| `src/tui.js` | The terminal interface: manual 24-bit colour renderer, full-screen TUI, line mode (`--plain`), demo mode, and snapshot/CLI mode. Plain Node, no dependencies, bundled into the app exe. |
+| `build/cas-launcher.cs` / `build/cas.js` | Small C# console launcher (`cas.exe`) that owns the console, forwards keys and resize events (OSC 9999), and runs the app with `--tui`. The app attaches to a copy already serving or boots its server in-process, so the server lives and dies with the terminal. |
+| `build/build.js` | esbuild bundle → Node single-executable blob → rcedit icon/version → postject inject → PE subsystem set to Windows GUI (no console window) → compile `cas.exe` → optional code signing → release zip. |
+| `build/build-lite.js` | Tiny launcher (downloads the Node runtime on first run) → compile `cas.exe` → optional code signing → lite zip. |
 | `build/sign.js` | Optional code signing hook (`CAS_SIGN_PFX` + `CAS_SIGN_PFX_PASSWORD` with signtool, or `CAS_SIGN_CMD` for Azure Trusted Signing / any provider). Skips with a note when nothing is configured. |
 | `build/make-icon.js` | Generates `build/icon.ico` (orange tile, two arrows). |
 | `test/mock-test.js` | Offline smoke test against a fake Claude page in headless Chrome (send via Enter and via Send button, reply streaming, DOM scrape, limit detect + reset parsing, ready, login detect). |
@@ -78,8 +82,9 @@ node test\installer-check.js
 ## Data & environment
 
 - Data folder: `%LOCALAPPDATA%\ClaudeSwitcher` (override with `SWITCHER_DATA_DIR`). Contains `accounts.json`, `switcher-config.json`, `conversation.json`, `profiles\<accountId>\`, `app-shell\`.
-- Port: `8787` (override with `SWITCHER_PORT`).
-- Flags: `--no-shell` (don't open the app window), `--no-open` is no longer used.
+- Port: `8787` (override with `SWITCHER_PORT`; `cas --port <n>` works too).
+- Flags: `--no-shell` (don't open the app window), `--tui` (serve and run the terminal interface in this console, started by `cas.exe`), `--tui-server` (headless server only, started by `cas.exe` when no copy is running). `--no-open` is no longer used.
+- Terminal: run `cas` in a new PowerShell/Windows Terminal window after installing, or `node src\tui.js` from source. `cas --help` lists the options, `cas --demo` shows sample data offline, `cas --plain` is the line-based mode for pipes/scripts.
 - The exe is unsigned unless you configure the signing hook (`CAS_SIGN_PFX` + `CAS_SIGN_PFX_PASSWORD`, or `CAS_SIGN_CMD`), so SmartScreen may warn on other PCs — "More info → Run anyway". The release workflow signs automatically when the matching repository secrets/variables are set (see `GITHUB-RELEASE.md`).
 - Account rotation to dodge usage limits is your call — Anthropic's terms may treat multi-account rotation as abuse, so consider yourself warned about bans.
 
@@ -89,7 +94,7 @@ node test\installer-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Auto Switcher.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.13-win-x64.zip`.
+Outputs `dist\Claude Auto Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.14-win-x64.zip`.
 
 Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 
@@ -102,6 +107,7 @@ node test\switch-check.js
 node test\ui-check.js
 node test\motion-check.js
 node test\installer-check.js
+node test\tui-check.js
 ```
 
 Notes:

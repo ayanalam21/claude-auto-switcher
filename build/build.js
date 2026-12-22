@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { signExe } = require('./sign');
+const { buildCas } = require('./cas');
 
 const root = path.join(__dirname, '..');
 const buildDir = __dirname;
@@ -110,7 +111,12 @@ async function main() {
 
   console.log('Built ->', exePath, (fs.statSync(exePath).size / 1048576).toFixed(1) + ' MB');
 
-  // 6. Release folder contents: copy README next to the exe and zip both.
+  // 5. Terminal launcher: `cas` (cas.exe sits next to the app and hands the
+  //    console over to `Claude Auto Switcher.exe --tui`).
+  const casPath = path.join(outDir, 'cas.exe');
+  buildCas(casPath);
+
+  // 6. Release folder contents: copy README + cas.exe next to the exe and zip.
   //    The zip is written to Downloads; the exe stays in dist/.
   const readmeSrc = path.join(buildDir, 'README.txt');
   const readmeOut = path.join(outDir, 'README.txt');
@@ -118,11 +124,12 @@ async function main() {
   fs.mkdirSync(downloadsDir, { recursive: true });
   const zipPath = path.join(downloadsDir, ZIP_NAME);
   try { if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath); } catch { /* ignore */ }
-  // Copy both release files to a scratch folder before zipping: a freshly built exe can be
+  // Copy release files to a scratch folder before zipping: a freshly built exe can be
   // locked briefly by antivirus / indexing, which makes Compress-Archive fail mid-read.
   const stage = path.join(os.tmpdir(), 'cas-release-stage-' + Date.now());
   fs.mkdirSync(stage, { recursive: true });
   const stagedExe = path.join(stage, EXE_NAME);
+  const stagedCas = path.join(stage, 'cas.exe');
   const stagedReadme = path.join(stage, 'README.txt');
   let copied = false;
   for (let i = 0; i < 6 && !copied; i++) {
@@ -134,8 +141,9 @@ async function main() {
     }
   }
   if (!copied) throw new Error('Could not read the built exe for zipping (it stayed locked).');
+  fs.copyFileSync(casPath, stagedCas);
   fs.copyFileSync(readmeOut, stagedReadme);
-  const ps = `Compress-Archive -Path '${stagedExe}','${stagedReadme}' -DestinationPath '${zipPath}' -CompressionLevel Optimal -Force`;
+  const ps = `Compress-Archive -Path '${stagedExe}','${stagedCas}','${stagedReadme}' -DestinationPath '${zipPath}' -CompressionLevel Optimal -Force`;
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'inherit' });
   fs.rmSync(stage, { recursive: true, force: true });
   console.log('Zip   ->', zipPath, (fs.statSync(zipPath).size / 1048576).toFixed(1) + ' MB');

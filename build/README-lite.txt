@@ -1,15 +1,19 @@
-Claude Auto Switcher 2.0 - Lite
-================================
+Claude Auto Switcher 2.0.14 - Lite
+==================================
 
 This is the tiny version meant for sharing with friends (it fits in a Discord
 upload). It is the same app as the full .exe, just packaged small:
 
   - Claude Auto Switcher.exe   a small launcher with the app inside
+  - cas.exe                    the terminal interface: run `cas` from a
+                               PowerShell / Windows Terminal window in this
+                               folder for the full chat in the console
   - On the FIRST run it downloads the Node.js runtime once (about 30 MB) into
     %LOCALAPPDATA%\ClaudeSwitcher\runtime, then starts the app. Needs internet
     for that first run only (you need internet for Claude anyway).
   - Everything else is identical: same chat window, same accounts, same data
-    folder as the full version (%LOCALAPPDATA%\ClaudeSwitcher).
+    folder as the full version (%LOCALAPPDATA%\ClaudeSwitcher). Terminal mode
+    works the same: cas, cas --plain, cas --demo, cas --help.
 
 WHAT IT DOES
 ------------
