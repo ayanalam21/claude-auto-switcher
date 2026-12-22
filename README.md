@@ -1,5 +1,15 @@
 # Claude Switcher
 
+## Install
+
+Open PowerShell and run:
+
+```powershell
+irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
+```
+
+That downloads the latest release, installs Claude Switcher, and opens it.
+
 A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own chat client.
 
 - **Custom chat window.** The app opens its own chromeless window (a Chrome `--app` window pointed at the local server) with a conversation view, message box, account sidebar and settings. You never chat on claude.ai directly.
