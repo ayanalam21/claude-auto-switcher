@@ -17,6 +17,15 @@ const THEMES_DIR = path.join(DATA_DIR, 'themes');
 // liminal rooms kept for anyone who picked one; color = custom colour; image =
 // own background.
 const THEME_PRESETS = ['white', 'glass', 'claude', 'paper', 'slate', 'moss', 'rose', 'hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs', 'color', 'image'];
+// Mirror the option lists in ui.html (#modelSelect / #effortSelect); these are
+// the model names Claude's own picker shows, so applyPreferences can match them.
+const MODEL_CHOICES = [
+  'default',
+  'Sonnet 5.6', 'Fable 5.2', 'Opus 5.6', 'Haiku 5.5',
+  'Fable 5.1', 'Fable 5', 'Opus 5.5', 'Opus 5', 'Opus 4.8', 'Opus 4.7',
+  'Opus 4.6', 'Opus 4.3', 'Opus 3', 'Sonnet 5.5', 'Sonnet 5',
+];
+const EFFORT_CHOICES = ['default', 'Low', 'Medium', 'High', 'Extra', 'Max'];
 const DEFAULT_THEME_COLOR = '#ffffff';
 const THEME_VERSION = 5;
 // Accent colours that belonged to the old room presets (or the old Claude
@@ -101,13 +110,24 @@ function ensureDirs() {
 }
 
 function readJson(file, fallback) {
+  let txt;
   try {
-    const txt = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-    return JSON.parse(txt);
+    txt = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
   } catch {
     return fallback;
   }
+  try {
+    return JSON.parse(txt);
+  } catch {
+    // Keep the damaged file beside the original so a later save of defaults
+    // never wipes whatever was still readable in it.
+    try { fs.copyFileSync(file, file + '.corrupt-' + Date.now()); } catch { /* ignore */ }
+    return fallback;
+  }
 }
+
+const TRANSIENT_FS = /^E(PERM|BUSY|ACCES|EXIST)$/i;
+const sleepSync = (ms) => { const until = Date.now() + ms; while (Date.now() < until) { /* synchronous callers */ } };
 
 function writeJsonAtomic(file, data, compact) {
   ensureDirs();
@@ -117,9 +137,24 @@ function writeJsonAtomic(file, data, compact) {
   for (let i = 0; i < 6; i++) {
     try { fs.renameSync(tmp, file); return; } catch (e) {
       lastErr = e;
-      if (!/^E(PERM|BUSY|ACCES)$/i.test(e.code || '')) break;
-      const until = Date.now() + 40 * (i + 1);
-      while (Date.now() < until) { /* brief spin; callers are synchronous */ }
+      if (!TRANSIENT_FS.test(e.code || '')) break;
+      sleepSync(40 * (i + 1));
+    }
+  }
+  // Windows can keep the destination locked past the retry window (indexer,
+  // antivirus). Swap the old file aside, put the new one in place, and restore
+  // the old one if the swap fails — never leave the destination half-written.
+  if (TRANSIENT_FS.test((lastErr && lastErr.code) || '')) {
+    const bak = file + '.' + process.pid + '.bak';
+    let moved = false;
+    try {
+      try { fs.renameSync(file, bak); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+      fs.renameSync(tmp, file);
+      if (moved) { try { fs.unlinkSync(bak); } catch { /* ignore */ } }
+      return;
+    } catch (e) {
+      lastErr = e;
+      if (moved) { try { fs.renameSync(bak, file); } catch { /* ignore */ } }
     }
   }
   try { fs.unlinkSync(tmp); } catch { /* ignore */ }
@@ -139,7 +174,7 @@ function normalizeAccount(raw) {
     Status: ['ready', 'limited', 'expired', 'login', 'unknown'].includes(a.Status) ? a.Status : 'unknown',
     LimitedUntil: a.LimitedUntil || null,
     LastLimitDetail: a.LastLimitDetail || '',
-    Port: typeof a.Port === 'number' ? a.Port : null,
+    Port: Number.isInteger(a.Port) && a.Port >= 1 && a.Port <= 65535 ? a.Port : null,
   };
 }
 
@@ -158,7 +193,25 @@ function loadAccounts() {
     try { fs.copyFileSync(ACCOUNTS_FILE, ACCOUNTS_FILE + '.corrupt-' + Date.now()); } catch { /* ignore */ }
     throw new Error('accounts.json is not valid JSON; a backup was kept beside it.');
   }
-  const list = Array.isArray(raw) ? raw.map(normalizeAccount) : [];
+  if (!Array.isArray(raw)) {
+    // Valid JSON but not an account list: keep a copy and refuse to treat it
+    // as "no accounts", which would let the next save overwrite it.
+    try { fs.copyFileSync(ACCOUNTS_FILE, ACCOUNTS_FILE + '.corrupt-' + Date.now()); } catch { /* ignore */ }
+    throw new Error('accounts.json does not contain an account list; a backup was kept beside it.');
+  }
+  // Preserve unknown per-account fields (forward compatibility) while
+  // normalising the ones this version reads.
+  const seen = new Set();
+  const list = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const a = { ...entry, ...normalizeAccount(entry) };
+    // Duplicate Ids would share one browser profile; keep the first, mint a new
+    // Id for later duplicates so both accounts stay independently usable.
+    while (seen.has(a.Id.toLowerCase())) a.Id = crypto.randomBytes(16).toString('hex');
+    seen.add(a.Id.toLowerCase());
+    list.push(a);
+  }
   return list;
 }
 
@@ -168,7 +221,9 @@ function saveAccounts(accounts) {
 
 function normalizeSettings(raw) {
   const base = readJson(SETTINGS_FILE, {});
-  const s = { ...DEFAULT_SETTINGS, ...(base && typeof base === 'object' ? base : {}), ...(raw && typeof raw === 'object' ? raw : {}) };
+  const baseObj = base && typeof base === 'object' && !Array.isArray(base) ? base : {};
+  const rawObj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const s = { ...DEFAULT_SETTINGS, ...baseObj, ...rawObj };
   // One-time migrations. Version 4 made the clean white theme the default and
   // moved anyone still on the old built-in Claude/sunset default over to it.
   // Version 5 goes further: legacy room presets (deadmall, overcast, hall,
@@ -181,7 +236,7 @@ function normalizeSettings(raw) {
   // version yet and must never have the user's first picked accent reset.
   const storedVersion = base && typeof base === 'object' && base.themeVersion !== undefined
     ? Number(base.themeVersion) || 0
-    : THEME_VERSION;
+    : 0;
   if (storedVersion < THEME_VERSION) {
     const legacyRooms = ['hall', 'pool', 'carpet', 'parking', 'overcast', 'backrooms', 'deadmall', 'motel', 'vhs'];
     const accentKey = String(s.themeAccent || '').toLowerCase();
@@ -239,13 +294,21 @@ function normalizeSettings(raw) {
   s.handoffPrompt = cleanText(s.handoffPrompt, DEFAULT_SETTINGS.handoffPrompt, 60000);
   s.requestPendingPrompt = cleanText(s.requestPendingPrompt, DEFAULT_SETTINGS.requestPendingPrompt, 20000);
   s.requestNonePrompt = cleanText(s.requestNonePrompt, DEFAULT_SETTINGS.requestNonePrompt, 8000);
-  s.modelPreference = ['default', 'Sonnet', 'Opus', 'Haiku', 'Fable'].includes(s.modelPreference) ? s.modelPreference : 'default';
-  s.effortPreference = ['default', 'Low', 'Medium', 'High', 'Max'].includes(s.effortPreference) ? s.effortPreference : 'default';
+  // Legacy bare family names from 2.1.0 are upgraded to the current model.
+  const legacyModel = { Sonnet: 'Sonnet 5.6', Opus: 'Opus 5.6', Haiku: 'Haiku 5.5', Fable: 'Fable 5.2' };
+  if (legacyModel[s.modelPreference]) s.modelPreference = legacyModel[s.modelPreference];
+  s.modelPreference = MODEL_CHOICES.includes(s.modelPreference) ? s.modelPreference : 'default';
+  s.effortPreference = EFFORT_CHOICES.includes(s.effortPreference) ? s.effortPreference : 'default';
   s.downloadDir = typeof s.downloadDir === 'string' ? s.downloadDir.replace(/[\x00-\x1f]/g, '').trim().slice(0, 400) : '';
   s.themeVersion = THEME_VERSION;
-  s.checkIntervalMs = Math.max(1000, Math.min(30000, Number(s.checkIntervalMs) || DEFAULT_SETTINGS.checkIntervalMs));
-  s.cooldownMinutes = Math.max(1, Math.min(10080, Number(s.cooldownMinutes) || DEFAULT_SETTINGS.cooldownMinutes));
-  s.handoffChars = Math.max(2000, Math.min(200000, Number(s.handoffChars) || DEFAULT_SETTINGS.handoffChars));
+  const clampNum = (v, min, max, dflt) => {
+    if (v === undefined || v === null || v === '') return dflt;
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : dflt;
+  };
+  s.checkIntervalMs = clampNum(s.checkIntervalMs, 1000, 30000, DEFAULT_SETTINGS.checkIntervalMs);
+  s.cooldownMinutes = clampNum(s.cooldownMinutes, 1, 10080, DEFAULT_SETTINGS.cooldownMinutes);
+  s.handoffChars = clampNum(s.handoffChars, 2000, 200000, DEFAULT_SETTINGS.handoffChars);
   s.autoSwitch = asBool(s.autoSwitch, DEFAULT_SETTINGS.autoSwitch);
   s.switchOnExpired = asBool(s.switchOnExpired, DEFAULT_SETTINGS.switchOnExpired);
   s.doneSound = ['voice', 'chime', 'off'].includes(s.doneSound) ? s.doneSound : 'voice';

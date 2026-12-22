@@ -18,8 +18,8 @@ const http = require('http');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 // Kept in step with package.json by test/tui-check.js.
-const TUI_VERSION = '2.1.0';
-const TUI_VERSION_NUM = 17;
+const TUI_VERSION = '2.2.0';
+const TUI_VERSION_NUM = 18;
 // Braille dots look best in Windows Terminal and most modern terminals; set
 // CAS_ASCII=1 (or --ascii-spinner) for the classic | / - \ fallback.
 const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -1182,7 +1182,11 @@ function layoutMetrics(state, ui, cols, rows, ctx) {
   const bannerH = banner ? 3 : 0;
   const compInnerW = chatW - 4;
   const compLines = buildComposerContent(state, ui, compInnerW, ctx).length;
-  const composerH = compLines + 2;
+  // Never let the composer push the conversation (or itself) off screen on a
+  // short terminal: leave 3 rows for the header, the status row and a minimum
+  // chat pane.
+  const maxComposerH = Math.max(3, rows - 7 - bannerH);
+  const composerH = Math.min(compLines + 2, maxComposerH);
   const chatH = Math.max(3, rows - 3 - bannerH - composerH - 1);
   return {
     sideGap, sideW, chatX, chatW, banner, bannerH, compInnerW, compLines, composerH, chatH,
@@ -1265,7 +1269,11 @@ function renderFrame(state, ui, cols, rows, ctx) {
   overlayBlock(grid, chatX, chatY, chatBox);
 
   // composer
-  const compContent = buildComposerContent(state, ui, M.compInnerW, ctx);
+  let compContent = buildComposerContent(state, ui, M.compInnerW, ctx);
+  if (compContent.length > composerH - 2) {
+    // Trimmed for a short terminal: keep the top input lines and the toolbar row.
+    compContent = [...compContent.slice(0, Math.max(0, composerH - 3)), compContent[compContent.length - 1]];
+  }
   const compBox = boxRows(chatW, composerH, { bg: P.raised, border: P.border, focused: ui.focus === 'composer' && !ui.overlay }, compContent);
   overlayBlock(grid, chatX, compY, compBox);
 
@@ -1315,6 +1323,7 @@ function api(port, method, pathname, body, timeoutMs) {
       let buf = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { buf += c; });
+      res.on('error', reject);
       res.on('end', () => {
         let data = null;
         try { data = buf ? JSON.parse(buf) : null; } catch { data = null; }
@@ -1332,22 +1341,41 @@ function tuiClientId() { return 'tui-' + Date.now().toString(36) + '-' + Math.ra
 
 /** Subscribe to /api/events. Returns { close() }. Reconnects on its own. */
 function subscribeEvents(port, onState, onStatus) {
-  let closed = false, req = null, buf = '', retryTimer = null, retryDelay = 600;
+  let closed = false, req = null, buf = '', retryTimer = null, retryDelay = 600, idleTimer = null;
+  const IDLE_MS = 75000; // server pings every 15s; three missed means a dead socket
+  const clearIdle = () => { if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; } };
   const schedule = () => {
+    clearIdle();
     if (closed) return;
     onStatus && onStatus('connecting');
     if (retryTimer) return;
     retryTimer = setTimeout(() => { retryTimer = null; connect(); }, retryDelay);
     retryDelay = Math.min(4000, Math.round(retryDelay * 1.6));
   };
+  const armIdle = () => {
+    clearIdle();
+    if (closed) return;
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      // A half-open TCP connection never fires 'close' or 'error'; destroy it so
+      // the normal reconnect path runs and the TUI does not freeze on stale data.
+      try { if (res) res.destroy(); } catch { /* ignore */ }
+      try { if (req) req.destroy(); } catch { /* ignore */ }
+      schedule();
+    }, IDLE_MS);
+  };
+  let res = null;
   const connect = () => {
     if (closed) return;
     req = http.request({ host: '127.0.0.1', port, path: '/api/events', method: 'GET', headers: { Accept: 'text/event-stream', Origin: 'http://127.0.0.1:' + port } }, (r) => {
       if (r.statusCode !== 200) { r.resume(); schedule(); return; }
+      res = r;
       buf = ''; retryDelay = 600;
+      armIdle();
       r.setEncoding('utf8');
       onStatus && onStatus('on');
       r.on('data', (chunk) => {
+        armIdle();
         buf += chunk;
         let idx;
         while ((idx = buf.indexOf('\n\n')) >= 0) {
@@ -1363,7 +1391,7 @@ function subscribeEvents(port, onState, onStatus) {
     req.end();
   };
   connect();
-  return { close() { closed = true; if (retryTimer) clearTimeout(retryTimer); try { req && req.destroy(); } catch { /* ignore */ } } };
+  return { close() { closed = true; clearIdle(); if (retryTimer) clearTimeout(retryTimer); try { req && req.destroy(); } catch { /* ignore */ } } };
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -1503,6 +1531,9 @@ async function runPlain(port, opts) {
     });
   });
   await new Promise((resolve) => rl.on('close', resolve));
+  // Piped input closes the stream before queued commands finish; let them run
+  // to completion before closing the SSE connection.
+  try { await queue; } catch { /* already reported */ }
   closed = true; sub.close(); void closed; void lastInputAt;
   plainSink = prevSink;
 }
@@ -1549,7 +1580,14 @@ async function runPlainCommand(text, port, state) {
       return printPlain('Added ' + name + ' — finish signing in in the browser window that just opened.');
     }
     case '/auto': {
-      const on = !/^(off|0|false|no)$/i.test(arg || 'on');
+      const a = String(arg || '').trim().toLowerCase();
+      if (a && !/^(on|off|0|1|true|false|yes|no|toggle)$/.test(a)) throw new Error('Usage: /auto [on|off]');
+      let on;
+      if (!a || a === 'toggle') {
+        let cur = false;
+        try { const st = await api(port, 'GET', '/api/state'); cur = !!(st && st.settings && st.settings.autoSwitch); } catch { /* default off */ }
+        on = !cur;
+      } else on = /^(on|1|true|yes)$/.test(a);
       await api(port, 'POST', '/api/settings', { autoSwitch: on });
       return printPlain('Auto-switch ' + (on ? 'on' : 'off') + '.');
     }
@@ -1613,7 +1651,18 @@ class TuiApp {
 
   /* ── state intake ─────────────────────────────────────────────────────── */
   onState(next) {
-    if (!next || typeof next !== 'object') return;
+    if (!next || typeof next !== 'object' || Array.isArray(next)) return;
+    // Normalise missing collections/settings so a partial or older state frame
+    // never crashes rendering on `state.settings.autoSwitch` or `.map` calls.
+    const base = (this.demo ? demoState(Date.now()) : {});
+    next = {
+      ...base,
+      ...next,
+      settings: { ...(base.settings || {}), ...(next.settings && typeof next.settings === 'object' && !Array.isArray(next.settings) ? next.settings : {}) },
+      accounts: Array.isArray(next.accounts) ? next.accounts : (base.accounts || []),
+      chatHistory: Array.isArray(next.chatHistory) ? next.chatHistory : (base.chatHistory || []),
+      conversation: Array.isArray(next.conversation) ? next.conversation : (base.conversation || []),
+    };
     const prev = this.state;
     const first = !this.sawState;
     this.sawState = true;
@@ -1696,9 +1745,13 @@ class TuiApp {
   /* ── lifecycle ────────────────────────────────────────────────────────── */
   async start() {
     if (!this.demo) {
-      this.sub = subscribeEvents(this.port, (s) => this.onState(s), (st) => this.setConn(st));
-      try { this.onState(await api(this.port, 'GET', '/api/state', undefined, 4000)); }
-      catch (e) { this.ui.conn = 'connecting'; this.toast('Waiting for Claude Switcher on port ' + this.port + '…', 'info'); }
+      let gotLive = false;
+      this.sub = subscribeEvents(this.port, (s) => { gotLive = true; this.onState(s); }, (st) => this.setConn(st));
+      try {
+        const snap = await api(this.port, 'GET', '/api/state', undefined, 4000);
+        // An SSE frame may already be newer than this snapshot; never overwrite it.
+        if (!gotLive) this.onState(snap);
+      } catch (e) { if (!gotLive) { this.ui.conn = 'connecting'; this.toast('Waiting for Claude Switcher on port ' + this.port + '…', 'info'); } }
     } else if (!this.state) {
       // Demo mode drives the real key handlers and actions against sample data.
       this.state = demoState(Date.now());
@@ -1819,17 +1872,26 @@ class TuiApp {
     // Kitty / CSI-u keyboard protocol: CSI code ; mod u
     if (final === 'u') {
       const parts = p.split(';').map((n) => parseInt(n, 10));
-      const code = parts[0] || 0, mod = (parts[1] || 1) - 1;
+      const rawCode = parts[0], code = Number.isFinite(rawCode) && rawCode > 0 && rawCode <= 0x10ffff ? rawCode : 0;
+      const mod = (Number.isFinite(parts[1]) && parts[1] > 0 ? parts[1] : 1) - 1;
       const shift = !!(mod & 1), alt = !!(mod & 2), ctrl = !!(mod & 4);
       if (code === 13) { this.onKey('', { name: 'enter', shift, alt, ctrl }); return; }
       if (code === 9) { this.onKey('', { name: 'tab', shift }); return; }
       if (code === 27) { this.onKey('', { name: 'escape' }); return; }
       if (code === 127 || code === 8) { this.onKey('', { name: 'backspace', alt, ctrl }); return; }
+      if (code > 0 && code < 32) {
+        // Ctrl+letter arrives as code 1..26; keep the key name ("c", "p", "o"…)
+        // so shortcuts such as Ctrl+C / Ctrl+P match the legacy byte path.
+        const letter = String.fromCharCode(code + 96);
+        this.onKey('', { name: letter, text: '', ctrl: true, alt, shift });
+        return;
+      }
       if (code >= 32) {
         const ch = String.fromCodePoint(code);
         this.onKey(ctrl ? '' : ch, { name: '', text: ch, ctrl, alt, shift });
         return;
       }
+      return;
     }
     const name = final === 'A' ? 'up' : final === 'B' ? 'down' : final === 'C' ? 'right' : final === 'D' ? 'left' :
       final === 'H' ? 'home' : final === 'F' ? 'end' : final === 'Z' ? 'tab' :
@@ -1839,8 +1901,10 @@ class TuiApp {
   }
 
   handleResize(cols, rows) {
-    cols = Math.max(20, cols | 0); rows = Math.max(6, rows | 0);
-    if (cols === this.cols && rows === this.rows) return;
+    if (Number.isFinite(cols)) this.cols = Math.max(20, Math.floor(cols));
+    if (Number.isFinite(rows)) this.rows = Math.max(6, Math.floor(rows));
+    if (this.cols === this._lastCols && this.rows === this._lastRows) return;
+    this._lastCols = this.cols; this._lastRows = this.rows;
     this.cols = cols; this.rows = rows; this.forceClear = true;
     this.renderNow();
   }
@@ -1869,7 +1933,13 @@ class TuiApp {
 
   renderNow() {
     if (this.stopped) return;
-    const frame = renderFrame(this.state || demoState(Date.now()), this.ui, this.cols, this.rows, { now: Date.now(), tick: this.ui.tick });
+    // Before the first real state arrives show an empty live state, never demo
+    // data — fabricated accounts and chats would look real on screen.
+    const state = this.state || {
+      accounts: [], chatHistory: [], conversation: [], settings: { autoSwitch: false, cooldownMinutes: 300 },
+      currentId: null, generating: false, switching: null, resetting: null, notice: null, logs: [],
+    };
+    const frame = renderFrame(state, this.ui, this.cols, this.rows, { now: Date.now(), tick: this.ui.tick });
     if (this.attachStreams) {
       let out = '';
       if (this.forceClear || this.lastAnsi === null || this.lastAnsi.length !== frame.rows.length) {
@@ -2244,10 +2314,13 @@ class TuiApp {
 
   async setAuto(arg) {
     if (this.demo) return;
+    const a = String(arg || '').trim().toLowerCase();
+    // A typo must not silently toggle auto-switch either way.
+    if (a && !/^(on|off|0|1|true|false|yes|no|toggle)$/.test(a)) return this.toast('Usage: /auto [on|off]', 'warn');
     const cur = !!(this.state.settings && this.state.settings.autoSwitch);
-    let on = !cur;
-    if (/^(on|1|true|yes)$/i.test(arg)) on = true;
-    else if (/^(off|0|false|no)$/i.test(arg)) on = false;
+    let on;
+    if (!a || a === 'toggle') on = !cur;
+    else on = /^(on|1|true|yes)$/.test(a);
     try { await api(this.port, 'POST', '/api/settings', { autoSwitch: on }); await this.refresh(); this.toast('Auto-switch ' + (on ? 'on' : 'off') + '.', 'ok'); }
     catch (e) { this.toast(e.message, 'error'); }
   }
@@ -2383,9 +2456,18 @@ function parseArgs(argv) {
     cols: envCols > 0 ? envCols : 108, rows: envRows > 0 ? envRows : 32,
     color: null, state: 'demo', help: false, version: false, port: null, animations: true, bell: true, query: '',
   };
+  const takesValue = new Set(['--snapshot', '--cols', '--rows', '--state', '--port', '--query']);
+  const bad = (msg) => { if (!o.error) o.error = msg; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    const next = () => argv[++i];
+    // A value flag must be followed by a real value: `--port --demo` must not
+    // swallow `--demo`, and a bare `--snapshot` must not silently launch the TUI.
+    const next = () => {
+      const v = argv[i + 1];
+      if (v === undefined || (v.startsWith('-') && v.length > 1)) { bad('Missing value for ' + a); return null; }
+      i++;
+      return v;
+    };
     if (a === '--plain') o.plain = true;
     else if (a === '--demo') o.demo = true;
     else if (a === '--help' || a === '-h' || a === '/?') o.help = true;
@@ -2393,13 +2475,18 @@ function parseArgs(argv) {
     else if (a === '--no-color') o.color = false;
     else if (a === '--no-animations') o.animations = false;
     else if (a === '--no-bell') o.bell = false;
-    else if (a === '--snapshot') o.snapshot = next();
-    else if (a === '--cols') o.cols = parseInt(next(), 10) || o.cols;
-    else if (a === '--rows') o.rows = parseInt(next(), 10) || o.rows;
-    else if (a === '--state') o.state = next() || o.state;
-    else if (a === '--port') o.port = parseInt(next(), 10) || null;
-    else if (a === '--query') o.query = next() || '';
+    else if (takesValue.has(a)) {
+      const v = next();
+      if (v === null) continue;
+      if (a === '--snapshot') o.snapshot = v;
+      else if (a === '--state') o.state = v || o.state;
+      else if (a === '--query') o.query = v;
+      else if (a === '--cols') { const n = parseInt(v, 10); if (n > 0) o.cols = n; else bad('Invalid value for --cols: ' + v); }
+      else if (a === '--rows') { const n = parseInt(v, 10); if (n > 0) o.rows = n; else bad('Invalid value for --rows: ' + v); }
+      else if (a === '--port') { const n = parseInt(v, 10); if (Number.isInteger(n) && n >= 1 && n <= 65535) o.port = n; else bad('Invalid value for --port: ' + v); }
+    }
     else if (a === '--') break;
+    // Unknown arguments are ignored safely (existing behaviour).
   }
   return o;
 }
@@ -2478,6 +2565,7 @@ function writeSnapshot(opts, now) {
 
 function main(argv) {
   const opts = parseArgs(argv || process.argv.slice(2));
+  if (opts.error) { process.stderr.write('cas: ' + opts.error + '\n'); process.exit(2); }
   if (opts.help) { process.stdout.write(USAGE); return 0; }
   if (opts.version) { process.stdout.write('cas ' + TUI_VERSION + ' (Claude Switcher terminal)\n'); return 0; }
   if (opts.color === false) COLOR = false;
@@ -2506,7 +2594,23 @@ function main(argv) {
     cols: parseInt(process.env.CAS_COLS, 10) || undefined, rows: parseInt(process.env.CAS_ROWS, 10) || undefined,
     onExit: (code) => { try { if (process.stdin.isTTY) process.stdin.setRawMode(false); } catch { /* ignore */ } process.exit(code || 0); },
   });
-  app.start().catch((e) => { app.stop(); process.stderr.write('cas: ' + (e && e.message ? e.message : e) + '\n'); process.exit(1); });
+  // Restore the terminal (raw mode, alt screen, cursor) on every exit path,
+  // including a closed console window or SIGTERM from the launcher.
+  let exiting = false;
+  const shutdown = (code) => {
+    if (exiting) return;
+    exiting = true;
+    try { app.stop(); } catch { /* ignore */ }
+    try { if (process.stdin.isTTY) process.stdin.setRawMode(false); } catch { /* ignore */ }
+    process.exit(code || 0);
+  };
+  process.once('SIGINT', () => shutdown(130));
+  process.once('SIGTERM', () => shutdown(143));
+  process.once('SIGHUP', () => shutdown(129));
+  if (process.platform === 'win32') process.once('SIGBREAK', () => shutdown(130));
+  process.once('uncaughtException', (e) => { try { app.stop(); } catch { /* ignore */ } process.stderr.write('cas: ' + (e && e.stack ? e.stack : e) + '\n'); shutdown(1); });
+  process.once('unhandledRejection', (e) => { try { app.stop(); } catch { /* ignore */ } process.stderr.write('cas: ' + (e && e.stack ? e.stack : e) + '\n'); shutdown(1); });
+  app.start().catch((e) => { try { app.stop(); } catch { /* ignore */ } process.stderr.write('cas: ' + (e && e.message ? e.message : e) + '\n'); shutdown(1); });
   return app;
 }
 

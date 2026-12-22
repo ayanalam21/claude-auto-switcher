@@ -1,4 +1,4 @@
-Claude Switcher 2.1.0 - Lite
+Claude Switcher 2.2.0 - Lite
 ==================================
 
 This is the tiny version meant for sharing with friends (it fits in a Discord
@@ -114,13 +114,16 @@ Message box
       * Background: Clean white (default), Claude warm charcoal + terracotta,
         Warm paper, Blue slate, Moss, Dusty rose, 9 dark room scenes, any
         custom colour, or your own image (PNG/JPG/WebP/GIF/BMP/AVIF, 12 MB).
-        Custom colours open a built-in colour studio with a wheel, hex field
-        and palette.
+        Custom colours open a built-in colour studio with a saturation/
+        brightness pad, hue slider, hex field and palette.
       * Dim and Blur sliders for the background.
       * Accent, sidebar & logo colour: Auto (picked from the background or
         custom colour), swatches, or your own accent from the colour studio.
+      * Animations: Full, Subtle or Off. Glass theme blur stays at 2px or less.
       * Sound: when Claude finishes (Chime + say "Done", Chime only, Silent)
-        and a toggle for soft interface sounds.
+        and a toggle for soft interface sounds. Desktop notifications are a
+        separate toggle.
+      * App & data: open the data folder, export or import settings.
       * Switching & handoff: "Continue in a new chat after switching" opens a
         fresh chat on the next account and carries the conversation over by
         itself when an account runs out; "Save a handoff copy" writes a .md
@@ -147,8 +150,7 @@ GOOD TO KNOW
   Localhost button opens the custom localhost page at
   http://127.0.0.1:8787/local in your browser.
 - If you had an old dark-room scene saved (hall, pool, overcast...) it is
-  switched once to the new Claude look on upgrade - all scenes are still in
-  Settings if you want to pick one again. Custom colours, images and accents
-  are kept.
+  switched once to the clean white default on upgrade. Custom colours, images
+  and accents are kept.
 - Warning: rotating accounts to get around usage limits may be treated as abuse
   under Anthropic's terms and can get accounts banned. Use at your own risk.

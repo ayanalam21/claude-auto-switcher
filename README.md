@@ -39,7 +39,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude Switcher 2.1.0.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. For smaller uploads there is also `Claude Switcher 2.1.0-lite.zip`, which fetches the Node runtime on first launch. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude Switcher 2.2.0.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. For smaller uploads there is also `Claude Switcher 2.2.0-lite.zip`, which fetches the Node runtime on first launch. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -104,7 +104,7 @@ node test\tui-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 2.1.0.zip` (plus `Claude Switcher 2.1.0-lite.zip` from `node build\build-lite.js`).
+Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 2.2.0.zip` (plus `Claude Switcher 2.2.0-lite.zip` from `node build\build-lite.js`).
 
 Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 

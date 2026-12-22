@@ -11,7 +11,7 @@ const BROWSER_CANDIDATES = [
   process.env.CHROME_PATH,
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+  process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe') : null,
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
 ].filter(Boolean);
@@ -108,7 +108,7 @@ async function send(port, target, method, params) {
       // Stale socket / closed connection: reconnect once instead of surfacing
       // a bogus failure to the UI. Timeouts are real and should be reported.
       if (attempt === 0 && /not open|connection closed|websocket error|socket/i.test(msg) && !/timeout/i.test(msg)) {
-        conns.delete(c.key);
+        if (conns.get(c.key) === c) conns.delete(c.key);
         try { if (c.ws && c.ws.readyState === 1) c.ws.close(); } catch { /* ignore */ }
         await sleep(150);
         continue;
@@ -198,33 +198,38 @@ function readActivePort(profileDir) {
  * profile's Chrome); line 2 of DevToolsActivePort is the browser's websocket
  * path, so comparing it against /json/version proves the identity.
  */
-async function portBelongsToProfile(port, profileDir, timeoutMs = 1500) {
-  const info = readActivePortInfo(profileDir);
-  if (!info || info.port !== port) return false;
+async function portInfoBelongs(port, wsPath, timeoutMs) {
+  if (!wsPath) return false;
   try {
     const v = await getJson(port, '/json/version', timeoutMs);
     const ws = String((v && v.webSocketDebuggerUrl) || '');
     if (!ws) return false;
-    if (!info.wsPath) return true;
-    try { return new URL(ws).pathname === info.wsPath; } catch { return false; }
+    try { return new URL(ws).pathname === wsPath; } catch { return false; }
   } catch {
     return false;
   }
 }
 
+async function portBelongsToProfile(port, profileDir, timeoutMs = 1500) {
+  const info = readActivePortInfo(profileDir);
+  if (!info || info.port !== port) return false;
+  return portInfoBelongs(port, info.wsPath, timeoutMs);
+}
+
 /** Port of a live browser running this exact profile dir, or null. */
 async function livePort(profileDir) {
-  const info = readActivePortInfo(profileDir);
-  if (!info) return null;
-  const p = info.port;
-  // A busy browser can take >1s to answer /json/version. Giving up on the first
-  // slow probe used to launch a second Chrome, kill the live one and orphan the
-  // profile, so retry with a longer timeout before declaring it dead.
-  if (await portBelongsToProfile(p, profileDir)) return p;
-  await sleep(500);
-  if (await portBelongsToProfile(p, profileDir, 3000)) return p;
-  await sleep(900);
-  if (await portBelongsToProfile(p, profileDir, 3000)) return p;
+  // Re-read DevToolsActivePort on every attempt: a browser that was restarting
+  // can rewrite the file with a new port mid-probe, and a cached snapshot would
+  // then wrongly report the profile dead (and the caller would delete its file).
+  // A busy browser can take >1s to answer /json/version, so retry with a longer
+  // timeout before declaring it dead.
+  const delays = [0, 500, 900];
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i]) await sleep(delays[i]);
+    const info = readActivePortInfo(profileDir);
+    if (!info || !info.wsPath) continue;
+    if (await portInfoBelongs(info.port, info.wsPath, i === 0 ? 1500 : 3000)) return info.port;
+  }
   return null;
 }
 
@@ -233,10 +238,24 @@ async function livePort(profileDir) {
 function killProfileBrowsers(profileDir) {
   if (process.platform !== 'win32') return;
   try {
-    const dir = String(profileDir).replace(/'/g, "''");
-    const ps = `$p='${dir}'; Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'chrome.exe' -or $_.Name -eq 'msedge.exe') -and $_.CommandLine -and $_.CommandLine.Contains($p) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
-    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', windowsHide: true, timeout: 15000 });
+    // The path travels through the environment: no quoting issues with spaces,
+    // quotes or non-ASCII characters in SWITCHER_DATA_DIR. Matching is
+    // case-insensitive to mirror Windows path comparison.
+    const ps = "$p=$env:CAS_PROFILE_DIR; if (-not $p) { exit 0 }; $needle=$p.ToLowerInvariant(); Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'chrome.exe' -or $_.Name -eq 'msedge.exe') -and $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($needle) } | ForEach-Object { & taskkill.exe /PID $_.ProcessId /T /F 2>$null | Out-Null }";
+    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      stdio: 'ignore', windowsHide: true, timeout: 15000,
+      env: { ...process.env, CAS_PROFILE_DIR: String(profileDir) },
+    });
   } catch { /* ignore */ }
+}
+
+function killTree(pid) {
+  if (!pid) return;
+  if (process.platform === 'win32') {
+    try { spawnSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10000 }); } catch { /* ignore */ }
+  } else {
+    try { process.kill(pid, 'SIGKILL'); } catch { /* ignore */ }
+  }
 }
 
 // ---------------------------------------------------------------- ports (legacy helpers)
@@ -250,17 +269,35 @@ function portInUse(port) {
   });
 }
 
-async function allocPort(preferred) {
-  if (preferred && !(await portInUse(preferred))) return preferred;
-  for (let p = 9321; p < 9500; p++) {
-    if (!(await portInUse(p))) return p;
-  }
-  throw new Error('No free debugging port found');
+// Serialized so two concurrent callers can never be handed the same free port.
+let allocChain = Promise.resolve();
+const RESERVED_PORTS = new Set();
+
+function allocPort(preferred) {
+  const run = async () => {
+    const free = async (p) => !RESERVED_PORTS.has(p) && !(await portInUse(p));
+    if (preferred && Number.isInteger(preferred) && preferred >= 1 && preferred <= 65535 && (await free(preferred))) {
+      RESERVED_PORTS.add(preferred);
+      return preferred;
+    }
+    for (let p = 9321; p < 9500; p++) {
+      if (await free(p)) { RESERVED_PORTS.add(p); return p; }
+    }
+    throw new Error('No free debugging port found');
+  };
+  const next = allocChain.then(run, run);
+  allocChain = next.catch(() => {});
+  return next;
+}
+
+function releasePort(port) {
+  RESERVED_PORTS.delete(port);
 }
 
 // ---------------------------------------------------------------- launch
 
-const LAUNCHED = new Map(); // port -> { pid, proc }
+const LAUNCHED = new Map(); // port -> { pid, proc, profileDir }
+const PORT_PROFILE = new Map(); // port -> profileDir (also for adopted browsers)
 
 async function waitForPort(profileDir, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
@@ -355,13 +392,16 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
   // profile lock. Only clear a confirmed-dead/stale file.
   const portFile = path.join(profileDir, 'DevToolsActivePort');
   const live = await livePort(profileDir);
-  if (live) return live;
+  if (live) { PORT_PROFILE.set(live, profileDir); return live; }
   try { fs.rmSync(portFile, { force: true }); } catch { /* ignore */ }
 
   let proc = spawnBrowser(exe, profileDir, startUrl, !!opts.hidden);
   let actual = await waitForPortOrExit(profileDir, 12000, proc);
 
   if (!actual) {
+    // The first spawn may still be alive (hung before writing DevToolsActivePort)
+    // and would keep holding the profile lock across the retry. Kill its tree.
+    killTree(proc.pid);
     // Probably a browser left over from an older app version (or one still
     // shutting down) is holding this profile (single-instance per user-data-dir,
     // no DevToolsActivePort). Close it and retry.
@@ -371,9 +411,16 @@ async function launchProfile(profileDir, preferredPort, startUrl, opts = {}) {
     proc = spawnBrowser(exe, profileDir, startUrl, !!opts.hidden);
     actual = await waitForPortOrExit(profileDir, 25000, proc);
   }
-  if (!actual) throw new Error('Browser started but its debugging port did not come up. Is this profile already open somewhere else?');
+  if (!actual) {
+    killTree(proc.pid);
+    throw new Error('Browser started but its debugging port did not come up. Is this profile already open somewhere else?');
+  }
 
-  LAUNCHED.set(actual, { pid: proc.pid, proc, hidden: !!opts.hidden, profileDir });
+  const entry = { pid: proc.pid, proc, hidden: !!opts.hidden, profileDir };
+  LAUNCHED.set(actual, entry);
+  PORT_PROFILE.set(actual, profileDir);
+  // Forget a naturally exited browser so a recycled PID is never killed later.
+  proc.once('exit', () => { if (LAUNCHED.get(actual) === entry) LAUNCHED.delete(actual); });
   // Remember whether this browser was opened as a background/headless session
   // so a later app run that adopts the same profile knows what it is.
   try { fs.writeFileSync(path.join(profileDir, '.switcher-mode'), opts.hidden ? 'hidden' : 'visible', 'utf8'); } catch { /* ignore */ }
@@ -427,19 +474,30 @@ async function closeBrowser(port) {
     await sleep(200);
   }
   const l = LAUNCHED.get(port);
-  if (l && l.proc && l.proc.pid && (await isAlive(port))) {
-    try { process.kill(l.proc.pid); } catch { /* ignore */ }
+  const profileDir = (l && l.profileDir) || PORT_PROFILE.get(port) || '';
+  if (await isAlive(port)) {
+    // Kill the whole tree: the launcher PID may already be gone while a child
+    // browser process still owns the port and the profile.
+    if (l && l.pid) killTree(l.pid);
+    if (profileDir) killProfileBrowsers(profileDir);
+    const killBy = Date.now() + 2500;
+    while (Date.now() < killBy) {
+      if (!(await isAlive(port))) break;
+      await sleep(150);
+    }
   }
   // Give a closing browser a moment to release the profile's single-instance lock
   // so an immediate relaunch doesn't bounce off it.
   await sleep(350);
   // Remove the stale port file so a later run never talks to a recycled port.
-  if (l && l.profileDir) {
+  if (profileDir) {
     try {
-      if (readActivePort(l.profileDir) === port) fs.rmSync(path.join(l.profileDir, 'DevToolsActivePort'), { force: true });
+      if (readActivePort(profileDir) === port) fs.rmSync(path.join(profileDir, 'DevToolsActivePort'), { force: true });
     } catch { /* ignore */ }
   }
   LAUNCHED.delete(port);
+  PORT_PROFILE.delete(port);
+  releasePort(port);
 }
 
 async function bringToFront(port, target) {
@@ -462,7 +520,7 @@ function connectRaw(port, target) {
 
 module.exports = {
   findBrowser, sleep, send, evalInPage, isAlive, listPages, newPage,
-  allocPort, ensureBrowser, launchProfile, readProfileMode, closeBrowser, bringToFront, portInUse,
+  allocPort, releasePort, ensureBrowser, launchProfile, readProfileMode, closeBrowser, bringToFront, portInUse,
   livePort, readActivePort, connectRaw,
 };
 

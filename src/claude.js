@@ -15,7 +15,10 @@ const CLAUDE_URL = /^https?:\/\//i.test(String(process.env.SWITCHER_CLAUDE_URL |
 
 function detectFn() {
   const href = location.href;
-  if (/claude\.(ai|com)\/(login|signin|oauth|magic-link)|accounts\.google\.com|auth\.anthropic\.com/i.test(href)) {
+  let _u = null; try { _u = new URL(href); } catch (e) { /* ignore */ }
+  const _host = _u ? _u.hostname.toLowerCase() : '';
+  const _path = _u ? _u.pathname : '';
+  if (/^(accounts\.google\.com|auth\.anthropic\.com)$/.test(_host) || /^\/(?:login|signin|oauth|magic-link)(?:\/|$)/i.test(_path)) {
     return { state: 'login', detail: 'Sign-in required', url: href, text: '' };
   }
 
@@ -67,7 +70,14 @@ function detectFn() {
   const cc = /Claude AI usage limit reached\|(\d{10,13})/.exec(bodyText);
   if (cc) return { state: 'limited', detail: 'Claude AI usage limit reached', url: href, text: bodyText.slice(Math.max(0, cc.index - 100), cc.index + 200) };
   // Logged-out landing / sign-in screen even if the host isn't claude.ai.
-  const composer = document.querySelector('div[contenteditable="true"], textarea, [data-testid="chat-input"]');
+  const composer = ['div[contenteditable="true"]', 'textarea', '[data-testid="chat-input"]'].some((sel) =>
+    Array.from(document.querySelectorAll(sel)).some((el) => {
+      if (el.disabled || el.getAttribute('aria-hidden') === 'true') return false;
+      if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= 2 && r.height >= 2;
+    })
+  );
   if (!composer && document.readyState === 'complete') {
     const head = bodyText.slice(0, 4000);
     if (/(continue with google|sign in to claude|log in to claude|welcome back|enter the code|check your email|forgot password)/i.test(head)) {
@@ -79,16 +89,22 @@ function detectFn() {
 
 function readyFn() {
   const href = location.href;
-  if (/claude\.(ai|com)\/(login|signin|oauth|magic-link)|accounts\.google\.com|auth\.anthropic\.com/i.test(href)) return { ready: false, reason: 'login', url: href };
+  let _u = null; try { _u = new URL(href); } catch (e) { /* ignore */ }
+  const _host = _u ? _u.hostname.toLowerCase() : '';
+  const _path = _u ? _u.pathname : '';
+  if (/^(accounts\.google\.com|auth\.anthropic\.com)$/.test(_host) || /^\/(?:login|signin|oauth|magic-link)(?:\/|$)/i.test(_path)) return { ready: false, reason: 'login', url: href };
   const el = composerFn();
   if (!el) return { ready: false, reason: 'no-composer', url: href };
   return { ready: true, url: href, path: location.pathname };
   function composerFn() {
-    return (
-      document.querySelector('div[contenteditable="true"].ProseMirror') ||
-      document.querySelector('div[contenteditable="true"]') ||
-      document.querySelector('[data-testid="chat-input"]')
-    );
+    const list = document.querySelectorAll('div[contenteditable="true"].ProseMirror, div[contenteditable="true"], [data-testid="chat-input"]');
+    for (const el of list) {
+      if (el.disabled || el.getAttribute('aria-hidden') === 'true') continue;
+      if (el.closest('[hidden], [aria-hidden="true"]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width >= 2 && r.height >= 2) return el;
+    }
+    return null;
   }
 }
 
@@ -125,15 +141,27 @@ function scrapeFn() {
       }
     } catch (e) { /* fall through to DOM */ }
 
-    const nodes = document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"], .font-claude-message');
+    const nodes = document.querySelectorAll('[data-testid="user-message"], [data-testid="assistant-message"], .font-claude-message, article[data-transcript-row]');
     const out = [];
     const seen = new Set();
     nodes.forEach((n) => {
       if (seen.has(n)) return;
       seen.add(n);
+      // Nested duplicates: a new-layout article can contain the bubble testids.
       if (n.matches('.font-claude-message') && n.closest('[data-testid="assistant-message"], [data-testid="chat-message"]')) return;
-      const role = n.matches('[data-testid="user-message"]') ? 'user' : 'assistant';
-      const text = (n.innerText || '').trim();
+      if (n.matches('[data-testid="user-message"], [data-testid="assistant-message"], .font-claude-message') &&
+          n.parentElement && n.parentElement.closest('article[data-transcript-row]')) return;
+      const row = n.matches('article[data-transcript-row]') ? n : null;
+      const isUser = row
+        ? (row.getAttribute('data-perf-row') === 'human' || !!row.querySelector('[data-testid="user-message"]'))
+        : n.matches('[data-testid="user-message"]');
+      const role = isUser ? 'user' : 'assistant';
+      let host = row || n;
+      if (row) {
+        const inner = row.querySelector('[data-testid="user-message"], [data-testid="assistant-message"], .font-claude-message');
+        if (inner) host = inner;
+      }
+      const text = (host.innerText || '').trim();
       if (text) out.push({ role, text });
     });
     return { source: 'dom', title: document.title, messages: out };
@@ -176,7 +204,9 @@ function composerLengthFn() {
     document.querySelector('div[contenteditable="true"]') ||
     document.querySelector('[data-testid="chat-input"]');
   if (!el) return -1;
-  return (el.innerText || el.value || '').trim().length;
+  // Whitespace-normalized length: rich editors turn newlines into different
+  // block/break markup, but the visible words must match exactly.
+  return (el.innerText || el.value || '').replace(/\s+/g, ' ').trim().length;
 }
 
 function execInsertFn(text) {
@@ -233,14 +263,28 @@ function pressEnterFn() {
  * Snapshot of the composer's attachment chips (file thumbnails above the input).
  * Transcript attachments are ignored — only chips inside the live composer count.
  */
-function uploadStateFn() {
+function uploadStateFn(names) {
+  const wanted = (Array.isArray(names) ? names : []).map((s) => String(s).toLowerCase());
   const outsideTranscript = (e) => !e.closest('[data-testid="user-message"], [data-testid="assistant-message"], .font-claude-message, article[data-transcript-row="true"], [data-testid="transcript-list"]');
   const chips = Array.from(document.querySelectorAll('[data-testid="file-thumbnail"]')).filter(outsideTranscript);
   const chipTexts = chips.map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim());
-  const uploading = chipTexts.filter((t) => /uploading|processing|\d+%/i.test(t)).length;
   const errRe = /(upload failed|couldn'?t upload|could not upload|failed to upload|unable to upload|file (?:is )?too large|file exceeds|exceeds (?:the )?(?:size )?limit|maximum file size|unsupported file|file type (?:is )?not supported|invalid file type|too many files|size limit)/i;
+  const statusOf = (e) => {
+    let t = (e.innerText || '').replace(/\s+/g, ' ').trim();
+    // Strip the file names so "processing.pdf" or "50% off.png" is not read as a status.
+    for (const n of wanted) {
+      const i = t.toLowerCase().indexOf(n);
+      if (i >= 0) t = (t.slice(0, i) + ' ' + t.slice(i + n.length)).replace(/\s+/g, ' ').trim();
+    }
+    t = t.replace(/\S+\.[A-Za-z0-9]{1,5}\b/g, ' ').replace(/\s+/g, ' ').trim();
+    return (t + ' ' + (e.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim();
+  };
+  const statuses = chips.map(statusOf);
+  const uploading = statuses.filter((t) => /\b(uploading|processing)\b|\b\d{1,3}%/i.test(t)).length;
   let error = '';
-  for (const el of document.querySelectorAll('[role="alert"], [role="status"], [role="dialog"], [aria-live]')) {
+  const chipErr = statuses.find((t) => errRe.test(t));
+  if (chipErr) error = chipErr.slice(0, 260);
+  if (!error) for (const el of document.querySelectorAll('[role="alert"], [role="status"], [role="dialog"], [aria-live]')) {
     const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
     if (!t || t.length > 3000) continue;
     if (errRe.test(t)) { error = t.slice(0, 260); break; }
@@ -348,7 +392,12 @@ function clickStopFn() {
   return false;
 }
 
-const js = (fn, ...args) => `(${fn.toString()})(${args.map((a) => JSON.stringify(a)).join(',')})`;
+// Every argument is serialized explicitly: JSON.stringify(undefined/function/symbol)
+// returns undefined, which would otherwise emit `(fn)(,"x")` and shift the arguments.
+const js = (fn, ...args) => `(${fn.toString()})(${args.map((a) => {
+  const s = JSON.stringify(a);
+  return s === undefined ? 'null' : s;
+}).join(',')})`;
 
 // ------------------------------------------------------------------ public API
 
@@ -415,8 +464,18 @@ async function waitReady(port, target, timeoutMs = 25000) {
 
 /** Open a fresh chat in this browser and wait until the composer is usable. */
 async function gotoNewChat(port, target) {
+  // Mark the old document so waitReady cannot mistake the composer on the
+  // previous page for the freshly navigated one.
+  try {
+    await cdp.evalInPage(port, target, 'window.__casNav = 1').catch(() => {});
+  } catch { /* ignore */ }
   await cdp.send(port, target, 'Page.navigate', { url: CLAUDE_URL });
-  await cdp.sleep(600);
+  const commitBy = Date.now() + 12000;
+  while (Date.now() < commitBy) {
+    await cdp.sleep(150);
+    const done = await cdp.evalInPage(port, target, 'window.__casNav ? 0 : (document.readyState === "complete" ? 2 : 1)').catch(() => 0);
+    if (done === 2) break;
+  }
   return waitReady(port, target, 25000);
 }
 
@@ -426,19 +485,32 @@ async function gotoNewChat(port, target) {
  * them itself and shows a chip per file above the input; we wait until every
  * chip has finished uploading (or report the error toast Claude shows).
  */
-async function uploadFiles(port, target, files, { onProgress, timeoutMs } = {}) {
+async function uploadFiles(port, target, files, { onProgress, timeoutMs, abort } = {}) {
   const list = (Array.isArray(files) ? files : []).filter(Boolean);
   if (!list.length) return { ok: true };
   const total = list.length;
-  const st0 = await cdp.evalInPage(port, target, js(uploadStateFn)).catch(() => null);
+  const baseNames = list.map((f) => String(f).split(/[\\/]/).pop());
+  const st0 = await cdp.evalInPage(port, target, js(uploadStateFn, baseNames)).catch(() => null);
   if (!st0) return { ok: false, reason: 'could not read the composer' };
   const base = st0.chips.length;
 
   let objectId = null;
   for (let i = 0; i < 12 && !objectId; i++) {
     try {
+      // Scope the fallback to the composer so an unrelated hidden file input
+      // elsewhere on the page (e.g. a dialog) is not picked.
       const r = await cdp.send(port, target, 'Runtime.evaluate', {
-        expression: `document.querySelector('input[data-testid="file-upload"]') || document.querySelector('input[type="file"]')`,
+        expression: `(function(){
+          var byId = document.querySelector('input[data-testid="file-upload"]');
+          if (byId) return byId;
+          var inputs = Array.prototype.slice.call(document.querySelectorAll('input[type="file"]'));
+          var comp = document.querySelector('div[contenteditable="true"].ProseMirror, div[contenteditable="true"], [data-testid="chat-input"]');
+          var root = comp ? (comp.closest('form') || comp.parentElement) : null;
+          for (var i = 0; i < inputs.length; i++) {
+            if (root && root.contains(inputs[i])) return inputs[i];
+          }
+          return null;
+        })()`,
         objectGroup: 'cas-upload',
       });
       objectId = r && r.result && r.result.objectId;
@@ -456,14 +528,17 @@ async function uploadFiles(port, target, files, { onProgress, timeoutMs } = {}) 
   const deadline = Date.now() + (timeoutMs || 300000);
   let idleSince = 0;
   let settledAt = 0;
+  let lastAdded = -1;
   let last = { done: 0, total };
   while (Date.now() < deadline) {
+    if (abort && abort.aborted) return { ok: false, aborted: true, reason: 'stopped' };
     await cdp.sleep(500);
     let st = null;
-    try { st = await cdp.evalInPage(port, target, js(uploadStateFn)); } catch { continue; }
+    try { st = await cdp.evalInPage(port, target, js(uploadStateFn, baseNames)); } catch { continue; }
     if (!st) continue;
     if (st.error) return { ok: false, reason: 'Claude rejected the attachment: ' + st.error };
     const added = Math.max(0, st.chips.length - base);
+    if (added !== lastAdded) { lastAdded = added; idleSince = 0; }
     const done = Math.max(0, Math.min(total, added - st.uploading));
     if (done !== last.done && onProgress) { last = { done, total }; try { onProgress(last); } catch { /* ignore */ } }
     const allDone = added >= total && st.uploading === 0;
@@ -481,7 +556,7 @@ async function uploadFiles(port, target, files, { onProgress, timeoutMs } = {}) 
     // refused the file silently. Give it a few seconds before calling it.
     if (st.uploading === 0 && added < total) {
       if (!idleSince) idleSince = Date.now();
-      else if (Date.now() - idleSince > 8000 && Date.now() - idleSince < 20000) {
+      else if (Date.now() - idleSince > 8000) {
         return { ok: false, reason: `Claude did not accept ${total - added} of the ${total} file(s)` };
       }
     } else {
@@ -499,13 +574,17 @@ async function uploadFiles(port, target, files, { onProgress, timeoutMs } = {}) 
  */
 async function typeAndSubmit(port, target, text, opts = {}) {
   const files = Array.isArray(opts.files) ? opts.files.filter(Boolean) : [];
+  const stop = () => !!(opts.abort && opts.abort.aborted);
+  if (stop()) return { ok: false, aborted: true, reason: 'stopped' };
   const rd = await waitReady(port, target, 15000);
+  if (stop()) return { ok: false, aborted: true, reason: 'stopped' };
   if (!rd || !rd.ready) return { ok: false, reason: rd && rd.reason === 'login' ? 'sign-in required' : 'composer not ready' };
 
   if (files.length) {
-    const up = await uploadFiles(port, target, files, { onProgress: opts.onProgress });
-    if (!up.ok) return { ok: false, reason: up.reason };
+    const up = await uploadFiles(port, target, files, { onProgress: opts.onProgress, abort: opts.abort });
+    if (!up.ok) return { ok: false, aborted: !!up.aborted, reason: up.reason };
   }
+  if (stop()) return { ok: false, aborted: true, reason: 'stopped' };
 
   const body = typeof text === 'string' ? text : '';
   const focus = await cdp.evalInPage(port, target, js(focusComposerFn));
@@ -514,8 +593,9 @@ async function typeAndSubmit(port, target, text, opts = {}) {
   if (body.length) {
     await cdp.send(port, target, 'Input.insertText', { text: body });
     await cdp.sleep(450);
-    const tol = Math.max(10, Math.min(60, Math.floor(body.length * 0.01)));
-    const gotAll = (len) => len > 0 && len >= body.length - tol;
+    // Exact normalized length (allows 1 char of drift, never a truncated paste).
+    const wantLen = body.replace(/\s+/g, ' ').trim().length;
+    const gotAll = (len) => len > 0 && Math.abs(len - wantLen) <= 1;
     let len = await cdp.evalInPage(port, target, js(composerLengthFn));
     if (!gotAll(len)) {
       // Fallback for editors that ignore Input.insertText.
@@ -528,11 +608,13 @@ async function typeAndSubmit(port, target, text, opts = {}) {
     return { ok: false, reason: 'empty message' };
   }
   await cdp.sleep(250);
+  if (stop()) return { ok: false, aborted: true, reason: 'stopped' };
 
   const before = await cdp.evalInPage(port, target, js(chatStatsFn));
   const sent = async (waitMs) => {
     const deadline = Date.now() + waitMs;
     while (Date.now() < deadline) {
+      if (stop()) return false;
       await cdp.sleep(400);
       let st;
       try { st = await cdp.evalInPage(port, target, js(chatStatsFn)); } catch { continue; }
@@ -560,6 +642,7 @@ async function typeAndSubmit(port, target, text, opts = {}) {
     const how2 = await cdp.evalInPage(port, target, js(clickSendFn));
     if (how2 && (await sent(6000))) return { ok: true, method: how2, before };
   }
+  if (stop()) return { ok: false, aborted: true, reason: 'stopped' };
   return { ok: false, reason: 'message did not send' };
 }
 
@@ -591,9 +674,18 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
   let connFails = 0;
   let missingSince = 0;
   let hardLimitAt = 0;
+  // Final read used when the user stops mid-poll, so the captured reply keeps
+  // whatever had arrived since the last 300 ms tick.
+  const grab = async () => {
+    try {
+      const st = await cdp.evalInPage(port, target, js(chatStateFn));
+      if (st && st.assistantCount > before.assistantCount && typeof st.text === 'string') return st.text;
+    } catch { /* ignore */ }
+    return lastText;
+  };
 
   while (Date.now() - start < timeoutMs) {
-    if (headers.aborted) return { ok: false, aborted: true, text: lastText };
+    if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
     await cdp.sleep(300);
 
     let st;
@@ -628,21 +720,25 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
           onUpdate(lastText, true);
         }
       }
-      // A new empty bubble that finishes without any answer text (error / stopped).
-      if (!sawReply && !st.streaming && !st.text) {
-        if (!emptySince) emptySince = Date.now();
-        else if (Date.now() - emptySince > 15000) return { ok: false, reason: 'empty reply' };
-      } else {
-        emptySince = 0;
-      }
     }
 
-    if (sawReply && !st.streaming && Date.now() - lastChange > 1100) {
+    if (sawReply && !st.streaming && Date.now() - lastChange > 1100 && lastText) {
       // On the current claude.ai layout the action bar only appears once the whole
       // turn is finished. If it hasn't shown up yet, give tool phases a little
       // longer before accepting the text (older layouts have no action bar).
       const idle = Date.now() - lastChange;
       if (!st.isNewLayout || st.hasActions || idle > 5000) {
+        if (st.isNewLayout && !st.hasActions) {
+          // Accepted only after the grace period: make sure a limit/login screen
+          // didn't just remove the bubble and leave a partial answer behind.
+          let det = null;
+          try { det = await detect(port, target); } catch { /* ignore */ }
+          if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
+          if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
+            return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
+          }
+        }
+        if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
         // Only a real banner (detect) marks the account limited — never the
         // wording of the assistant's own answer.
         if (onUpdate) onUpdate(lastText, false);
@@ -650,13 +746,23 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       }
     }
 
-    // No answer started: check for limit / expired banners (rate limited, etc.)
-    if (!sawReply && !st.streaming && Date.now() - start > 2500 && Date.now() - limitCheckAt > 2500) {
-      limitCheckAt = Date.now();
-      let det = null;
-      try { det = await detect(port, target); } catch { /* ignore */ }
-      if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
-        return { ok: false, limited: true, detection: det, reason: det.state };
+    // No answer started yet: check for limit / expired banners, and fail fast on
+    // a send that created no bubble or an empty finished bubble.
+    if (!sawReply && Date.now() - start > 2500) {
+      if (!st.streaming && Date.now() - limitCheckAt > 2500) {
+        limitCheckAt = Date.now();
+        let det = null;
+        try { det = await detect(port, target); } catch { /* ignore */ }
+        if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
+        if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
+          return { ok: false, limited: true, detection: det, reason: det.state };
+        }
+      }
+      if (!st.streaming && !st.text) {
+        if (!emptySince) emptySince = Date.now();
+        else if (Date.now() - emptySince > 15000) return { ok: false, reason: 'empty reply' };
+      } else {
+        emptySince = 0;
       }
     }
 
@@ -665,6 +771,7 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       hardLimitAt = Date.now();
       let det = null;
       try { det = await detect(port, target); } catch { /* ignore */ }
+      if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
       if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
         if (det.text && det.text.length < 4000) {
           const block = det.text.split(' | ').find((x) => /limit|reset|usage|out of|upgrade|expired/i.test(x));
@@ -683,29 +790,72 @@ async function applyPreferences(port,target,model,effort) {
   const pause=()=>new Promise(r=>setTimeout(r,350));
   const visible=e=>!!(e && e.getBoundingClientRect().width && e.getBoundingClientRect().height);
   const controls=()=>Array.from(document.querySelectorAll('button,[role="menuitem"],[role="menuitemradio"],[role="option"]')).filter(visible);
-  const label=e=>(e.innerText+' '+(e.getAttribute('aria-label')||'')).trim();
-  const opener=()=>controls().find(e=>/model.selector|model.picker|model-selector/i.test(e.getAttribute('data-testid')||'')) ||
-    controls().find(e=>/\b(Sonnet|Opus|Haiku|Fable)\b/i.test(label(e)) && !e.closest('[role="menu"]') && label(e).length<100);
-  if(model!=='default') {
-    let b=opener(); if(!b) return {ok:false,reason:'Claude model selector unavailable'};
-    if(!new RegExp(model,'i').test(label(b))) {
-      b.click(); await pause();
-      const option=controls().find(e=>new RegExp('^'+model+'\\b','i').test(label(e)) && e!==b);
-      if(!option) {document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); return {ok:false,reason:'Requested model unavailable in Claude'};}
-      option.click(); await pause();
+  const label=e=>((e.innerText||'')+' '+(e.getAttribute('aria-label')||'')).trim();
+  const isSep=ch=>!ch||/[\s·:(–—-]/.test(ch);
+  // Label boundary: punctuation/space separates the value; "." does not, so
+  // "Opus 5" never matches "Opus 5.5"/"Opus 5.6"; an uppercase word start after
+  // the value covers concatenated option labels like "LowQuick answers".
+  const startsWith=(text,value)=>{
+    const t=String(text||'').trim(), v=String(value||'');
+    if(t.length<v.length || t.slice(0,v.length).toLowerCase()!==v.toLowerCase()) return false;
+    const n=t.charAt(v.length);
+    return isSep(n) || /[A-Z]/.test(n);
+  };
+  const hasToken=(text,value)=>{
+    const t=String(text||''), v=String(value||'').toLowerCase();
+    if(!v) return false;
+    let from=0;
+    for(;;){
+      const i=t.toLowerCase().indexOf(v,from);
+      if(i<0) return false;
+      const before=i===0?' ':t.charAt(i-1), after=t.charAt(i+v.length);
+      if(isSep(before) && (isSep(after) || /[A-Z]/.test(after))) return true;
+      from=i+1;
     }
+  };
+  const menuRoots=()=>Array.from(document.querySelectorAll('[role="menu"],[role="listbox"],[data-radix-menu-content],[data-radix-popper-content-wrapper]')).filter(visible);
+  // Prefer options inside an open menu/listbox; only fall back to the whole page
+  // when no open layer yields a match.
+  const findOption=(match,exclude)=>{
+    const roots=menuRoots();
+    for(let i=roots.length-1;i>=0;i--){
+      const o=Array.from(roots[i].querySelectorAll('button,[role="menuitem"],[role="menuitemradio"],[role="option"]')).filter(visible).find(e=>e!==exclude && match(e));
+      if(o) return o;
+    }
+    return controls().find(e=>e!==exclude && match(e));
+  };
+  const closeOn=el=>{ if(el) el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true})); };
+  const opener=()=>controls().find(e=>/model.selector|model.picker|model-selector/i.test(e.getAttribute('data-testid')||'')) ||
+    controls().find(e=>/(Sonnet|Opus|Haiku|Fable)/i.test(label(e)) && !e.closest('[role="menu"]') && label(e).length<100);
+  let opened=null, menuOpen=false;
+  try {
+    if(model!=='default') {
+      const b=opener(); if(!b) return {ok:false,reason:'Claude model selector unavailable'};
+      if(!hasToken(label(b),model)) {
+        b.click(); opened=b; menuOpen=true; await pause();
+        // Exact version match: "Opus 5" must not pick "Opus 5.5"/"Opus 5.6".
+        const option=findOption(e=>startsWith(label(e),model),b);
+        if(!option) return {ok:false,reason:'Requested model unavailable in Claude'};
+        option.click(); await pause();
+        menuOpen=menuRoots().length>0;
+        if(menuOpen){ closeOn(b); await pause(); menuOpen=false; }
+      }
+    }
+    if(effort!=='default') {
+      const direct=()=>controls().find(e=>/effort/i.test((e.getAttribute('data-testid')||'')+' '+(e.getAttribute('aria-label')||'')));
+      let b=direct();
+      if(!b) { const m=opener(); if(m) { m.click(); opened=m; menuOpen=true; await pause(); b=direct() || controls().find(e=>/^effort\b/i.test(label(e))); } }
+      if(!b) return {ok:false,reason:'Claude effort control unavailable for this model or account'};
+      b.click(); opened=b; menuOpen=true; await pause();
+      const opt=findOption(e=>startsWith(label(e),effort),b);
+      if(!opt) return {ok:false,reason:'Requested effort unavailable in Claude'};
+      opt.click(); await pause();
+      menuOpen=menuRoots().length>0;
+    }
+    return {ok:true};
+  } finally {
+    if(menuOpen) closeOn(opened);
   }
-  if(effort!=='default') {
-    const direct=()=>controls().find(e=>/effort/i.test((e.getAttribute('data-testid')||'')+' '+(e.getAttribute('aria-label')||'')));
-    let b=direct();
-    if(!b) { const m=opener(); if(m) {m.click(); await pause(); b=direct() || controls().find(e=>/^effort\b/i.test(label(e)));} }
-    if(!b) return {ok:false,reason:'Claude effort control unavailable for this model or account'};
-    b.click(); await pause();
-    const opt=controls().find(e=>new RegExp('^'+effort+'(?:\\s|$)','i').test(label(e)) && e!==b);
-    if(!opt) return {ok:false,reason:'Requested effort unavailable in Claude'};
-    opt.click(); await pause();
-  }
-  return {ok:true};
 },model,effort)); } catch(e) { return {ok:false,reason:e.message}; }
 }
 async function stopGenerating(port, target) {

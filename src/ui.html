@@ -538,9 +538,9 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 /* attachments in messages */
 .atts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:flex-start}
 .atts:last-child{margin-bottom:0}
-.att-media{position:relative;display:inline-block;max-width:100%;border-radius:13px;line-height:0}
+.att-media{position:relative;display:inline-block;max-width:min(300px,100%);border-radius:13px;line-height:0}
 .att-img{
-  display:block;max-width:300px;max-height:240px;border-radius:13px;cursor:zoom-in;
+  display:block;max-width:100%;max-height:240px;border-radius:13px;cursor:zoom-in;
   border:1px solid var(--line);background:#1b1b19;min-width:46px;min-height:34px;object-fit:cover;
 }
 .att-video{
@@ -743,7 +743,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .cs-list{
   margin-top:6px;padding:5px;border-radius:12px;border:1px solid var(--line);
   background:var(--sheet);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
-  max-height:204px;overflow:hidden auto;overscroll-behavior:contain;
+  max-height:248px;overflow:hidden auto;overscroll-behavior:contain;
   animation:csDrop .18s cubic-bezier(.2,.9,.3,1.05) backwards;
 }
 .cs-list[hidden]{display:none}
@@ -766,9 +766,14 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .cs-opt.selected .cs-check{opacity:1;transform:scale(1)}
 .cs-check svg{width:15px;height:15px;display:block}
 .cs-bars{display:flex;align-items:flex-end;gap:2px;height:12px}
-.cs-bars i{width:2.5px;border-radius:2px;background:currentColor;opacity:.28}
-.cs-bars i:nth-child(1){height:4px}.cs-bars i:nth-child(2){height:6px}.cs-bars i:nth-child(3){height:8px}.cs-bars i:nth-child(4){height:11px}
-.cs-bars.l1 i:nth-child(-n+1),.cs-bars.l2 i:nth-child(-n+2),.cs-bars.l3 i:nth-child(-n+3),.cs-bars.l4 i:nth-child(-n+4){opacity:1}
+.cs-bars i{width:2px;border-radius:2px;background:currentColor;opacity:.28}
+.cs-bars i:nth-child(1){height:3px}.cs-bars i:nth-child(2){height:5px}.cs-bars i:nth-child(3){height:7px}.cs-bars i:nth-child(4){height:9.5px}.cs-bars i:nth-child(5){height:12px}
+.cs-bars.l1 i:nth-child(-n+1),.cs-bars.l2 i:nth-child(-n+2),.cs-bars.l3 i:nth-child(-n+3),.cs-bars.l4 i:nth-child(-n+4),.cs-bars.l5 i:nth-child(-n+5){opacity:1}
+.cs-opt-tag{
+  display:inline-block;margin-left:5px;padding:1px 5px;border-radius:5px;vertical-align:1px;
+  font-size:8.5px;font-weight:700;letter-spacing:.02em;color:var(--accent);
+  background:rgba(var(--accent-rgb),.12);border:1px solid var(--accent-border);
+}
 .mm-note{
   display:flex;gap:7px;align-items:flex-start;margin:11px 13px 13px;padding:8px 9px;border-radius:10px;
   background:rgba(var(--ov),.04);border:1px solid var(--line);font-size:10.5px;line-height:1.45;color:var(--faint);
@@ -787,7 +792,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .send.stop{background:#4c4b47;color:#f3f1ea}
 .send.stop:hover:not(:disabled){background:#5b5a56;color:#fff}
 .send.stop svg{width:13px;height:13px}
-.pending{display:flex;flex-wrap:wrap;gap:7px;padding:11px 12px 0}
+.pending{display:flex;flex-wrap:wrap;gap:7px;padding:11px 12px 0;max-height:150px;overflow-y:auto}
 .pchip{
   display:flex;align-items:center;gap:8px;min-width:0;max-width:250px;
   background:rgba(var(--ov),.05);border:1px solid var(--line);border-radius:10px;
@@ -878,10 +883,11 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .drawer{
   position:fixed;top:0;right:0;bottom:0;width:390px;max-width:92vw;z-index:40;
   background:var(--paper-solid);border-left:1px solid rgba(var(--ov),.1);
-  display:flex;flex-direction:column;transform:translateX(102%);transition:transform .2s ease;
+  display:flex;flex-direction:column;transform:translateX(102%);visibility:hidden;
+  transition:transform .2s ease,visibility 0s linear .2s;
   box-shadow:-18px 0 50px rgba(0,0,0,.45);
 }
-.drawer.open{transform:none}
+.drawer.open{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s}
 .drawer-head{display:flex;align-items:center;gap:10px;padding:15px 14px 13px 18px;border-bottom:1px solid var(--line)}
 .drawer-head h2{margin:0;font-size:16px;font-weight:600;color:var(--ink);flex:1}
 .log-list{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px;font-family:var(--mono);font-size:11.5px;line-height:1.65}
@@ -911,6 +917,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 }
 .overlay.show .modal{transform:none;opacity:1}
 .modal.wide{max-width:560px}
+.modal.settings-modal{max-width:600px}
 .modal h3{margin:0 0 5px;font-size:20px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
 .modal .sub{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.55}
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:11px;min-width:0}
@@ -1062,6 +1069,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 /* colour studio popover */
 .cstudio{
   position:fixed;z-index:95;width:256px;padding:12px;border-radius:15px;
+  max-height:calc(100vh - 20px);overflow-y:auto;box-sizing:border-box;
   background:var(--paper-solid);border:1px solid rgba(var(--ov),.14);box-shadow:var(--shadow);
   animation:popIn .18s cubic-bezier(.2,.9,.3,1.2);
 }
@@ -1155,13 +1163,13 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   background:var(--bubble);color:var(--ink);border:1px solid rgba(var(--ov),.13);
   padding:10px 17px;border-radius:12px;font-size:13px;
   box-shadow:var(--shadow);opacity:0;pointer-events:none;
-  transition:opacity .18s,transform .18s;z-index:80;max-width:90vw;text-align:center;
+  transition:opacity .18s,transform .18s;z-index:120;width:max-content;max-width:90vw;text-align:center;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.error{border-color:var(--toast-err-line,rgba(190,60,45,.45));color:var(--toast-err-ink,#8f2f24);background:var(--toast-err-bg,#f8e4e0)}
 /* Visually hidden but always exposed to assistive tech. */
 .sr-only{position:absolute !important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
+html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);background:rgba(74,28,26,.92)}
 
 /* ============================== motion ============================== */
 .main{overflow:hidden}
@@ -1171,7 +1179,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
   opacity:.09;will-change:transform;animation:auraDrift 22s ease-in-out infinite alternate;
 }
 .banner,.top-load,.stage{position:relative;z-index:1}
-.top-load{z-index:2}
+.top-load{position:absolute;z-index:6}
 
 /* brand + greeting */
 .brand-mark svg{animation:markSpinSlow 20s linear infinite;will-change:transform;transition:filter .25s}
@@ -1359,7 +1367,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
 }
 .settings-modal > :not(.set-head){margin-left:22px;margin-right:22px}
 .set-head{
-  display:flex;align-items:flex-start;gap:13px;padding:20px 20px 16px 22px;margin-bottom:4px;
+  display:flex;align-items:flex-start;gap:13px;padding:20px 22px 16px;margin-bottom:4px;
   border-bottom:1px solid var(--line);
   background:linear-gradient(180deg, rgba(var(--accent-rgb),.07), transparent);
 }
@@ -1379,7 +1387,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
 .set-close svg{width:14px;height:14px;display:block}
 .set-close:hover{background:rgba(var(--ov),.08);color:var(--ink);border-color:var(--line2);transform:rotate(90deg)}
 .settings-modal .section-title{
-  display:flex;align-items:center;gap:8px;margin:15px 0 8px;padding-top:12px;
+  display:flex;align-items:center;gap:8px;margin:15px 22px 8px;padding-top:12px;
   font-size:11px;letter-spacing:.08em;color:var(--muted);
 }
 .settings-modal .section-title.first{margin-top:14px;padding-top:0}
@@ -1394,11 +1402,12 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
   border-radius:13px;border:1px solid var(--line);background:var(--paper-solid);color:var(--muted);
   transition:transform .16s cubic-bezier(.2,.9,.3,1.2),border-color .14s,box-shadow .16s,background .14s;
 }
-.settings-modal .swatch:hover{transform:translateY(-2px);background:var(--paper-solid);border-color:var(--line2);box-shadow:0 8px 18px -12px rgba(var(--ov),.45)}
 .settings-modal .swatch.on{
   transform:translateY(-1px);border-color:var(--accent);color:var(--ink);
   box-shadow:0 0 0 1px var(--accent), 0 10px 22px -12px rgba(var(--accent-rgb),.65);
 }
+.settings-modal .swatch:hover{transform:translateY(-2px);background:var(--paper-solid);border-color:var(--line2);box-shadow:0 8px 18px -12px rgba(var(--ov),.45)}
+.settings-modal .swatch.on:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent), 0 12px 24px -12px rgba(var(--accent-rgb),.65)}
 .settings-modal .swatch .sw-dot{
   width:100%;height:34px;border-radius:0;border:0;border-bottom:1px solid var(--line);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.32), inset 0 -8px 14px -10px rgba(0,0,0,.35);
@@ -1493,21 +1502,22 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55)}
 .settings-modal .row2 .field{margin-bottom:2px}
 .settings-modal .modal-actions{
   position:sticky;bottom:0;z-index:6;
-  justify-content:space-between;align-items:center;gap:10px;margin:18px -22px 0;padding:14px 22px 16px;
+  justify-content:space-between;align-items:center;gap:10px;margin:18px -22px 0;padding:14px 44px 16px;
   border-top:1px solid var(--line);background:var(--paper-solid);
   box-shadow:0 -14px 26px -22px rgba(0,0,0,.5);
 }
 .settings-modal .modal-actions .btn{height:36px;padding:0 16px;border-radius:11px}
 .settings-modal .modal-actions .btn.primary{min-width:116px;box-shadow:0 8px 18px -10px rgba(var(--accent-rgb),.9)}
 .settings-modal .hint{font-size:11.5px;color:var(--faint);line-height:1.5}
-.settings-modal .err{padding:0 22px}
+.settings-modal .err{padding:0}
 .settings-modal .field{margin-bottom:12px}
 .settings-modal .field .color-row{gap:8px}
 @media (max-width:760px){
   .settings-modal .swatches{grid-template-columns:1fr 1fr}
   .settings-modal > :not(.set-head){margin-left:16px;margin-right:16px}
-  .set-head{padding:16px 14px 13px 16px}
-  .settings-modal .modal-actions{padding:12px 16px 14px;margin-left:-16px;margin-right:-16px}
+  .settings-modal .section-title{margin-left:16px;margin-right:16px}
+  .settings-modal .set-head{padding:16px 16px 13px;margin-left:0;margin-right:0}
+  .settings-modal .modal-actions{padding:12px 32px 14px;margin-left:-16px;margin-right:-16px}
 }
 /* ============================== glass theme ============================== */
 .bg-hint{margin:-4px 0 12px;font-size:11.5px;line-height:1.5;color:var(--faint)}
@@ -1603,6 +1613,8 @@ html.theme-glass .toast{
 html.theme-glass .folder-box{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
 html.theme-glass .folder-box:focus-within{background:rgba(255,255,255,.13)}
 html.theme-glass .notice-rail{background:rgba(18,25,42,.88);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border-color:rgba(255,255,255,.16)}
+html.theme-glass .notice-rail.limit,html.theme-glass .notice-rail.exhausted{background:rgba(223,177,115,.15);border-color:rgba(223,177,115,.42)}
+html.theme-glass .notice-rail.expired{background:rgba(230,144,132,.16);border-color:rgba(230,144,132,.44)}
 html.theme-glass .top-load{
   background:linear-gradient(90deg,rgba(255,255,255,0),#ffffff 50%,rgba(255,255,255,0));
   height:2.5px;box-shadow:0 0 14px rgba(255,255,255,.45);
@@ -1833,6 +1845,16 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     Object.keys(v).forEach(function (k) {
       if (/^--[a-z0-9-]+$/i.test(k)) root.style.setProperty(k, v[k]);
     });
+    // Restore the room backdrop too (Glass wallpaper / custom image) so it does
+    // not paint flat and pop in once /api/state lands.
+    if (d.bg) {
+      var applyBg = function () {
+        var room = document.getElementById('room');
+        if (room && !room.style.backgroundImage) room.style.backgroundImage = d.bg;
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyBg, { once: true });
+      else applyBg();
+    }
   } catch (e) {}
 })();
 </script>
@@ -1908,7 +1930,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </nav>
 
     <div class="chats-head" id="chatsHead">
-      <button class="chats-toggle" id="chatsToggle" type="button" aria-expanded="true" title="Collapse previous chats">
+      <button class="chats-toggle" id="chatsToggle" type="button" aria-expanded="true" aria-controls="historyWrap" title="Collapse previous chats">
         <span>Chats and tasks</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </button>
@@ -1992,34 +2014,46 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
                 <div class="mm-field">
                   <span class="mm-label" id="modelLabel">Model</span>
                   <div class="cselect" id="modelSelect" data-value="default">
-                    <button class="cs-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="modelLabel">
-                      <span class="cs-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span>
-                      <span class="cs-copy"><span class="cs-value">Claude default</span><span class="cs-sub">Let Claude choose</span></span>
-                      <span class="cs-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                   <button class="cs-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="modelLabel">
+                     <span class="cs-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span>
+                     <span class="cs-copy"><span class="cs-value">Claude default</span><span class="cs-sub">Let Claude choose</span></span>
+                     <span class="cs-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
                     </button>
                     <div class="cs-list" role="listbox" aria-labelledby="modelLabel" hidden>
                       <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Sonnet" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus" data-sub="Deepest reasoning" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus</span><span class="cs-opt-sub">Deepest reasoning</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Fable" data-sub="Long-horizon reasoning" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.440-4 5.9-.6L12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable</span><span class="cs-opt-sub">Long-horizon reasoning</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Haiku" data-sub="Light and quick" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6.5.3-11 4.2-11 9.4 0 1.7.5 3.2 1.4 4.4M9 17.8C6.7 19.6 4 20 4 20s.4-2.8 2.3-5.1M20 4c0 8-5.2 12.6-11 13.4"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Haiku</span><span class="cs-opt-sub">Light and quick</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5.6" data-sub="Most efficient for simpler tasks" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5.6</span><span class="cs-opt-sub">Most efficient for simpler tasks</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable 5.2" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5.2</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 5.6" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5.6</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Haiku 5.5" data-sub="Fast and light" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 3.8c-8 .4-13.6 2.8-15.7 8.2-1.3 3.4 1 6.6 4.5 5.7 5.1-1.3 8.6-7.4 11.2-13.9Z"/><path d="M4.2 20.4c2.6-5.6 6.2-9.1 10.4-11.3"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Haiku 5.5</span><span class="cs-opt-sub">Fast and light</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable 5.1" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5.1</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable 5" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 5.5" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5.5</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 5" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.8" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.8</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.7" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.7</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.6" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.6</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.3" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.3</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 3" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 3</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5.5" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5.5</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
                     </div>
                   </div>
                 </div>
                 <div class="mm-field">
                   <span class="mm-label" id="effortLabel">Effort</span>
                   <div class="cselect" id="effortSelect" data-value="default">
-                    <button class="cs-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="effortLabel">
-                      <span class="cs-ico" aria-hidden="true"><span class="cs-bars"><i></i><i></i><i></i><i></i></span></span>
-                      <span class="cs-copy"><span class="cs-value">Claude default</span><span class="cs-sub">Let Claude choose</span></span>
-                      <span class="cs-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                   <button class="cs-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="effortLabel">
+                     <span class="cs-ico" aria-hidden="true"><span class="cs-bars"><i></i><i></i><i></i><i></i><i></i></span></span>
+                     <span class="cs-copy"><span class="cs-value">Claude default</span><span class="cs-sub">Let Claude choose</span></span>
+                     <span class="cs-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
                     </button>
                     <div class="cs-list" role="listbox" aria-labelledby="effortLabel" hidden>
-                      <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><span class="cs-bars"><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Low" data-sub="Quick answers" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l1"><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Low</span><span class="cs-opt-sub">Quick answers</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Medium" data-sub="Balanced thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l2"><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Medium</span><span class="cs-opt-sub">Balanced thinking</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="High" data-sub="Deeper work" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l3"><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">High</span><span class="cs-opt-sub">Deeper work</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Max" data-sub="Longest thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l4"><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Max</span><span class="cs-opt-sub">Longest thinking</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><span class="cs-bars"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Low" data-sub="Quick answers" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l1"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Low</span><span class="cs-opt-sub">Quick answers</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Medium" data-sub="Balanced thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l2"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Medium</span><span class="cs-opt-sub">Balanced thinking</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="High" data-sub="Deeper work" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l3"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">High</span><span class="cs-opt-sub">Deeper work</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Extra" data-sub="Extra reasoning" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l4"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Extra <span class="cs-opt-tag">4x+ usage</span></span><span class="cs-opt-sub">Extra reasoning</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Max" data-sub="Longest thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l5"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Max <span class="cs-opt-tag">4x+ usage</span></span><span class="cs-opt-sub">Longest thinking</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
                     </div>
                   </div>
                 </div>
@@ -2237,7 +2271,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.1.0</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.2.0</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -2444,14 +2478,20 @@ async function api(method, url, body, opts) {
           continue;
         }
         const err = new Error((j && j.error) || ('Request failed (' + res.status + ')'));
+        err.status = res.status;
         err.payload = j;
         throw err;
       }
+      // A 2xx reply that isn't a JSON object (proxy page, truncated body) is a
+      // failed call, not a silent `null` that blows up later in the caller.
+      if (!j || typeof j !== 'object') throw new Error('The app sent an unexpected reply. Try that again.');
       return j;
     } catch (e) {
       const msg = String((e && e.message) || '');
       const timedOut = (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) || /timed out|aborted/i.test(msg);
-      const network = timedOut || (e && e.name === 'TypeError') || /failed to fetch|networkerror|load failed|fetch failed|internet disconnected/i.test(msg);
+      // Only genuine fetch failures are "network" errors — a TypeError thrown by
+      // our own code (circular JSON body, bug in a then-handler) must surface as-is.
+      const network = timedOut || (e && e.name === 'TypeError' && /failed to fetch|networkerror|load failed|fetch failed|internet disconnected|network request failed/i.test(msg));
       if (!network) throw e;
       if (timedOut) throw new Error('The app is taking too long to answer. Try that again.');
       lastErr = e;
@@ -2597,10 +2637,12 @@ function syncAccPopAria() {
 function setAccPop(open, anchor) {
   const pop = $('#accPop');
   if (!pop) return;
+  // The popup also lists "+ Add account", so it must stay reachable with an
+  // empty account list (first run, or after removing the last account).
   const wasOpen = accPopOpen;
   const prevAnchor = accPopAnchor;
   const hadFocus = pop.contains(document.activeElement);
-  accPopOpen = !!open && !!(state && (state.accounts || []).length);
+  accPopOpen = !!open;
   syncAccPopAria();
   if (!accPopOpen) {
     pop.hidden = true;
@@ -2716,7 +2758,12 @@ document.addEventListener('click', (ev) => {
   setAccPop(false);
 });
 window.addEventListener('resize', () => { if (accPopOpen) setAccPop(false); });
-window.addEventListener('scroll', () => { if (accPopOpen) setAccPop(false); }, true);
+window.addEventListener('scroll', (ev) => {
+  if (!accPopOpen) return;
+  // Scrolling the account list inside the popup must not dismiss it.
+  if (ev.target && ev.target.closest && ev.target.closest('#accPop')) return;
+  setAccPop(false);
+}, true);
 
 // ---------------- top bar / banner / hero
 
@@ -2854,7 +2901,7 @@ function renderChrome() {
 
   // bottom-left account chip
   const chip = $('#activeChip');
-  const chipSig = cur ? [cur.Id, cur.Name, cur.Type, cur.Status, cur.loginPending].join('|') : 'none';
+  const chipSig = cur ? [cur.Id, cur.Name, cur.Email || '', cur.Type, cur.Status, cur.LimitedUntil || '', cur.loginPending].join('|') : 'none';
   if (chip.dataset.sig !== chipSig) {
     chip.dataset.sig = chipSig;
     if (cur) {
@@ -2876,6 +2923,32 @@ function renderChrome() {
     ? 'Finish the current reply first' : 'Start a fresh conversation (Ctrl+Shift+O)';
 }
 
+// Mirrors pickNext() on the server: walk forward from the current account,
+// wrapping around, and return the first one that can chat right now.
+function nextUsableAccount(cur, accs) {
+  if (!cur || !accs.length) return null;
+  const i = accs.findIndex((a) => a.Id === cur.Id);
+  for (let k = 1; k <= accs.length; k++) {
+    const a = accs[(i + k + accs.length) % accs.length];
+    if (a.Id === cur.Id) continue;
+    if (a.Status === 'limited' || a.Status === 'expired' || a.Status === 'login' || a.loginPending) continue;
+    return a;
+  }
+  return null;
+}
+
+// Earliest reset among limited accounts, so "next: ..." names the soonest one
+// rather than whichever account happens to be active.
+function earliestReset(accs) {
+  let best = 0;
+  for (const a of accs || []) {
+    if (a.Status !== 'limited' || !a.LimitedUntil) continue;
+    const t = new Date(a.LimitedUntil).getTime();
+    if (Number.isFinite(t) && (!best || t < best)) best = t;
+  }
+  return best ? new Date(best).toISOString() : '';
+}
+
 function renderBanner(cur, accs) {
   const b = $('#banner');
   let html = '';
@@ -2892,13 +2965,14 @@ function renderBanner(cur, accs) {
     cls = 'warn';
   } else if (cur && cur.Status === 'limited') {
     const until = cur.LimitedUntil ? fmtWhen(cur.LimitedUntil) : '';
-    const others = accs.filter((a) => a.Id !== cur.Id && a.Status !== 'limited' && a.Status !== 'expired' && a.Status !== 'login' && !a.loginPending);
-    if (others.length) {
-      html = '<span><b>' + esc(cur.Name) + '</b> is out of usage' + (until ? ' (resets ' + esc(until) + ')' : '') + '. Sending a message moves to <b>' + esc(others[0].Name) + '</b> and carries the conversation over.</span>';
+    const nextAcc = nextUsableAccount(cur, accs);
+    if (nextAcc) {
+      html = '<span><b>' + esc(cur.Name) + '</b> is out of usage' + (until ? ' (resets ' + esc(until) + ')' : '') + '. Sending a message moves to <b>' + esc(nextAcc.Name) + '</b> and carries the conversation over.</span>';
     } else if (accs.some((a) => a.Id !== cur.Id && (a.Status === 'expired' || a.Status === 'login' || a.loginPending))) {
       html = '<span><b>' + esc(cur.Name) + '</b> is out of usage' + (until ? ' (resets ' + esc(until) + ')' : '') + ' and no other signed-in account is available. Sign in to another account or wait for the reset.</span>';
     } else {
-      html = '<span>All accounts are out of usage. Waiting for a limit to reset' + (until ? ' (next: ' + esc(until) + ')' : '') + ' — a message you send now goes out automatically when one is free again.</span>';
+      const resetTxt = fmtWhen(earliestReset(accs)) || until;
+      html = '<span>All accounts are out of usage. Waiting for a limit to reset' + (resetTxt ? ' (next: ' + esc(resetTxt) + ')' : '') + ' — a message you send now goes out automatically when one is free again.</span>';
     }
     cls = 'warn';
   }
@@ -2930,9 +3004,9 @@ function renderHero(cur, accs) {
     cta = '<button class="btn primary" type="button" data-hero="login">Sign in to ' + esc(cur.Name) + '</button>';
   } else if (cur.Status === 'limited') {
     const until = cur.LimitedUntil ? fmtWhen(cur.LimitedUntil) : '';
-    const others = accs.filter((a) => a.Id !== cur.Id && a.Status !== 'limited' && a.Status !== 'expired' && a.Status !== 'login' && !a.loginPending);
-    sub = others.length
-      ? cur.Name + ' is out of usage' + (until ? ' until ' + until : '') + '. Type a message and it will be sent with ' + others[0].Name + ' — the history comes along.'
+    const nextAcc = nextUsableAccount(cur, accs);
+    sub = nextAcc
+      ? cur.Name + ' is out of usage' + (until ? ' until ' + until : '') + '. Type a message and it will be sent with ' + nextAcc.Name + ' — the history comes along.'
       : 'All accounts are out of usage' + (until ? ' until ' + until : '') + '. You can type now — your message goes out automatically once an account is free again.';
   } else {
     sub = 'Chatting with ' + cur.Name + '. If this account runs out of usage, the app moves to your next account and carries this conversation over.';
@@ -3171,8 +3245,10 @@ function uploadPending(item) {
     }
   };
   xhr.onerror = () => { if (!item.removed) failPending(item, 'Upload failed — could not reach the app server.'); };
+  xhr.ontimeout = () => { if (!item.removed) failPending(item, 'Upload timed out. Try again.'); };
   xhr.onabort = () => { /* handled by removePending */ };
-  xhr.send(item.file);
+  xhr.timeout = 30 * 60 * 1000;
+  try { xhr.send(item.file); } catch (e) { failPending(item, 'Upload failed — ' + (e && e.message ? e.message : 'could not start')); }
 }
 
 function dropPreview(item) {
@@ -3215,13 +3291,19 @@ function discardAllPending() {
 
 /** Drop the chips for attachments that were just sent. The server already owns
  *  those uploads (the message references them), so do NOT DELETE them. */
-function clearSentPending() {
+function clearSentPending(sent) {
+  // Only the attachments that were actually part of this send leave the tray;
+  // anything the user attached while the request was in flight stays put.
+  const ids = new Set((Array.isArray(sent) ? sent : pending).map((p) => p && p.id).filter(Boolean));
+  const keep = [];
   for (const item of pending.slice()) {
-    item.removed = true;
-    try { if (item.xhr) item.xhr.abort(); } catch (e) { /* ignore */ }
-    dropPreview(item);
+    if (ids.has(item.id)) {
+      item.removed = true;
+      try { if (item.xhr) item.xhr.abort(); } catch (e) { /* ignore */ }
+      dropPreview(item);
+    } else keep.push(item);
   }
-  pending = [];
+  pending = keep;
   renderPending();
   refreshComposer();
 }
@@ -3355,15 +3437,21 @@ function makeCustomMedia(a, kind) {
     scrub.setAttribute('aria-valuenow', String(Math.round(t)));
     timeEl.textContent = fmtMediaTime(t) + ' / ' + fmtMediaTime(d);
   };
+  let lastPlaying = null, lastMuted = null;
   const sync = () => {
     const playing = !el.paused && !el.ended;
     wrap.classList.toggle('playing', playing);
-    playBtn.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-    const pl = playing ? 'Pause' : 'Play';
-    playBtn.title = pl;
-    playBtn.setAttribute('aria-label', pl);
-    if (bigBtn) bigBtn.title = playing ? 'Pause video' : 'Play video';
-    if (muteBtn) {
+    // timeupdate fires ~4x/sec; only touch the DOM icons/labels on real state changes.
+    if (playing !== lastPlaying) {
+      lastPlaying = playing;
+      playBtn.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+      const pl = playing ? 'Pause' : 'Play';
+      playBtn.title = pl;
+      playBtn.setAttribute('aria-label', pl);
+      if (bigBtn) bigBtn.title = playing ? 'Pause video' : 'Play video';
+    }
+    if (muteBtn && el.muted !== lastMuted) {
+      lastMuted = el.muted;
       muteBtn.innerHTML = el.muted ? ICON_MUTE : ICON_VOL;
       const ml = el.muted ? 'Unmute' : 'Mute';
       muteBtn.title = ml;
@@ -3564,6 +3652,7 @@ window.addEventListener('drop', (ev) => {
 // ---------------- lightbox
 
 let lightboxOpener = null;
+let lightboxFocusTimer = 0;
 function openLightbox(url, name) {
   const box = $('#lightbox');
   const img = $('#lightboxImg');
@@ -3571,11 +3660,16 @@ function openLightbox(url, name) {
   img.src = url;
   img.alt = name || 'image';
   box.classList.add('show');
-  setTimeout(() => { const c = $('#lightboxClose'); if (c && box.classList.contains('show')) { try { c.focus(); } catch (e) {} } }, 30);
+  clearTimeout(lightboxFocusTimer);
+  lightboxFocusTimer = setTimeout(() => {
+    const c = $('#lightboxClose');
+    if (c && box.classList.contains('show')) { try { c.focus(); } catch (e) {} }
+  }, 30);
 }
 function closeLightbox() {
   const box = $('#lightbox');
   if (!box.classList.contains('show')) return;
+  clearTimeout(lightboxFocusTimer);
   box.classList.remove('show');
   $('#lightboxImg').removeAttribute('src');
   const op = lightboxOpener;
@@ -3670,7 +3764,18 @@ function updateDownloadExtras(rec, m) {
     return;
   }
   const items = extractDownloadables(String(m.text || ''));
-  const key = items.map((i) => i.name + ':' + (i.url || i.text.length)).join('|');
+  // Key on a real content hash, not text length: an edited reply with the same
+  // length would otherwise keep serving the stale cached chip/label.
+  const hashText = (s) => {
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193);
+      h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+    }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + s.length;
+  };
+  const key = items.map((i) => i.name + ':' + (i.url || hashText(i.text || ''))).join('|');
   if (!key) {
     if (rec.extraEl) { rec.extraEl.remove(); rec.extraEl = null; rec.extraKey = ''; }
     return;
@@ -3733,7 +3838,9 @@ function richInlineHtml(src) {
   const hold = (html) => { held.push(html); return '\u0000' + (held.length - 1) + '\u0000'; };
   let s = esc(src)
     .replace(/`([^`\n]+)`/g, (_, c) => hold('<code class="inline">' + c + '</code>'))
-    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) =>
+    // Balanced parentheses are valid in URLs (Wikipedia-style links); stop at
+    // the first unmatched closing paren rather than truncating the href.
+    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g, (_, label, url) =>
       hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'))
     .replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -3741,7 +3848,12 @@ function richInlineHtml(src) {
     .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
     .replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?![*\w])/g, '$1<em>$2</em>')
     .replace(/(^|[^\w])_(?!\s)([^_\n]+?)_(?![_\w])/g, '$1<em>$2</em>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)] || '');
+  // Resolve nested placeholders too: an inline code span inside a link label
+  // leaves a second marker inside the held anchor HTML.
+  for (let pass = 0; pass < 6 && /\u0000\d+\u0000/.test(s); pass++) {
+    s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => held[Number(i)] || '');
+  }
+  return s.replace(/\u0000\d+\u0000/g, '');
 }
 
 /** Inline + block formatting for non-code stretches: headings, lists, quotes, rules. */
@@ -3860,12 +3972,18 @@ document.addEventListener('click', async (e) => {
   if (!code) return;
   try {
     const txt = code.textContent || '';
-    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
-    else {
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(txt); copied = true; } catch (e) { copied = false; }
+    }
+    if (!copied) {
       const ta = document.createElement('textarea');
       ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      document.body.appendChild(ta); ta.select();
+      try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+      ta.remove();
     }
+    if (!copied) { toast('Could not copy - select the code and press Ctrl+C.', true); return; }
     btn.textContent = 'Copied'; btn.classList.add('ok');
     try { uiBlip('toggle'); } catch {}
     clearTimeout(btn.__t);
@@ -4013,11 +4131,13 @@ async function sendMessage() {
       : 'send-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     window.__lastSend = { key: sendKey, id: clientId, at: Date.now(), unconfirmed: true };
     const payload = { text, attachments: attIds, clientId };
+    const sentPending = ready.slice();
     await api('POST', '/api/chat/send', payload, { retries: 3, retryDelay: 500 });
     window.__lastSend.unconfirmed = false;
-    ta.value = '';
-    autoGrow();
-    clearSentPending();
+    // If the user already started typing the next message while this send was
+    // in flight, keep it — only clear the textarea when it still holds what we sent.
+    if (ta.value.trim() === text) { ta.value = ''; autoGrow(); }
+    clearSentPending(sentPending);
     pinned = true;
     announce('Message sent. Claude is answering.');
   } catch (e) {
@@ -4113,7 +4233,8 @@ function renderHistory() {
   const list = $('#historyList');
   const wrap = $('#historyWrap');
   const head = $('#chatsHead');
-  const q = ($('#historySearch').value || '').trim().toLowerCase();
+  const qRaw = ($('#historySearch').value || '').trim();
+  const q = qRaw.toLowerCase();
   const desc = state.settings.chatSortDesc !== false;
   const sortBtn = $('#sortBtn');
   if (sortBtn) {
@@ -4151,7 +4272,7 @@ function renderHistory() {
   if (!shown.length) {
     const d = document.createElement('div');
     d.className = 'hist-empty';
-    d.textContent = q ? 'No previous chats match “' + q + '”.' : 'No previous chats yet. Start chatting and your conversations will show up here.';
+    d.textContent = q ? 'No previous chats match "' + qRaw + '".' : 'No previous chats yet. Start chatting and your conversations will show up here.';
     frag.appendChild(d);
   }
   let freshIdx = 0;
@@ -4292,13 +4413,17 @@ function openRenameModal(c) {
   const ov = $('#renameOverlay');
   ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   ov.classList.add('show');
-  setTimeout(() => {
+  clearTimeout(renameFocusTimer);
+  renameFocusTimer = setTimeout(() => {
+    if (!renameChatId || !ov.classList.contains('show')) return;
     const inp = $('#renameInput');
     if (inp) { inp.focus(); inp.select(); }
   }, 40);
 }
+let renameFocusTimer = 0;
 
 function closeRenameModal() {
+  clearTimeout(renameFocusTimer);
   renameChatId = null;
   const ov = $('#renameOverlay');
   ov.classList.remove('show');
@@ -4321,8 +4446,15 @@ async function saveRename() {
       const entry = (state.chatHistory || []).find((x) => x.id === id);
       if (entry) entry.title = finalTitle;
     }
+    // Re-render first so the history row is rebuilt, then return focus to it
+    // (the old menu opener was removed by renderHistory).
+    const op = $('#renameOverlay')._opener;
     closeRenameModal();
     if (state) { renderChrome(); renderHistory(); }
+    const row = document.querySelector('#historyList .hist-item[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (row) { try { row.focus({ preventScroll: true }); } catch (e) {} }
+    else if (op && op.isConnected) { try { op.focus({ preventScroll: true }); } catch (e) {} }
+    else { const inp = $('#input'); if (inp) try { inp.focus({ preventScroll: true }); } catch (e) {} }
     toast('Renamed chat');
   } catch (e) {
     $('#renameErr').textContent = e.message;
@@ -4526,14 +4658,17 @@ function openAccModal(acc) {
   const ov = $('#overlay');
   ov._opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   ov.classList.add('show');
-  setTimeout(() => {
+  clearTimeout(accFocusTimer);
+  accFocusTimer = setTimeout(() => {
     if (!accModalOpen) return;
-    const target = editingId ? $('#mName') : $('#mName');
+    const target = $('#mName');
     if (target) { try { target.focus({ preventScroll: true }); } catch (e) {} }
   }, 40);
 }
 
+let accFocusTimer = 0;
 function closeAccModal() {
+  clearTimeout(accFocusTimer);
   accModalOpen = false;
   const ov = $('#overlay');
   ov.classList.remove('show');
@@ -4545,6 +4680,8 @@ $('#mClearProfile').addEventListener('click', async () => {
   const id = editingId;
   const acc = id && state && (state.accounts || []).find((a) => a.Id === id);
   if (!acc) return;
+  const btn = $('#mClearProfile');
+  if (btn.disabled) return;
   const ok = await uiConfirm({
     title: 'Clear browser data for ' + acc.Name + '?',
     body: 'This removes the saved browser profile for this account (cookies, signed-in session and cache). The account stays in your list, and you will need to sign in to it again.',
@@ -4553,11 +4690,12 @@ $('#mClearProfile').addEventListener('click', async () => {
     danger: true,
   });
   if (!ok) return;
-  const btn = $('#mClearProfile');
   btn.disabled = true;
   try {
     await api('POST', '/api/accounts/' + id + '/profile');
-    closeAccModal();
+    // The user may have closed this modal and opened another account while the
+    // request ran; never close a modal that now belongs to someone else.
+    if (editingId === id) closeAccModal();
     toast('Browser data cleared for ' + acc.Name + ' — sign in again when ready.');
   } catch (e) {
     toast(e.message, true);
@@ -4578,11 +4716,13 @@ $('#mSave').addEventListener('click', async () => {
   $('#mEmail').removeAttribute('aria-invalid');
   if (!name) { $('#mErr').textContent = 'Give the account a short label.'; $('#mName').setAttribute('aria-invalid', 'true'); $('#mName').focus(); return; }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#mErr').textContent = 'That email doesn\u2019t look right — fix it or leave it empty.'; $('#mEmail').setAttribute('aria-invalid', 'true'); $('#mEmail').focus(); return; }
+  const wasEditing = editingId;
+  if (btn.disabled) return;
   btn.disabled = true;
   try {
-    if (editingId) {
-      const j = await api('PUT', '/api/accounts/' + editingId, { name, email, type });
-      closeAccModal();
+    if (wasEditing) {
+      const j = await api('PUT', '/api/accounts/' + encodeURIComponent(wasEditing), { name, email, type });
+      if (editingId === wasEditing) closeAccModal();
       toast('Saved ' + ((j && j.account && j.account.Name) || name));
     } else {
       const j = await api('POST', '/api/accounts', { name, email, type });
@@ -4593,10 +4733,10 @@ $('#mSave').addEventListener('click', async () => {
   } catch (e) {
     // The server may have created the account and then failed to open the
     // sign-in window. Close the modal so a retry cannot add a duplicate.
-    if (!editingId && e && e.payload && e.payload.account) {
-      closeAccModal();
+    if (!wasEditing && e && e.payload && e.payload.account) {
+      if (editingId === null) closeAccModal();
       toast('Account added, but the sign-in window could not open: ' + e.message + ' Press Sign in on the account row.', true);
-    } else {
+    } else if (accModalOpen && editingId === wasEditing) {
       $('#mErr').textContent = e.message;
     }
   } finally {
@@ -4608,14 +4748,16 @@ $('#mCancel').addEventListener('click', closeAccModal);
 $('#overlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#overlay')) closeAccModal(); });
 
 $('#navAccounts').addEventListener('click', (ev) => { ev.stopPropagation(); setAccPop(!accPopOpen, $('#navAccounts')); });
-$('#topPill').addEventListener('click', (ev) => { ev.stopPropagation(); if ((state && (state.accounts || []).length)) setAccPop(!accPopOpen, $('#topPill')); });
+$('#topPill').addEventListener('click', (ev) => { ev.stopPropagation(); setAccPop(!accPopOpen, $('#topPill')); });
 
 // ---------------- activity drawer
 
 function setDrawer(open) {
   const wasOpen = drawerOpen;
   drawerOpen = open;
-  $('#logDrawer').classList.toggle('open', open);
+  const drawerEl = $('#logDrawer');
+  drawerEl.classList.toggle('open', open);
+  if ('inert' in drawerEl) drawerEl.inert = !open;
   $('#drawerBack').classList.toggle('show', open);
   if (open) {
     renderLogs();
@@ -4879,11 +5021,13 @@ function mirrorFirstPaint() {
       if (val) v[p] = val;
     }
     const anim = root.classList.contains('anim-off') ? 'off' : (root.classList.contains('anim-subtle') ? 'subtle' : 'full');
-    const sig = [anim, root.classList.contains('theme-glass'), root.style.colorScheme || '', JSON.stringify(v)].join('|');
+    const roomEl = document.getElementById('room');
+    const bg = roomEl ? (roomEl.style.backgroundImage || '') : '';
+    const sig = [anim, root.classList.contains('theme-glass'), root.style.colorScheme || '', bg, JSON.stringify(v)].join('|');
     if (sig === fpSigLast) return;
     fpSigLast = sig;
     localStorage.setItem('cas.firstpaint', JSON.stringify({
-      glass: root.classList.contains('theme-glass'), anim, s: root.style.colorScheme || '', v,
+      glass: root.classList.contains('theme-glass'), anim, s: root.style.colorScheme || '', bg, v,
     }));
   } catch (e) {}
 }
@@ -5124,6 +5268,7 @@ function sampleImageAccent(url) {
 }
 
 let themeSigLast = '';
+let themeRenderSig = '';
 let animLevelLast = '';
 function applyAnimLevel(level) {
   const v = ['full', 'subtle', 'off'].includes(level) ? level : 'full';
@@ -5183,7 +5328,7 @@ function applyTheme(s) {
   const accentPref = typeof s.themeAccent === 'string' && HEX_RE.test(s.themeAccent) ? s.themeAccent.toLowerCase() : 'auto';
   let tintHex = '#d97757';
   if (accentPref !== 'auto') tintHex = accentPref;
-  else if (preset === 'glass') tintHex = '#5aa7ff';
+  else if (preset === 'glass') tintHex = ROOM_PRESETS.glass.auto || '#a8dfff';
   else if (preset) tintHex = ROOM_PRESETS[preset].accent || '#d97757';
   else if (s.themePreset === 'color' && HEX_RE.test(s.themeColor || '')) { const a = deriveAccent(colorHex); tintHex = rgbToHex(a[0], a[1], a[2]); }
   applySurfaceVars(colorHex, s.themePreset === 'image' && !!s.themeImage, tintHex, isGlass);
@@ -5228,7 +5373,10 @@ function applyTheme(s) {
 function maybeApplyTheme(s) {
   if (!s) return;
   const sig = [s.themePreset, s.themeColor, s.themeAccent, s.themeDim, s.themeBlur, s.themeImage, s.wallpaperUrl].join('|');
-  if (sig === themeSigLast && $('#room').dataset.bgSig === sig) return;
+  // One shared signature: the old code compared this 7-field signature against
+  // the 5-field one applyTheme stored, so every render re-applied the theme.
+  if (sig === themeRenderSig && $('#room').dataset.bgSig === sig) return;
+  themeRenderSig = sig;
   $('#room').dataset.bgSig = sig;
   applyTheme(s);
 }
@@ -5552,7 +5700,10 @@ function closeColorStudio(revert) {
     if (norm) { markHexInvalid(false); csSetHex(norm, true); }
     else markHexInvalid(hexIn.value.trim() !== '');
   });
-  hexIn.addEventListener('blur', () => {
+  hexIn.addEventListener('blur', (ev) => {
+    // Clicking Apply blurs the field first; do not paper over invalid text with
+    // the previous colour before Apply can see it and reject it.
+    if (ev.relatedTarget && ev.relatedTarget.id === 'csApply') return;
     // Restore the last valid colour if the field was left with partial junk.
     if (!normalizeHexInput(hexIn.value)) { hexIn.value = colorStudio.hex; markHexInvalid(false); }
   });
@@ -5568,6 +5719,7 @@ function closeColorStudio(revert) {
     const typed = normalizeHexInput(hexIn.value);
     if (!typed) {
       markHexInvalid(true);
+      toast('Enter a 6-digit hex colour, like #d97757.', true);
       try { hexIn.focus(); } catch (e) { /* ignore */ }
       return;
     }
@@ -5769,7 +5921,8 @@ async function checkForUpdates(manual) {
     }
   } catch (e) {
     UPDATE_STATE.error = 'Could not check GitHub: ' + (e && e.message ? e.message : 'network error') + '.';
-    if (!UPDATE_STATE.info) UPDATE_STATE.info = { ok: false, current: state && state.versionName, error: e && e.message };
+    // Never leave stale "update available" data on screen after a failed check.
+    UPDATE_STATE.info = { ok: false, current: state && state.versionName, error: e && e.message };
   } finally {
     UPDATE_STATE.busy = false;
     refreshUpdateUi();
@@ -5913,6 +6066,7 @@ $('#sImportInput').addEventListener('change', async (ev) => {
       if (state) state.settings = Object.assign({}, state.settings, j.settings);
       themeSigLast = '';
       applyAnimLevel(state && state.settings.animLevel);
+      syncSettingsDirtyUi();
       applyTheme(state && state.settings);
       syncSettingsModal();
       // Apply the imported settings to the rest of the window too (auto-switch
@@ -5934,30 +6088,43 @@ $('#bgDim').addEventListener('input', () => {
   $('#bgDimOut').textContent = v + '%';
   rangePct($('#bgDim'));
 });
-$('#bgDim').addEventListener('change', async () => {
-  const v = Number($('#bgDim').value);
+$('#bgDim').addEventListener('change', async (ev) => {
+  const el = ev.currentTarget;
+  const v = Number(el.value);
   try { await queueSettings({ themeDim: v }); syncBgControls(); }
   catch (e) {
     toast(e.message, true);
-    const s = (state && state.settings) || {};
-    document.documentElement.style.setProperty('--room-dim', String((Number(s.themeDim) || 0) / 100));
-    syncBgControls();
+    // A newer drag may already have started; only roll back our own value.
+    if (Number(el.value) === v) {
+      const s = (state && state.settings) || {};
+      document.documentElement.style.setProperty('--room-dim', String((Number(s.themeDim) || 0) / 100));
+      syncBgControls();
+    }
   }
 });
-$('#bgBlur').addEventListener('input', () => {
-  const v = Number($('#bgBlur').value);
-  document.documentElement.style.setProperty('--room-blur', v + 'px');
+let blurPreviewRaf = 0, blurPreviewV = 0;
+$('#bgBlur').addEventListener('input', (ev) => {
+  const v = Number(ev.currentTarget.value);
+  blurPreviewV = v;
   $('#bgBlurOut').textContent = v + 'px';
-  rangePct($('#bgBlur'));
+  rangePct(ev.currentTarget);
+  if (blurPreviewRaf) return;
+  blurPreviewRaf = requestAnimationFrame(() => {
+    blurPreviewRaf = 0;
+    document.documentElement.style.setProperty('--room-blur', blurPreviewV + 'px');
+  });
 });
-$('#bgBlur').addEventListener('change', async () => {
-  const v = Number($('#bgBlur').value);
+$('#bgBlur').addEventListener('change', async (ev) => {
+  const el = ev.currentTarget;
+  const v = Number(el.value);
   try { await queueSettings({ themeBlur: v }); syncBgControls(); }
   catch (e) {
     toast(e.message, true);
-    const s = (state && state.settings) || {};
-    document.documentElement.style.setProperty('--room-blur', (Number(s.themeBlur) || 0) + 'px');
-    syncBgControls();
+    if (Number(el.value) === v) {
+      const s = (state && state.settings) || {};
+      document.documentElement.style.setProperty('--room-blur', (Number(s.themeBlur) || 0) + 'px');
+      syncBgControls();
+    }
   }
 });
 
@@ -6115,9 +6282,19 @@ function setupCustomSelect(root, onChange) {
   const isOpen = () => !list.hidden;
   const open = () => {
     if (isOpen()) return;
+    // Only one dropdown stays expanded at a time (Model / Effort, settings selects).
+    for (const other of document.querySelectorAll('.cselect')) {
+      if (other !== root && other._closeList && !other.querySelector('.cs-list').hidden) other._closeList();
+    }
     list.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
     for (const o of opts) o.classList.toggle('active', o.classList.contains('selected'));
+    // Long lists (the full Claude model roster) open scrolled to the current
+    // pick instead of always showing the top of the list.
+    const sel = opts.find((o) => o.classList.contains('selected')) || opts[0];
+    const lr = list.getBoundingClientRect(), sr = sel.getBoundingClientRect();
+    if (sr.top < lr.top) list.scrollTop -= (lr.top - sr.top) + 5;
+    else if (sr.bottom > lr.bottom) list.scrollTop += (sr.bottom - lr.bottom) + 5;
     if (root.closest('#modelMenu') && window._placeModelMenu) requestAnimationFrame(window._placeModelMenu);
   };
   const closeList = (focusTrigger) => {
@@ -6176,8 +6353,14 @@ function setupCustomSelect(root, onChange) {
         for (const o of opts) o.classList.remove('active');
         opts[opts.length - 1].classList.add('active'); opts[opts.length - 1].focus();
       } else if (ev.key === 'Tab') {
-        ev.preventDefault();
-        closeList(true);
+        // Close the list but let Tab move focus on naturally (never swallow it).
+        const dir = ev.shiftKey ? -1 : 1;
+        const focusables = Array.from(root.closest('.model-menu, .settings-modal, .overlay, body').querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null && el !== trigger);
+        const ordered = [trigger, ...focusables];
+        const at = ordered.indexOf(trigger) + dir;
+        const target = ordered[at >= 0 && at < ordered.length ? at : (dir > 0 ? 0 : ordered.length - 1)] || null;
+        closeList(false);
+        if (target) setTimeout(() => { try { target.focus(); } catch (e) {} }, 0);
       } else if (ev.key === 'Escape') {
         ev.preventDefault(); ev.stopPropagation();
         closeList(true);
@@ -6234,7 +6417,9 @@ window._placeModelMenu = function placeModelMenu() {
   menu.style.left = Math.max(8, Math.min(vw - mw - 8, r.right - mw)) + 'px';
   const spaceBelow = vh - r.bottom - 18;
   const spaceAbove = r.top - 18;
-  if (spaceBelow >= 230 || spaceBelow >= spaceAbove) {
+  // The full model roster makes the menu tall; only drop below the button when
+  // there is real room for it, otherwise open upward into the larger space.
+  if (spaceBelow >= 420 || (spaceBelow >= 230 && spaceBelow >= spaceAbove)) {
     menu.style.top = (r.bottom + 10) + 'px';
     menu.style.bottom = 'auto';
     menu.style.maxHeight = Math.max(120, spaceBelow) + 'px';
@@ -6279,7 +6464,16 @@ document.addEventListener('focusin', (e) => {
   closeModelMenu();
 });
 window.addEventListener('resize', () => { const m = $('#modelMenu'); if (m && !m.hidden) closeModelMenu(); });
-window.addEventListener('scroll', () => { const m = $('#modelMenu'); if (m && !m.hidden) closeModelMenu(); }, true);
+// Scrolling inside the menu (a long model list, or the panel itself on a short
+// window) must keep it open; only scrolling the page behind it closes it.
+window.addEventListener('scroll', (ev) => {
+  const m = $('#modelMenu');
+  if (!m || m.hidden) return;
+  const target = ev.target;
+  if (target && target !== document && target !== window && m.contains(target)) return;
+  if (target && target !== document && target !== window && (m === target || m.contains(target))) return;
+  closeModelMenu();
+}, true);
 
 // ---------------- Escape / shortcuts
 
@@ -6293,6 +6487,7 @@ function trapModalTab(ev) {
   else {
     const open = document.querySelectorAll('.overlay.show');
     if (open.length) root = open[open.length - 1];
+    else if ($('#lightbox').classList.contains('show')) root = $('#lightbox');
     else if (drawerOpen) root = $('#logDrawer');
   }
   if (!root) return;
@@ -6318,9 +6513,14 @@ document.addEventListener('keydown', (ev) => {
     if (deleteChatId) return closeDeleteModal();
     if (accPopOpen) return setAccPop(false);
     if (!$('#modelMenu').hidden) {
-      const openList = document.querySelector('.model-menu .cs-list:not([hidden])');
-      if (openList) return openList.parentElement._closeList(true);
+      for (const root of document.querySelectorAll('#modelMenu .cselect')) {
+        if (root._closeList && !root.querySelector('.cs-list').hidden) return root._closeList(true);
+      }
       return closeModelMenu(true);
+    }
+    // Any other custom dropdown still open (settings selects etc.) closes too.
+    for (const root of document.querySelectorAll('.cselect')) {
+      if (root._closeList && !root.querySelector('.cs-list').hidden) return root._closeList(true);
     }
     if (accModalOpen) return closeAccModal();
     if (setModalOpen) return closeSettings();
@@ -6461,7 +6661,8 @@ function showNotice(n, opts) {
   const rail = $('#noticeRail');
   if (!rail || !n) return;
   const o = opts || {};
-  announce((n.title || 'Claude Switcher') + (n.body ? '. ' + n.body : ''));
+  // #noticeRail is itself an aria-live=polite status region; the title/body
+  // text update below announces once. Calling announce() too read it twice.
   rail.className = 'notice-rail ' + (n.kind || 'info');
   const ico = $('#noticeIco');
   if (ico) ico.innerHTML = NOTICE_ICONS[n.kind] || NOTICE_ICONS.switched;
@@ -6613,9 +6814,14 @@ let sseRetry = 0;
 let sseLastAt = 0;
 let sseRetryTimer = null;
 let sseEverOpened = false;
+let resyncSeq = 0;
 
 function resyncState() {
-  api('GET', '/api/state', null, { retries: 3, retryDelay: 450 }).then((j) => { if (j) onState(j); }).catch(() => {});
+  // Out-of-order replies must never overwrite a newer snapshot.
+  const seq = ++resyncSeq;
+  api('GET', '/api/state', null, { retries: 3, retryDelay: 450 })
+    .then((j) => { if (j && seq === resyncSeq) onState(j); })
+    .catch(() => {});
 }
 
 function connect() {
@@ -6625,7 +6831,11 @@ function connect() {
   let es;
   try { es = new EventSource('/api/events'); } catch (e) { return; }
   sse = es;
+  // Events from a superseded EventSource (closed during reconnect) must be
+  // ignored, otherwise a late error/close tears down the fresh stream.
+  const live = () => es === sse;
   es.onopen = () => {
+    if (!live()) return;
     const wasDown = sseEverOpened || sseRetry > 0;
     sseEverOpened = true;
     sseRetry = 0;
@@ -6633,11 +6843,13 @@ function connect() {
     if (wasDown) resyncState();
   };
   es.onmessage = (ev) => {
+    if (!live()) return;
     sseLastAt = Date.now();
     try { onState(JSON.parse(ev.data)); } catch (e) { /* ignore */ }
   };
-  es.addEventListener('ping', () => { sseLastAt = Date.now(); });
+  es.addEventListener('ping', () => { if (live()) sseLastAt = Date.now(); });
   es.onerror = () => {
+    if (!live()) return;
     // EventSource retries CONNECTING on its own; if the server briefly refused
     // the connection and the browser gave up (CLOSED), reconnect manually.
     if (es.readyState === 2) {
@@ -6650,9 +6862,12 @@ function connect() {
 
 // Keep the live link honest: if no event or heartbeat has arrived for a while
 // (sleep / resume / dropped socket), rebuild the stream and resync once.
+// A stream that is still CONNECTING is left alone (unless it has been stuck for
+// over 45 seconds) — the old code tore it down every 15 seconds.
 setInterval(() => {
   if (document.hidden) return;
-  if (!sse || sse.readyState === 2 || Date.now() - sseLastAt > 45000) {
+  const stale = Date.now() - sseLastAt > 45000;
+  if (!sse || sse.readyState === 2 || stale) {
     connect();
     resyncState();
   }
@@ -6667,22 +6882,40 @@ setInterval(() => {
   } catch (e) { return; }
   let tx = window.innerWidth / 2, ty = window.innerHeight / 2;
   let x = tx, y = ty, raf = 0, shown = false;
+  // The CSS hides the glow for reduced animation levels; stop the rAF loop too
+  // instead of ticking against an invisible element.
+  const disabled = () => {
+    const c = document.documentElement.classList;
+    return c.contains('anim-off') || c.contains('anim-subtle') || document.hidden;
+  };
+  const halt = () => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    g.classList.remove('on'); shown = false;
+  };
   const step = () => {
     raf = 0;
+    if (disabled()) { halt(); return; }
     x += (tx - x) * 0.16;
     y += (ty - y) * 0.16;
     if (Math.abs(tx - x) < 0.5 && Math.abs(ty - y) < 0.5) { x = tx; y = ty; }
     g.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
     if (x !== tx || y !== ty) raf = requestAnimationFrame(step);
   };
-  const wake = () => { if (!raf) raf = requestAnimationFrame(step); };
+  const wake = () => { if (!raf && !disabled()) raf = requestAnimationFrame(step); };
   window.addEventListener('pointermove', (e) => {
+    if (disabled()) { halt(); return; }
     tx = e.clientX; ty = e.clientY;
     if (!shown) { shown = true; x = tx; y = ty; g.classList.add('on'); }
     wake();
   }, { passive: true });
-  document.documentElement.addEventListener('mouseleave', () => { g.classList.remove('on'); shown = false; });
-  window.addEventListener('blur', () => { g.classList.remove('on'); shown = false; });
+  document.documentElement.addEventListener('mouseleave', halt);
+  window.addEventListener('blur', halt);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
+  // Animation-level switches toggle root classes without firing pointer events.
+  try {
+    new MutationObserver(() => { if (disabled()) halt(); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) { /* ignore */ }
 })();
 
 // ---------------- custom confirm + control polish ----------------
@@ -6708,11 +6941,14 @@ function uiConfirm(opts) {
     $('#confirmIco').innerHTML = opts.icon || ICON_TRASH;
     const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     ov.classList.add('show');
-    setTimeout(() => { try { (danger ? cancel : ok).focus(); } catch (e) {} }, 40);
     let settled = false;
+    const focusTimer = setTimeout(() => {
+      if (!settled && ov.classList.contains('show')) { try { (danger ? cancel : ok).focus(); } catch (e) {} }
+    }, 40);
     const finish = (val) => {
       if (settled) return;
       settled = true;
+      clearTimeout(focusTimer);
       ov.classList.remove('show');
       ov.removeEventListener('mousedown', onBack);
       document.removeEventListener('keydown', onKey, true);

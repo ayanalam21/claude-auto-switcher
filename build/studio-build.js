@@ -78,8 +78,8 @@ async function main() {
   console.log('Stamping icon + version info...');
   await rcedit(exePath, {
     icon: path.join(buildDir, 'icon.ico'),
-    'file-version': '2.0.0.0',
-    'product-version': '2.0.0',
+    'file-version': (require(path.join(root, 'package.json')).version + '.0.0.0').split('.').slice(0, 4).join('.'),
+    'product-version': require(path.join(root, 'package.json')).version,
     'version-string': {
       CompanyName: 'Claude Switcher',
       FileDescription: 'Claude Switcher',

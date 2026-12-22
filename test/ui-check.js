@@ -375,7 +375,87 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     await cdp.sleep(300);
     await shot('switcher-settings.png');
     console.log('settings open:', await evalIn('document.querySelector("#setOverlay").classList.contains("show")'));
+    // Settings layout: section headings and the footer buttons must line up with
+    // the card column, not hug the modal's left/right edge; the header close
+    // shares the same right inset as Save.
+    const setGeo = JSON.parse(await evalIn(`JSON.stringify((function () {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const m = r('.settings-modal');
+      const sw = r('#bgPresets');
+      const close = r('#setClose'), cancel = r('#setCancel'), save = r('#saveSettings');
+      return {
+        over: document.querySelector('#setOverlay').classList.contains('show'),
+        modalL: Math.round(m.left), modalR: Math.round(m.right),
+        headL: Math.round(r('.settings-modal .set-head').left), headR: Math.round(r('.settings-modal .set-head').right),
+        swL: Math.round(sw.left), swR: Math.round(sw.right),
+        titlesL: Array.from(document.querySelectorAll('.settings-modal .section-title')).map((e) => Math.round(e.getBoundingClientRect().left)),
+        closeL: Math.round(close.left), closeR: Math.round(close.right),
+        cancelL: Math.round(cancel.left), cancelR: Math.round(cancel.right),
+        saveL: Math.round(save.left), saveR: Math.round(save.right),
+        actL: Math.round(r('.settings-modal .modal-actions').left), actR: Math.round(r('.settings-modal .modal-actions').right),
+      };
+    })())`));
+    console.log('settings geometry:', JSON.stringify(setGeo));
+    if (!setGeo.over) throw new Error('settings modal not open');
+    if (setGeo.titlesL.some((x) => Math.abs(x - setGeo.swL) > 1)) throw new Error('settings section titles misaligned: ' + JSON.stringify(setGeo));
+    if (Math.abs(setGeo.cancelL - setGeo.swL) > 1) throw new Error('footer Close misaligned: ' + JSON.stringify(setGeo));
+    if (Math.abs(setGeo.saveR - setGeo.swR) > 1) throw new Error('Save settings misaligned: ' + JSON.stringify(setGeo));
+    if (Math.abs(setGeo.closeR - setGeo.swR) > 1) throw new Error('header Close misaligned: ' + JSON.stringify(setGeo));
+    // The modal's scrollbar takes the last ~10px of its width, so the header's
+    // right edge sits one 22px inset past the card column, same as its left.
+    if (Math.abs((setGeo.swL - setGeo.headL) - 22) > 1 || Math.abs((setGeo.headR - setGeo.swR) - 22) > 1 || Math.abs(setGeo.headL - setGeo.modalL) > 1) {
+      throw new Error('settings header padding/inset wrong: ' + JSON.stringify(setGeo));
+    }
     await evalIn('document.querySelector("#setCancel").click()');
+    await cdp.sleep(200);
+
+    // Model menu: full Claude roster + all effort levels, and scrolling the
+    // long list must not close the menu.
+    await evalIn('document.querySelector("#modelBtn").click()');
+    await cdp.sleep(300);
+    const modelUi = JSON.parse(await evalIn(`JSON.stringify((function () {
+      const m = document.querySelector('#modelMenu');
+      const vals = (s) => Array.from(document.querySelectorAll(s + ' .cs-opt')).map((o) => o.dataset.value);
+      const b = document.querySelector('#modelBtn').getBoundingClientRect();
+      const mr = m.getBoundingClientRect();
+      return {
+        open: !m.hidden, models: vals('#modelSelect'), efforts: vals('#effortSelect'),
+        top: Math.round(mr.top), bottom: Math.round(mr.bottom), vh: window.innerHeight,
+        btnTop: Math.round(b.top), btnBottom: Math.round(b.bottom),
+      };
+    })())`));
+    console.log('model menu:', JSON.stringify(modelUi));
+    const wantModels = ['default', 'Sonnet 5.6', 'Fable 5.2', 'Opus 5.6', 'Haiku 5.5', 'Fable 5.1', 'Fable 5', 'Opus 5.5', 'Opus 5', 'Opus 4.8', 'Opus 4.7', 'Opus 4.6', 'Opus 4.3', 'Opus 3', 'Sonnet 5.5', 'Sonnet 5'];
+    if (!modelUi.open || JSON.stringify(modelUi.models) !== JSON.stringify(wantModels)) throw new Error('model roster mismatch: ' + JSON.stringify(modelUi.models));
+    if (JSON.stringify(modelUi.efforts) !== JSON.stringify(['default', 'Low', 'Medium', 'High', 'Extra', 'Max'])) throw new Error('effort list mismatch: ' + JSON.stringify(modelUi.efforts));
+    if (modelUi.top < 0 || modelUi.bottom > modelUi.vh) throw new Error('model menu leaves the viewport: ' + JSON.stringify(modelUi));
+    await evalIn('document.querySelector("#modelSelect .cs-trigger").click()');
+    await cdp.sleep(350);
+    const listState = JSON.parse(await evalIn(`(function () {
+      const l = document.querySelector('#modelSelect .cs-list');
+      const before = !l.hidden && !document.querySelector('#modelMenu').hidden;
+      l.scrollTop = 140;
+      return JSON.stringify({ before, scrollH: l.scrollHeight, clientH: l.clientHeight });
+    })()`));
+    await cdp.sleep(300);
+    const afterScroll = JSON.parse(await evalIn(`JSON.stringify((function () {
+      const l = document.querySelector('#modelSelect .cs-list');
+      const m = document.querySelector('#modelMenu');
+      return { menuOpen: !m.hidden, listOpen: !l.hidden, scrollTop: l.scrollTop, top: Math.round(m.getBoundingClientRect().top), bottom: Math.round(m.getBoundingClientRect().bottom), vh: window.innerHeight };
+    })())`));
+    console.log('model list scroll:', JSON.stringify({ listState, afterScroll }));
+    if (!listState.before || listState.scrollH <= listState.clientH) throw new Error('model list did not expand into a scrollable list');
+    if (!afterScroll.menuOpen || !afterScroll.listOpen || afterScroll.scrollTop <= 0) throw new Error('scrolling the model list closed the menu: ' + JSON.stringify(afterScroll));
+    if (afterScroll.top < 0 || afterScroll.bottom > afterScroll.vh) throw new Error('expanded model menu leaves the viewport: ' + JSON.stringify(afterScroll));
+    await evalIn('document.querySelector("#modelClose").click()');
+    await cdp.sleep(200);
+    if (!(await evalIn('document.querySelector("#modelMenu").hidden'))) throw new Error('model menu close button did not close it');
+    await evalIn('document.querySelector("#modelBtn").click()');
+    await cdp.sleep(200);
+    await evalIn('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    await cdp.sleep(200);
+    if (!(await evalIn('document.querySelector("#modelMenu").hidden'))) throw new Error('Escape did not close the model menu');
+    console.log('model roster + scroll checks OK');
 
     // open activity drawer
     await evalIn('document.querySelector("#logBtn").click()');
@@ -447,7 +527,9 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       tipEl.focus();
       const focusTipShown = tip.classList.contains('show');
       tipEl.blur();
-      const btn = document.querySelector('#newChatBtn');
+      // A button that is always enabled: new-chat is intentionally disabled
+      // while the server is still opening the next chat.
+      const btn = document.querySelector('#settingsBtn');
       const r = btn.getBoundingClientRect();
       btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
       const rip = !!btn.querySelector('.rip');

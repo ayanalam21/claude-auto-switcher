@@ -1,4 +1,4 @@
-Claude Switcher 2.1.0
+Claude Switcher 2.2.0
 ===========================
 
 Its own chat window for Claude, with several accounts behind it. Each account
@@ -16,7 +16,7 @@ After that everything happens inside the app's own window.
 QUICK START
 -----------
 1. Double-click "Claude Switcher.exe".
-   - The app window opens (a clean, chromeless window titled "Claude Auto
+   - The app window opens (a clean, chromeless window titled "Claude
      Switcher"). No console window, no browser tabs.
 2. On first run the "Add account" box pops up:
      * Label: anything you like ("Main", "Backup", "Work"...)

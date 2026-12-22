@@ -1,6 +1,7 @@
 node_modules/
 dist/
 build/app.cjs
+build/app-lite.cjs
 build/sea-prep.blob
 build/sea-config.json
 build/icon.ico

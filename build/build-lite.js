@@ -40,7 +40,9 @@ async function main() {
   execFileSync(process.execPath, [path.join(buildDir, 'make-icon.js')], { stdio: 'inherit' });
 
   // 2. Bundle the app exactly like the full build (ui.html embedded as text).
-  const bundlePath = path.join(buildDir, 'app.cjs');
+  // Keep the lite bundle in its own file so it never clobbers build/app.cjs
+  // (sea-config.json points at that one for the full exe).
+  const bundlePath = path.join(buildDir, 'app-lite.cjs');
   await esbuild.build({
     entryPoints: [path.join(root, 'src', 'main.js')],
     bundle: true,

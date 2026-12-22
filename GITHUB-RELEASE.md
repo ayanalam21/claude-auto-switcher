@@ -1,16 +1,16 @@
-# Put Claude Switcher on GitHub (so friends can install it with one command)
+﻿# Put Claude Switcher on GitHub (so friends can install it with one command)
 
 Everything is already prepared in this folder:
 
-- `.github/workflows/release.yml` — every time you push a version tag (`v2.0.0`, `v2.0.1`, ...)
+- `.github/workflows/release.yml` â€” every time you push a version tag (`v2.2.0`, `v2.2.1`, ...)
   GitHub first runs the test gate (`installer-check`, `feature-check`, `mock-test`, `switch-check`),
   then builds the full exe and the lite exe on a Windows machine, writes a `.sha256` checksum for
   each zip, signs the exes when signing is configured, and attaches everything to a GitHub Release.
-- `install.ps1` — the installer your friends run in PowerShell. It fetches the **latest**
+- `install.ps1` â€” the installer your friends run in PowerShell. It fetches the **latest**
   release, downloads the right zip (retrying and resuming if the connection drops), verifies the
   published `.sha256` checksum when present, installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`,
   closes the old copy only after the new one is on disk, and opens the app.
-- `.gitignore` — keeps `node_modules\`, `dist\` and build junk out of the repo.
+- `.gitignore` â€” keeps `node_modules\`, `dist\` and build junk out of the repo.
 
 ## One-time setup
 
@@ -38,7 +38,7 @@ Everything is already prepared in this folder:
    (If it asks you to sign in, sign in with your GitHub account. A browser window / device code
    appears the first time.)
 
-4. **Point `install.ps1` at your repo** — open `install.ps1` and replace
+4. **Point `install.ps1` at your repo** â€” open `install.ps1` and replace
    `ayanalam21` with your GitHub username (two places: the comment at the top is
    optional, the `$Owner = ...` line is the one that matters). Commit and push that edit:
    ```powershell
@@ -47,15 +47,15 @@ Everything is already prepared in this folder:
    git push
    ```
 
-5. **Publish the first release** — push a version tag:
+5. **Publish the first release** â€” push a version tag:
    ```powershell
-   git tag v2.0.0
-   git push origin v2.0.0
+   git tag v2.2.0
+   git push origin v2.2.0
    ```
-   Open your repo on GitHub -> **Actions** tab. "Build and Release" runs for ~2–3 minutes and
+   Open your repo on GitHub -> **Actions** tab. "Build and Release" runs for ~2â€“3 minutes and
    builds both exes. When it turns green, the **Releases** page has both zips attached.
 
-   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v0.1`
+   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v2.2.0`
    -> attach the `Claude Switcher 0.1.zip` (and lite zip) written by
    `node build\build.js` / `node build\build-lite.js` (in your Downloads folder or `DOWNLOADS_DIR`) ->
    "Publish release". The installer finds the newest release either way. (Without the `.sha256`
@@ -83,11 +83,11 @@ irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/insta
 After changing the code, commit + push as usual, then:
 
 ```powershell
-git tag v2.0.1
-git push origin v2.0.1
+git tag v2.2.1
+git push origin v2.2.1
 ```
 
-Wait for Actions to finish — everyone's install command now gets `v2.0.1` automatically.
+Wait for Actions to finish â€” everyone's install command now gets `v2.2.1` automatically.
 
 ## Optional: code signing
 

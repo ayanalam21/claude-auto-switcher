@@ -85,26 +85,38 @@ function buildHandoff(transcript, settings) {
 
   const format = (list) => list.map((x) => (x.role === 'user' ? 'User: ' : 'Assistant: ') + x.text).join('\n\n');
 
+  const cut = (s, max) => {
+    if (s.length <= max) return s;
+    let i = s.length - max;
+    // Never split a surrogate pair (emoji etc.) at the cut.
+    const code = s.charCodeAt(i);
+    if (code >= 0xdc00 && code <= 0xdfff) i++;
+    return s.slice(i);
+  };
+
+  const set = settings || {};
   let transcriptText = format(msgs);
-  const limit = Math.max(2000, Number(settings.handoffChars) || 30000);
+  const rawLimit = Number(set.handoffChars);
+  const limit = Number.isFinite(rawLimit) ? Math.max(2000, rawLimit) : 30000;
   if (transcriptText.length > limit) {
-    transcriptText = '[... earlier messages truncated ...]\n\n' + transcriptText.slice(-limit);
+    const marker = '[... earlier messages truncated ...]\n\n';
+    transcriptText = marker + cut(transcriptText, Math.max(0, limit - marker.length));
   }
   if (!transcriptText) transcriptText = '(no earlier messages)';
 
-  const replace = (template, map) => {
-    let out = String(template || '');
-    for (const [k, v] of Object.entries(map)) out = out.split(k).join(v);
-    return out;
-  };
+  // Single-pass token substitution: values (transcript, pending request) that
+  // happen to contain {{request}} / {{transcript}} must not be substituted again.
+  const fill = (template, map) => String(template || '').replace(/\{\{(request|transcript)\}\}/g, (m, key) => (
+    Object.prototype.hasOwnProperty.call(map, key) ? map[key] : m
+  ));
 
   const requestText = pending
-    ? replace(settings.requestPendingPrompt, { '{{request}}': pending.text })
-    : settings.requestNonePrompt;
+    ? fill(set.requestPendingPrompt, { request: pending.text })
+    : set.requestNonePrompt;
 
-  const body = replace(settings.handoffPrompt, {
-    '{{transcript}}': transcriptText,
-    '{{request}}': pending ? pending.text : '',
+  const body = fill(set.handoffPrompt, {
+    transcript: transcriptText,
+    request: pending ? pending.text : '',
   });
 
   return { text: (body + '\n\n' + requestText).trim(), pending, messageCount: msgs.length };

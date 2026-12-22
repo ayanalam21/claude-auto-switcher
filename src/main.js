@@ -21,10 +21,11 @@ const cdp = require('./cdp');
 const claude = require('./claude');
 const { parseReset, buildHandoff } = require('./handoff');
 
-const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
+const _rawPort = Number(process.env.SWITCHER_PORT);
+const APP_PORT = Number.isInteger(_rawPort) && _rawPort >= 1 && _rawPort <= 65535 ? _rawPort : 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.1.0';
-const APP_VERSION = 17;
+const APP_VERSION_NAME = '2.2.0';
+const APP_VERSION = 18;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -44,6 +45,7 @@ try { accounts = store.loadAccounts(); }
 catch (e) { accountsLoadFailed = true; accounts = []; }
 let settings = store.loadSettings();
 let currentId = settings.currentId || (accounts[0] && accounts[0].Id) || null;
+if (currentId && !accounts.some((a) => a && a.Id === currentId)) currentId = (accounts[0] && accounts[0].Id) || null;
 
 const CONV_FILE = path.join(store.DATA_DIR, 'conversation.json');
 const UPLOADS_DIR = path.join(store.DATA_DIR, 'uploads');
@@ -61,7 +63,21 @@ fs.mkdirSync(THEMES_DIR, { recursive: true });
 const conversation = loadConversation();
 const historyFile = path.join(store.DATA_DIR, 'chat-history.json');
 let history = [];
-try { const h=JSON.parse(fs.readFileSync(historyFile,'utf8').replace(/^\uFEFF/,'')); if(Array.isArray(h)) history=h; } catch {}
+// Malformed rows are quarantined rather than letting one bad entry crash the
+// app or get wiped by the next save.
+try {
+  const h = JSON.parse(fs.readFileSync(historyFile, 'utf8').replace(/^\uFEFF/, ''));
+  if (Array.isArray(h)) {
+    history = h
+      .filter((c) => c && typeof c === 'object' && typeof c.id === 'string')
+      .map((c) => ({
+        ...c,
+        title: typeof c.title === 'string' ? c.title : 'Chat',
+        updatedAt: Number(c.updatedAt) || Date.now(),
+        messages: Array.isArray(c.messages) ? c.messages.filter((m) => m && typeof m === 'object' && !Array.isArray(m)) : [],
+      }));
+  }
+} catch { /* no history yet or unreadable; a corrupt file is left on disk untouched until the next archive */ }
 function archiveChat() {
   const msgs = conversation.messages;
   // System-only notes ("Switched to ...") aren't a chat worth saving.
@@ -82,8 +98,12 @@ function archiveChat() {
   } else {
     history.unshift({ id: id || crypto.randomBytes(12).toString('hex'), title, updatedAt: Date.now(), messages: stored });
   }
-  // Keep the archive bounded: 200 most recently active chats.
-  if (history.length > 200) history.length = 200;
+  // Keep the archive bounded: 200 most recently active chats (evict the oldest
+  // by activity, not whichever entry happens to sit at the tail of the array).
+  if (history.length > 200) {
+    const drop = history.reduce((a, b, i) => ((b.updatedAt || 0) < (history[a].updatedAt || 0) ? i : a), 0);
+    history.splice(drop, 1);
+  }
 }
 function touchCurrentChat() {
   const id = runtime.currentChatId;
@@ -218,7 +238,14 @@ function safeUploadName(raw) {
     const ext = path.extname(s).slice(0, 16);
     s = s.slice(0, Math.max(1, 150 - ext.length)) + ext;
   }
+  // Windows device names (CON, NUL, COM1, CON.txt …) can never be opened as
+  // ordinary files; prefixing keeps the upload usable on every filesystem.
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)) s = '_' + s;
   return s;
+}
+
+function readJsonSafe(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; }
 }
 
 function publicUpload(u) {
@@ -305,15 +332,17 @@ function wallpaperUrl() {
 }
 
 function wallpaperMime() {
+  let fd = null;
   try {
-    const fd = fs.openSync(WALLPAPER_FILE, 'r');
+    fd = fs.openSync(WALLPAPER_FILE, 'r');
     const b = Buffer.alloc(12);
     fs.readSync(fd, b, 0, 12, 0);
-    fs.closeSync(fd);
     if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
     if (b.toString('ascii', 0, 3) === 'GIF') return 'image/gif';
     if (b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
-  } catch { /* ignore */ }
+  } catch { /* ignore */ } finally {
+    if (fd != null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+  }
   return 'image/jpeg';
 }
 
@@ -343,22 +372,24 @@ function refreshWallpaperIfChanged() {
   if (now - wallpaperCheckedAt < 20000) return;
   wallpaperCheckedAt = now;
   let newest = 0;
+  let newestSrc = '';
   for (const src of wallpaperCandidates()) {
     try {
       const st = fs.statSync(src);
-      if (st.isFile() && st.size >= 8192 && st.size <= 48 * 1024 * 1024 && st.mtimeMs > newest) newest = st.mtimeMs;
+      if (st.isFile() && st.size >= 8192 && st.size <= 48 * 1024 * 1024 && st.mtimeMs > newest) { newest = st.mtimeMs; newestSrc = src; }
     } catch { /* ignore */ }
   }
   if (!newest) return;
   let cached = 0;
   try { cached = fs.statSync(WALLPAPER_FILE).mtimeMs; } catch { /* none yet */ }
-  if (newest > cached + 1000 || !cached) syncWallpaper();
+  if (newest > cached + 1000 || !cached) syncWallpaper(newestSrc);
 }
 
 /** Copy the desktop wallpaper (no screenshots of windows) into the data folder. */
-function syncWallpaper() {
+function syncWallpaper(preferredSrc) {
   const tmp = WALLPAPER_FILE + '.tmp';
-  for (const src of wallpaperCandidates()) {
+  const list = preferredSrc ? [preferredSrc, ...wallpaperCandidates().filter((s) => s !== preferredSrc)] : wallpaperCandidates();
+  for (const src of list) {
     try {
       const st = fs.statSync(src);
       if (!st.isFile() || st.size < 8192 || st.size > 48 * 1024 * 1024) continue;
@@ -413,10 +444,12 @@ function saveHandoffCopy(deadName, nextName, transcript, h) {
 function sweepUploads(force) {
   const refs = referencedUploadIds();
   const cutoff = Date.now() - 24 * 3600 * 1000;
+  const forceCutoff = Date.now() - 60 * 60 * 1000; // forced sweeps still spare fresh drafts for an hour
   let changed = false;
   for (const id of Object.keys(uploads)) {
     if (refs.has(id)) continue;
-    if (force || !uploads[id].createdAt || uploads[id].createdAt < cutoff) {
+    const at = uploads[id].createdAt || 0;
+    if ((force && at < forceCutoff) || at < cutoff) {
       delete uploads[id];
       deleteUploadDir(id);
       changed = true;
@@ -438,7 +471,8 @@ function loadConversation() {
   try {
     const raw = JSON.parse(fs.readFileSync(CONV_FILE, 'utf8'));
     if (raw && Array.isArray(raw.messages)) {
-      for (const m of raw.messages) {
+      const clean = raw.messages.filter((m) => m && typeof m === 'object' && !Array.isArray(m));
+      for (const m of clean) {
         m.streaming = false;
         if (Array.isArray(m.attachments)) {
           m.attachments = m.attachments
@@ -452,7 +486,7 @@ function loadConversation() {
           if (!m.attachments.length) delete m.attachments;
         } else delete m.attachments;
       }
-      return { messages: raw.messages, currentChatId: typeof raw.currentChatId === 'string' ? raw.currentChatId : '' };
+      return { messages: clean, currentChatId: typeof raw.currentChatId === 'string' ? raw.currentChatId : '' };
     }
   } catch { /* first run */ }
   return { messages: [], currentChatId: '' };
@@ -533,9 +567,23 @@ function compareVersions(a, b) {
     const d = (va.nums[i] || 0) - (vb.nums[i] || 0);
     if (d) return d > 0 ? 1 : -1;
   }
+  const parts = (s) => s.split('.').map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+  const cmpPre = (a, b) => {
+    const pa = parts(a), pb = parts(b);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      if (pa[i] === undefined) return -1;
+      if (pb[i] === undefined) return 1;
+      if (pa[i] === pb[i]) continue;
+      const an = typeof pa[i] === 'number', bn = typeof pb[i] === 'number';
+      if (an && bn) return pa[i] > pb[i] ? 1 : -1;
+      if (an !== bn) return an ? -1 : 1; // numeric identifiers sort below alphanumeric
+      return pa[i] > pb[i] ? 1 : -1;
+    }
+    return 0;
+  };
   if (va.pre && !vb.pre) return -1;   // a prerelease sorts below its release
   if (!va.pre && vb.pre) return 1;
-  if (va.pre && vb.pre) return va.pre === vb.pre ? 0 : (va.pre > vb.pre ? 1 : -1);
+  if (va.pre && vb.pre) return cmpPre(va.pre, vb.pre);
   return 0;
 }
 
@@ -551,8 +599,10 @@ async function checkLatestRelease(force) {
       const remain = r.headers.get('x-ratelimit-remaining');
       const reset = Number(r.headers.get('x-ratelimit-reset') || 0);
       if (r.status === 404) throw new Error('No published release was found yet.');
-      if ((r.status === 403 || r.status === 429) && (remain === '0' || reset)) {
-        const mins = reset ? Math.max(1, Math.ceil((reset * 1000 - Date.now()) / 60000)) : 0;
+      if ((r.status === 403 || r.status === 429 || r.headers.get('retry-after')) &&
+          (remain === '0' || r.status === 429 || r.headers.get('retry-after'))) {
+        const retry = Number(r.headers.get('retry-after') || 0);
+        const mins = reset ? Math.max(0, Math.ceil((reset * 1000 - Date.now()) / 60000)) : (retry ? Math.ceil(retry / 60) : 0);
         throw new Error('GitHub rate limit reached' + (mins ? ' — try again in about ' + mins + ' min.' : '.'));
       }
       throw new Error(`GitHub replied ${r.status}.`);
@@ -577,7 +627,9 @@ async function checkLatestRelease(force) {
       error: e && e.name === 'TimeoutError' ? 'GitHub took too long to answer.' : (e && e.message ? e.message : 'Could not reach GitHub.'),
     };
   }
-  updateCache = { at: Date.now(), data };
+  // Only successful answers are cached for the full 10 minutes; a transient
+  // failure should not hide a release for the next ten minutes.
+  updateCache = data.ok ? { at: Date.now(), data } : null;
   return data;
 }
 
@@ -630,7 +682,10 @@ function broadcast() {
         sseClients.delete(res);
         try { res.destroy(); } catch { /* ignore */ }
       }
-    } catch { sseClients.delete(res); }
+    } catch (e) {
+      sseClients.delete(res);
+      try { res.destroy(); } catch { /* ignore */ }
+    }
   }
 }
 
@@ -851,13 +906,15 @@ async function ensureChatPage(acc, opts = {}) {
   let port = await cdp.livePort(profileDir);
   let launched = false;
   let adopted = false;
+  let syncReset = false;
+  const resetSynced = () => { syncReset = true; runtime.synced = { accountId: acc.Id, count: 0 }; };
 
   // A browser that is alive for this exact profile but unknown to this process was
   // left over by a previous app run. Adopt it as-is (don't kill it) and force a
   // handoff on the next send so the conversation still carries over.
   if (port && !runtime.modes[acc.Id]) {
     runtime.modes[acc.Id] = cdp.readProfileMode(profileDir) || 'hidden';
-    runtime.synced = { accountId: acc.Id, count: 0 };
+    resetSynced();
     adopted = true;
   }
   const mode = runtime.modes[acc.Id];
@@ -872,7 +929,7 @@ async function ensureChatPage(acc, opts = {}) {
     } catch (e) {
       return { ok: false, reason: e.message };
     }
-    runtime.synced = { accountId: acc.Id, count: 0 };
+    resetSynced();
   }
   if (acc.Port !== port) { acc.Port = port; saveAccounts(); }
 
@@ -888,7 +945,7 @@ async function ensureChatPage(acc, opts = {}) {
       target = await cdp.newPage(port, claude.CLAUDE_URL);
     }
     justOpened = true;
-    runtime.synced = { accountId: acc.Id, count: 0 };
+    resetSynced();
   }
 
   let wait = await waitChatReady(port, target, justOpened || launched ? 30000 : 12000);
@@ -918,7 +975,7 @@ async function ensureChatPage(acc, opts = {}) {
       await cdp.send(port, target, 'Page.navigate', { url: claude.CLAUDE_URL });
       await cdp.sleep(500);
       wait = await waitChatReady(port, target, 25000);
-      runtime.synced = { accountId: acc.Id, count: 0 };
+      resetSynced();
       if (wait.login || wait.expired) return { ok: false, needsLogin: true, reason: 'sign-in required' };
       if (wait.limited) return { ok: false, limited: true, detection: wait.detection, reason: 'usage limit' };
       if (!wait.ready) return { ok: false, reason: 'could not open a new chat' };
@@ -929,7 +986,21 @@ async function ensureChatPage(acc, opts = {}) {
 
   if (clearExpiredLimit(acc)) saveAccounts();
   runtime.views[acc.Id] = { state: 'ok', detail: '', url: '' };
-  return { ok: true, port, target };
+  return { ok: true, port, target, syncReset };
+}
+
+/** The Claude tab redirects /new to /chat/<id> on the first message; re-read
+ *  the live URL so the next turn's targetChanged check compares like for like. */
+async function refreshTargetUrl(page, fallback) {
+  try {
+    const pages = await cdp.listPages(page.port);
+    const t = pages.find((p) => p.id === (page.target && page.target.id));
+    if (t && t.url) {
+      if (page.target) page.target.url = t.url;
+      return t.url;
+    }
+  } catch { /* keep fallback */ }
+  return fallback || '';
 }
 
 // ------------------------------------------------------------------ switching / turns
@@ -1193,12 +1264,13 @@ async function primeConversation(accId, deadName, opts) {
     }
     const typed = await claude.typeAndSubmit(page.port, page.target, h.text, {
       files: filesToSend,
+      abort,
       onProgress: (p) => {
         runtime.phase = p.done >= p.total ? 'sending…' : `uploading files… ${p.done}/${p.total}`;
         broadcastThrottled();
       },
     });
-    if (abort.aborted) {
+    if (abort.aborted || typed.aborted) {
       if (typed.ok) { try { await claude.stopGenerating(page.port, page.target); } catch { /* ignore */ } }
       return;
     }
@@ -1213,9 +1285,12 @@ async function primeConversation(accId, deadName, opts) {
       addSystem(`Could not continue the conversation on ${cur.Name}: ${typed.reason}`);
       return;
     }
-    // The handoff prompt went out on this page. Remember that before streaming
+    // The handoff prompt went out on this page. Remember that (plus the live
+    // chat URL/target, which changed from /new to /chat/<id>) before streaming
     // so a timeout/disconnect cannot trigger a duplicate handoff later.
-    runtime.synced = { accountId: cur.Id, count: prior.length };
+    const hoChatUrl = await refreshTargetUrl(page, (page.target && page.target.url) || '');
+    const hoTargetId = (page.target && page.target.id) || '';
+    runtime.synced = { accountId: cur.Id, count: prior.length, chatUrl: hoChatUrl, targetId: hoTargetId };
     addSystem(`Conversation carried over to ${cur.Name} in a fresh chat — keep going.`);
     const asst = { id: newMsgId('m'), role: 'assistant', text: '', ts: Date.now(), streaming: true, accountName: cur.Name };
     conversation.messages.push(asst);
@@ -1230,7 +1305,7 @@ async function primeConversation(accId, deadName, opts) {
       asst.streaming = false;
       const asstIdx = conversation.messages.indexOf(asst);
       const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
-      runtime.synced = { accountId: cur.Id, count: knownCount };
+      runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl: hoChatUrl, targetId: hoTargetId };
       if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
       markTurnDone(cur, stream.text);
       return;
@@ -1242,7 +1317,7 @@ async function primeConversation(accId, deadName, opts) {
       // The handoff prompt already went out on this page, so remember what the
       // page knows; otherwise the next message would carry the whole transcript
       // over a second time.
-      runtime.synced = { accountId: cur.Id, count: prior.length + (asst.text ? 1 : 0) };
+      runtime.synced = { accountId: cur.Id, count: prior.length + (asst.text ? 1 : 0), chatUrl: hoChatUrl, targetId: hoTargetId };
       broadcast();
       return;
     }
@@ -1370,16 +1445,21 @@ async function runTurn() {
       const syncedOk = runtime.synced.accountId === cur.Id && runtime.synced.count >= nonSystemBefore;
       let needHandoff = !syncedOk;
       let page = await ensureChatPage(cur, needHandoff ? { fresh: true } : undefined);
-      const targetChanged = page.ok && !needHandoff && (
-        (runtime.synced.chatUrl && page.target && page.target.url && page.target.url !== runtime.synced.chatUrl) ||
-        (runtime.synced.targetId && page.target && page.target.id && page.target.id !== runtime.synced.targetId)
-      );
-      if (targetChanged) {
-        // The tab navigated or the target changed: the page no longer holds the
-        // transcript we counted. Start a fresh chat and carry the handoff.
-        const freshPage = await ensureChatPage(cur, { fresh: true });
-        if (freshPage.ok) page = freshPage;
-        needHandoff = true;
+      // ensureChatPage resets the sync count when it launches/adopts a browser or
+      // lands on a blank tab. That page may not hold the transcript, so decide
+      // again now that the real page is known and open a fresh chat if needed.
+      if (!needHandoff && page.ok) {
+        const stillSynced = runtime.synced.accountId === cur.Id && runtime.synced.count >= nonSystemBefore;
+        const targetChanged = !stillSynced || (
+          (runtime.synced.chatUrl && page.target && page.target.url && page.target.url !== runtime.synced.chatUrl) ||
+          (runtime.synced.targetId && page.target && page.target.id && page.target.id !== runtime.synced.targetId)
+        );
+        if (targetChanged) {
+          // The tab navigated or the target changed: the page no longer holds
+          // the transcript we counted. Start a fresh chat and carry the handoff.
+          page = await ensureChatPage(cur, { fresh: true });
+          needHandoff = true;
+        }
       }
       if (!page.ok) {
         if (page.limited) {
@@ -1402,7 +1482,7 @@ async function runTurn() {
       }
 
       const isHandoff = needHandoff;
-      const chatUrl = (page.target && page.target.url) || '';
+      let chatUrl = (page.target && page.target.url) || '';
       const targetId = (page.target && page.target.id) || '';
       let prompt = userMsg.text || '';
       const filesToSend = [];
@@ -1444,11 +1524,16 @@ async function runTurn() {
       if (abort.aborted) break;
       const typed = await claude.typeAndSubmit(page.port, page.target, prompt, {
         files: filesToSend,
+        abort,
         onProgress: (p) => {
           runtime.phase = p.done >= p.total ? 'sending…' : `uploading files… ${p.done}/${p.total}`;
           broadcastThrottled();
         },
       });
+      if (abort.aborted || typed.aborted) {
+        if (typed.ok) { try { await claude.stopGenerating(page.port, page.target); } catch { /* ignore */ } }
+        break;
+      }
       if (!typed.ok) {
         const det = await safeDetect(page.port, page.target);
         if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
@@ -1473,6 +1558,8 @@ async function runTurn() {
 
       // The prompt is on the page now. Record that immediately: a later timeout
       // or disconnect must not make the next message re-send the whole handoff.
+      // Re-read the URL: a fresh chat moves from /new to /chat/<id> on submit.
+      chatUrl = await refreshTargetUrl(page, chatUrl);
       runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1, chatUrl, targetId };
       const asst = {
         id: newMsgId('m'),
@@ -1587,9 +1674,9 @@ let tickRunning = false;
 async function tick() {
   if (tickRunning) return;
   tickRunning = true;
+  let dirty = false;
   try {
     const now = Date.now();
-    let dirty = false;
     // Wallpaper refresh moved off the HTTP hot path (was a blocking registry
     // query inside /api/state).
     try { refreshWallpaperIfChanged(); } catch { /* ignore */ }
@@ -1715,11 +1802,12 @@ async function tick() {
 
     // 2. Deliver a waiting message if an account is usable again.
     try { await maybeRetryTurn(); } catch (e) { log('Retry failed: ' + e.message, 'error'); }
-
-    if (dirty) saveAccounts();
   } catch (e) {
     log('Loop error: ' + (e && e.stack ? e.stack : e), 'error');
   } finally {
+    // Save even when one account's check returned early (stale snapshot), so a
+    // sign-in or limit change detected earlier in the same pass is not lost.
+    if (dirty) saveAccounts();
     tickRunning = false;
     broadcast();
   }
@@ -1739,9 +1827,12 @@ function openShell() {
     // Last resort: open the UI in whatever the default browser is.
     try {
       const p = spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true });
-      p.on('error', () => {}); p.unref();
-    } catch { /* ignore */ }
-    return;
+      p.on('error', (e) => log('Could not open the app window: ' + e.message, 'error')); p.unref();
+      return true;
+    } catch (e) {
+      log('Could not open the app window: ' + e.message, 'error');
+      return false;
+    }
   }
   const shellDir = path.join(store.DATA_DIR, 'app-shell');
   const args = [
@@ -1757,8 +1848,10 @@ function openShell() {
     const p = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false });
     p.on('error', (e) => log('Could not open the app window: ' + e.message, 'error'));
     p.unref();
+    return true;
   } catch (e) {
     log('Could not open the app window: ' + e.message, 'error');
+    return false;
   }
 }
 
@@ -1789,7 +1882,9 @@ function readBody(req, maxBytes) {
     req.on('data', (c) => {
       if (done) return;
       size += c.length;
-      if (size > limit) { done = true; req.destroy(); resolve(null); return; }
+      // Keep reading so the client actually receives the 400/413 instead of a
+      // connection reset mid-upload; oversized JSON is simply discarded.
+      if (size > limit) { done = true; chunks.length = 0; resolve(null); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -1842,10 +1937,14 @@ function receiveUpload(req, res, url) {
         try { out.destroy(); } catch { finish(); }
       } else finish();
     };
+    const partPath = finalPath + '.part';
     try {
       fs.mkdirSync(dir, { recursive: true });
-      out = fs.createWriteStream(finalPath);
+      // Write to a .part file and rename once complete, so a crash mid-stream
+      // never leaves a truncated attachment that looks finished.
+      out = fs.createWriteStream(partPath);
     } catch (e) {
+      cleanup();
       sendJson(res, 500, { error: 'Could not save the attachment: ' + e.message });
       return resolve();
     }
@@ -1864,6 +1963,11 @@ function receiveUpload(req, res, url) {
       if (!size) {
         try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* ignore */ }
         sendJson(res, 400, { error: 'File is empty.' });
+        return resolve();
+      }
+      try { fs.renameSync(partPath, finalPath); } catch (e) {
+        cleanup();
+        sendJson(res, 500, { error: 'Could not save the attachment: ' + e.message });
         return resolve();
       }
       const mime = mimeFromName(name, givenType);
@@ -2079,8 +2183,10 @@ async function handleApi(req, res, url) {
     sseClients.add(res);
     const beat = setInterval(() => {
       // SSE comment heartbeat: browsers ignore it, Node clients that parse
-      // `data:` lines never mistake it for a state snapshot.
-      try { res.write(`: ping ${Date.now()}\n\n`); } catch { clearInterval(beat); sseClients.delete(res); }
+      // `data:` lines never mistake it for a state snapshot. A sleeping client
+      // is dropped rather than buffering pings forever.
+      if (res.writableLength > 65536) { clearInterval(beat); sseClients.delete(res); try { res.destroy(); } catch { /* ignore */ } return; }
+      try { res.write(`: ping ${Date.now()}\n\n`); } catch { clearInterval(beat); sseClients.delete(res); try { res.destroy(); } catch { /* ignore */ } }
     }, 15000);
     const drop = () => { clearInterval(beat); sseClients.delete(res); };
     req.on('close', drop);
@@ -2098,8 +2204,8 @@ async function handleApi(req, res, url) {
   if (method === 'POST' && url.pathname === '/api/shell/open') {
     // Explicit request (the terminal's /app command): open even when the server
     // was started headless by cas. Startup still respects NO_SHELL.
-    openShell();
-    return sendJson(res, 200, { ok: true });
+    const ok = openShell();
+    return sendJson(res, ok ? 200 : 500, ok ? { ok: true } : { error: 'Could not open the app window.' });
   }
 
   if (method === 'POST' && url.pathname === '/api/localhost/open') {
@@ -2111,7 +2217,7 @@ async function handleApi(req, res, url) {
   // ---------------- accounts
   if (method === 'POST' && url.pathname === '/api/accounts') {
     const body = await readBody(req);
-    if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return sendJson(res, 400, { error: 'Bad JSON' });
     const acc = store.normalizeAccount({
       Id: crypto.randomBytes(16).toString('hex'),
       Name: String(body.Name != null ? body.Name : (body.name != null ? body.name : '')).trim().slice(0, 80) || 'Account ' + (accounts.length + 1),
@@ -2160,7 +2266,15 @@ async function handleApi(req, res, url) {
       if (live) await cdp.closeBrowser(live);
       delete runtime.modes[acc.Id];
       delete runtime.views[acc.Id];
-      try { fs.rmSync(store.profileDir(acc.Id), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* locked files stay */ }
+      // Never claim the profile is gone when files are still locked on disk.
+      // Keeping the account row lets the user retry instead of leaving stale
+      // cookies behind with no way to clear them from the UI.
+      try {
+        fs.rmSync(store.profileDir(acc.Id), { recursive: true, force: true, maxRetries: 6, retryDelay: 350 });
+      } catch (e) {
+        log(`Could not remove ${acc.Name}'s browser profile: ${e.message}`, 'error');
+        return sendJson(res, 500, { error: 'Some browser files are still open. Close the sign-in window for ' + acc.Name + ' and try again.' });
+      }
       accounts = accounts.filter((a) => a.Id !== acc.Id);
       if (currentId === acc.Id) {
         currentId = null;
@@ -2188,10 +2302,12 @@ async function handleApi(req, res, url) {
       try {
         fs.rmSync(store.profileDir(acc.Id), { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
       } catch (e) { cleared = false; }
-      acc.Status = 'login';
-      acc.LimitedUntil = null;
-      acc.LastLimitDetail = '';
-      saveAccounts();
+      if (cleared) {
+        acc.Status = 'login';
+        acc.LimitedUntil = null;
+        acc.LastLimitDetail = '';
+        saveAccounts();
+      }
       log(cleared ? `Cleared browser data for ${acc.Name}.` : `Could not remove every file in ${acc.Name}'s browser profile.`, cleared ? 'info' : 'error');
       broadcast();
       if (!cleared) return sendJson(res, 500, { error: 'Some browser files are still open. Close the sign-in window for ' + acc.Name + ' and try again.' });
@@ -2245,9 +2361,10 @@ async function handleApi(req, res, url) {
               markAccountDead(acc, { state: 'expired', detail: 'Sign-in required' });
               runtime.switching = null;
               broadcast();
-              await startLoginFlow(acc);
+              try { await startLoginFlow(acc); } catch (e) { try { await shutdownHiddenBrowser(acc); } catch { /* ignore */ } return sendJson(res, 500, { error: e.message }); }
               return sendJson(res, 200, { ok: true, login: true });
             }
+            try { await shutdownHiddenBrowser(acc); } catch { /* ignore */ }
             return sendJson(res, 500, { error: page.reason || 'Could not open this account.' });
           }
           setCurrent(acc.Id);
@@ -2519,8 +2636,13 @@ async function handleApi(req, res, url) {
         let st = null;
         try { st = fs.statSync(src); } catch { return sendJson(res, 404, { error: 'Attachment file is missing.' }); }
         fs.mkdirSync(dir, { recursive: true });
-        const target = uniqueFilePath(dir, body.name || up.name);
-        fs.copyFileSync(src, target);
+        let target = uniqueFilePath(dir, body.name || up.name);
+        for (let attempt = 0; ; attempt++) {
+          try { fs.copyFileSync(src, target, fs.constants.COPYFILE_EXCL); break; } catch (e) {
+            if (attempt >= 20 || !e || e.code !== 'EEXIST') throw e;
+            target = uniqueFilePath(dir, body.name || up.name);
+          }
+        }
         log(`Saved ${path.basename(target)} to ${dir}`);
         return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size: st.size });
       }
@@ -2541,8 +2663,35 @@ async function handleApi(req, res, url) {
         // API. Redirects are followed manually so each hop is checked too.
         // (Local fixture servers are allowed only for the automated test suite.)
         const allowLocal = process.env.SWITCHER_ALLOW_LOCAL_DOWNLOAD === '1';
+        const openPinned = (u, timeoutMs) => new Promise((resolve, reject) => {
+          const h = String(u.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
+          const isHttps = u.protocol === 'https:';
+          const mod = isHttps ? require('https') : http;
+          const go = (address) => {
+            const opts = {
+              host: address,
+              port: Number(u.port || (isHttps ? 443 : 80)),
+              path: (u.pathname || '/') + (u.search || ''),
+              method: 'GET',
+              headers: { Host: u.host, 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher', Accept: '*/*' },
+              timeout: timeoutMs,
+            };
+            if (isHttps && !net.isIP(h)) opts.servername = h;
+            const req = mod.request(opts, (res) => resolve(res));
+            req.on('timeout', () => req.destroy(new Error('Download timed out')));
+            req.on('error', reject);
+            req.end();
+          };
+          if (net.isIP(h)) return go(h);
+          // Resolve once here and connect to the checked address, so a DNS
+          // rebinding between validation and connection cannot swap in 127.0.0.1.
+          dns.lookup(h, { all: true }, (err, list) => {
+            if (err || !list || !list.length) return reject(err || new Error('Could not resolve host'));
+            go(list[0].address);
+          });
+        });
         const blockedIp = (ip) => {
-          const h = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
+          const h = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
           if (net.isIPv4(h)) {
             const [a, b] = h.split('.').map(Number);
             return a === 0 || a === 10 || a === 127 || a >= 224 ||
@@ -2553,12 +2702,25 @@ async function handleApi(req, res, url) {
               (a === 192 && b === 0) ||
               (a === 198 && (b === 18 || b === 19));
           }
-          const v = h.replace(/%.*$/, '');
-          if (!net.isIPv6(v)) return false;
-          const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(v);
-          if (mapped) return blockedIp(mapped[1]);
-          if (v === '::' || v === '::1') return true;
-          return /^(f[cd]|fe[89ab]|ff)/i.test(v);
+          if (!net.isIPv6(h)) return false;
+          // Expand any IPv6 form to 8 hextets (handles ::, leading zeroes and
+          // hex IPv4-mapped forms like ::ffff:7f00:1 that URL normalisation emits).
+          const [left, right] = h.split('::');
+          const l = left ? left.split(':') : [];
+          const r = right !== undefined ? (right ? right.split(':') : []) : null;
+          let parts = r === null ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r];
+          if (!parts.every((p) => /^[0-9a-f]{1,4}$/.test(p))) return false;
+          const g = parts.map((p) => parseInt(p, 16));
+          if (g.length !== 8) return false;
+          const embedded = `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+          // ::ffff:0:0/96 (IPv4-mapped) and ::/96 (IPv4-compatible)
+          if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 &&
+              (g[5] === 0xffff || g[5] === 0)) return blockedIp(embedded);
+          if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) return blockedIp(embedded); // 64:ff9b::/96
+          if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7
+          if ((g[0] & 0xffc0) === 0xfe80) return true; // fe80::/10
+          if ((g[0] & 0xff00) === 0xff00) return true; // ff00::/8
+          return false;
         };
         const blocked = async (t) => {
           if (!/^https?:$/.test(t.protocol)) return true;
@@ -2584,50 +2746,51 @@ async function handleApi(req, res, url) {
         for (let hop = 0; hop < 6; hop++) {
           if (await blocked(current)) return sendJson(res, 400, { error: 'That link points to a local or private address and cannot be downloaded.' });
           try {
-            r = await fetch(current.href, {
-              redirect: 'manual',
-              signal: AbortSignal.timeout(600000),
-              headers: { 'User-Agent': 'Mozilla/5.0 ClaudeAutoSwitcher' },
-            });
+            r = await openPinned(current, 600000);
           } catch (e) {
-            return sendJson(res, 502, { error: 'Could not fetch that link: ' + e.message });
+            return sendJson(res, 502, { error: 'Could not fetch that link: ' + (e && e.message ? e.message : e) });
           }
-          if ([301, 302, 303, 307, 308].includes(r.status)) {
-            const loc = r.headers.get('location');
-            try { if (r.body) await r.body.cancel(); } catch { /* ignore */ }
+          if ([301, 302, 303, 307, 308].includes(r.statusCode)) {
+            const loc = r.headers.location;
+            r.destroy();
             if (!loc) return sendJson(res, 502, { error: 'The link redirected without a destination.' });
             try { current = new URL(loc, current); } catch { return sendJson(res, 502, { error: 'The link redirected to an invalid address.' }); }
             continue;
           }
           break;
         }
-        if (!r || [301, 302, 303, 307, 308].includes(r.status)) return sendJson(res, 502, { error: 'Too many redirects.' });
-        if (!r.ok) return sendJson(res, 502, { error: 'The link returned HTTP ' + r.status + '.' });
-        const len = Number(r.headers.get('content-length'));
+        if (!r || [301, 302, 303, 307, 308].includes(r.statusCode)) { try { if (r) r.destroy(); } catch { /* ignore */ } return sendJson(res, 502, { error: 'Too many redirects.' }); }
+        if (!(r.statusCode >= 200 && r.statusCode < 300)) {
+          const code = r.statusCode;
+          try { r.destroy(); } catch { /* ignore */ }
+          return sendJson(res, 502, { error: 'The link returned HTTP ' + code + '.' });
+        }
+        const len = Number(r.headers['content-length']);
         if (Number.isFinite(len) && len > MAX_UPLOAD_BYTES) {
-          try { if (r.body) await r.body.cancel(); } catch { /* ignore */ }
+          try { r.destroy(); } catch { /* ignore */ }
           return sendJson(res, 413, { error: 'That file is too large (500 MB max).' });
         }
         let name = typeof body.name === 'string' ? body.name.trim() : '';
         if (!name) {
-          const cd = r.headers.get('content-disposition') || '';
+          const cd = r.headers['content-disposition'] || '';
           const m = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(cd);
           if (m) { try { name = decodeURIComponent(m[1].replace(/"/g, '')); } catch { name = m[1].replace(/"/g, ''); } }
         }
         if (!name) { try { name = decodeURIComponent(path.posix.basename(u.pathname)) || 'download'; } catch { name = 'download'; } }
-        if (!extOf(name)) { const ext = extFromMime(r.headers.get('content-type')); if (ext) name += '.' + ext; }
+        if (!extOf(name)) { const ext = extFromMime(r.headers['content-type']); if (ext) name += '.' + ext; }
         fs.mkdirSync(dir, { recursive: true });
-        const target = uniqueFilePath(dir, name);
+        let target = uniqueFilePath(dir, name);
         // Stream straight to disk (.part then rename) so even large videos never
         // sit in memory and a failed/stopped download never leaves a half file
-        // posing as a finished download.
-        const part = target + '.part';
+        // posing as a finished download. The .part name is per-request so two
+        // simultaneous downloads of the same file can't corrupt each other.
+        const part = target + '.' + crypto.randomBytes(4).toString('hex') + '.part';
         let size = 0;
         let fd = null;
         try {
-          fd = fs.openSync(part, 'w');
-          if (r.body) {
-            for await (const chunk of r.body) {
+          fd = fs.openSync(part, 'wx');
+          if (r) {
+            for await (const chunk of r) {
               const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
               size += buf.length;
               if (size > MAX_UPLOAD_BYTES) {
@@ -2639,6 +2802,8 @@ async function handleApi(req, res, url) {
             }
           }
           fs.closeSync(fd); fd = null;
+          // Another download may have claimed the same target meanwhile.
+          if (fs.existsSync(target)) target = uniqueFilePath(dir, name);
           fs.renameSync(part, target);
         } catch (e) {
           if (fd != null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
@@ -2687,7 +2852,7 @@ async function handleApi(req, res, url) {
   }
 
   // ---------------- desktop wallpaper (Glass theme)
-  if (method === 'GET' && url.pathname === '/api/wallpaper') {
+  if ((method === 'GET' || method === 'HEAD') && url.pathname === '/api/wallpaper') {
     try { refreshWallpaperIfChanged(); } catch { /* ignore */ }
     let st = null;
     try { st = fs.statSync(WALLPAPER_FILE); } catch { /* try a fresh copy */ }
@@ -2786,7 +2951,8 @@ async function handleApi(req, res, url) {
 
 const server = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, 'http://127.0.0.1');
+    let url;
+    try { url = new URL(req.url, 'http://127.0.0.1'); } catch { req.resume(); res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('Bad request'); return; }
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       res.writeHead(200, {

@@ -2356,8 +2356,15 @@ try {
   $lastSwapErr = ''
   for ($try = 0; $try -lt 6 -and -not $swapped; $try++) {
     try {
-      if (Test-Path -LiteralPath $oldExe) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue }
-      if (Test-Path -LiteralPath $dstExe) { Move-Item -LiteralPath $dstExe -Destination $oldExe -Force }
+      # If the old exe is still sitting in .old (an earlier rollback failed to
+      # move it back), restore it first instead of deleting the only good copy.
+      if ((Test-Path -LiteralPath $oldExe) -and -not (Test-Path -LiteralPath $dstExe)) {
+        Move-Item -LiteralPath $oldExe -Destination $dstExe -Force
+      }
+      if (Test-Path -LiteralPath $dstExe) {
+        if (Test-Path -LiteralPath $oldExe) { Remove-Item -LiteralPath $oldExe -Force -ErrorAction SilentlyContinue }
+        Move-Item -LiteralPath $dstExe -Destination $oldExe -Force
+      }
       Move-Item -LiteralPath $newExe -Destination $dstExe -Force
       $swapped = $true
     } catch {
@@ -2538,8 +2545,17 @@ try {
     # rollback copy. A broken exe that starts and crashes must roll back.
     $booted = $false
     $casPort = 8787
-    try { if ($env:SWITCHER_PORT) { $casPort = [int]$env:SWITCHER_PORT } } catch {}
-    for ($b = 0; $b -lt 24; $b++) {
+    try {
+      if ($env:SWITCHER_PORT) {
+        $parsedPort = 0
+        if ([int]::TryParse($env:SWITCHER_PORT, [ref]$parsedPort) -and $parsedPort -ge 1 -and $parsedPort -le 65535) { $casPort = $parsedPort }
+      }
+    } catch {}
+    # The -Lite launcher downloads the Node runtime on first run, which can take
+    # far longer than a full build's startup; give it a longer grace period.
+    $bootTries = 24
+    if ($Lite) { $bootTries = 240 }
+    for ($b = 0; $b -lt $bootTries; $b++) {
       Start-Sleep -Milliseconds 500
       try {
         $pingReq = [System.Net.HttpWebRequest]::Create('http://127.0.0.1:' + $casPort + '/api/ping')
@@ -2554,15 +2570,18 @@ try {
       } catch {}
     }
     if (-not $booted) {
+      $restored = $false
       try {
         Get-Process -Name 'Claude Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
         if (Test-Path -LiteralPath $oldExe) {
           Copy-Item -LiteralPath $oldExe -Destination $dstExe -Force
           Start-Process -FilePath $dstExe -WorkingDirectory $installDir
+          $restored = $true
         }
       } catch {}
-      throw 'The new build did not start correctly. The previous version was restored.'
+      if ($restored) { throw 'The new build did not start correctly. The previous version was restored.' }
+      throw 'The new build did not start correctly, and there was no previous version to restore.'
     }
   }
   $script:CasCheckStates[3] = 2
