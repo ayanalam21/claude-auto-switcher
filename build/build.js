@@ -1,5 +1,5 @@
 'use strict';
-// Builds dist/Claude Auto Switcher.exe (Windows x64) using esbuild + Node SEA + postject.
+// Builds dist/Claude Switcher.exe (Windows x64) using esbuild + Node SEA + postject.
 // Usage: node build/build.js
 
 const fs = require('fs');
@@ -16,10 +16,10 @@ const distDir = path.join(root, 'dist');
 const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 // Output dir for the built exe (override with BUILD_OUT_DIR, e.g. when dist\ is locked by a running copy).
 const outDir = process.env.BUILD_OUT_DIR ? path.resolve(process.env.BUILD_OUT_DIR) : distDir;
-const EXE_NAME = 'Claude Auto Switcher.exe';
+const EXE_NAME = 'Claude Switcher.exe';
 // Release zips land in the user's Downloads folder (override with DOWNLOADS_DIR).
 const downloadsDir = process.env.DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
-const ZIP_NAME = `Claude-Auto-Switcher-${VERSION}-win-x64.zip`;
+const ZIP_NAME = `Claude Switcher ${VERSION}.zip`;
 
 /** Flip the PE subsystem to Windows GUI so double-clicking doesn't show a console window. */
 function setGuiSubsystem(exePath) {
@@ -89,14 +89,14 @@ async function main() {
   console.log('Stamping icon + version info...');
   await rcedit(exePath, {
     icon: path.join(buildDir, 'icon.ico'),
-    'file-version': VERSION + '.0',
+    'file-version': (VERSION + '.0.0.0').split('.').slice(0, 4).join('.'),
     'product-version': VERSION,
     'version-string': {
       CompanyName: 'Claude Switcher',
-      FileDescription: 'Claude Auto Switcher',
-      ProductName: 'Claude Auto Switcher',
+      FileDescription: 'Claude Switcher',
+      ProductName: 'Claude Switcher',
       OriginalFilename: EXE_NAME,
-      InternalName: 'Claude Auto Switcher',
+      InternalName: 'Claude Switcher',
       LegalCopyright: '',
       Comments: 'Switches Claude accounts automatically when usage runs out and carries the chat history over.',
     },
@@ -112,7 +112,7 @@ async function main() {
   console.log('Built ->', exePath, (fs.statSync(exePath).size / 1048576).toFixed(1) + ' MB');
 
   // 5. Terminal launcher: `cas` (cas.exe sits next to the app and hands the
-  //    console over to `Claude Auto Switcher.exe --tui`).
+  //    console over to `Claude Switcher.exe --tui`).
   const casPath = path.join(outDir, 'cas.exe');
   buildCas(casPath);
 

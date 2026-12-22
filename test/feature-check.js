@@ -98,7 +98,7 @@ async function api(pathname, method = 'GET', body, headers) {
     check('defaults: autoContinue + handoffSaveFile + sounds on', s0.autoContinue === true && s0.handoffSaveFile === true && s0.uiSounds !== false, s0);
     check('defaults: desktop notifications on', s0.notifyDesktop !== false, s0.notifyDesktop);
     check('defaults: animation level full + auto update check on', s0.animLevel === 'full' && s0.updateCheck === true, [s0.animLevel, s0.updateCheck]);
-    check('state exposes version name + install command', /^\d+\.\d+\.\d+$/.test(st.versionName || '') && /install\.ps1/.test(st.installCommand || ''), [st.versionName, st.installCommand]);
+    check('state exposes version name + install command', /^\d+(?:\.\d+)+$/.test(st.versionName || '') && /install\.ps1/.test(st.installCommand || ''), [st.versionName, st.installCommand]);
 
     // ---- 2. settings round-trips + accent behaviour
     let r = await api('/api/settings', 'POST', { themePreset: 'color', themeColor: '#16324a', themeAccent: 'auto' });
@@ -189,12 +189,12 @@ async function api(pathname, method = 'GET', body, headers) {
     r = await api('/api/settings/import', 'POST', { kind: 'settings-export', settings: { doneSound: 'chime', animLevel: 'off', updateCheck: false, themePreset: 'white' } });
     check('settings import: applies exported values', r.status === 200 && r.j.settings.doneSound === 'chime' && r.j.settings.animLevel === 'off' && r.j.settings.updateCheck === false, r.j && r.j.settings);
     r = await api('/api/settings/import', 'POST', { hello: 'world' });
-    check('settings import: rejects unrelated JSON', r.status === 400 && r.j && /not a Claude Auto Switcher settings export/.test(r.j.error || ''), r);
+    check('settings import: rejects unrelated JSON', r.status === 400 && r.j && /not a Claude Switcher settings export/.test(r.j.error || ''), r);
     await api('/api/settings', 'POST', { doneSound: 'voice', animLevel: 'full', updateCheck: true });
     r = await api('/api/data/open', 'POST', {});
     check('data folder: open endpoint reports the data dir', r.status === 200 && r.j.ok && path.resolve(r.j.dir) === path.resolve(DATA), r.j);
     r = await api('/api/update');
-    check('update check: reports a newer release from the releases feed', r.status === 200 && r.j.ok && r.j.latest === '9.9.9' && r.j.updateAvailable === true && r.j.current === '2.0.14' && /install\.ps1/.test(r.j.installCommand || ''), r.j);
+    check('update check: reports a newer release from the releases feed', r.status === 200 && r.j.ok && r.j.latest === '9.9.9' && r.j.updateAvailable === true && r.j.current === '0.1' && /install\.ps1/.test(r.j.installCommand || ''), r.j);
     global.__fixLatestDown = true;
     r = await api('/api/update?force=1');
     check('update check: reports a GitHub error cleanly', r.status === 200 && r.j.ok === false && /GitHub replied 500/.test(r.j.error || '') && !r.j.updateAvailable, r.j);

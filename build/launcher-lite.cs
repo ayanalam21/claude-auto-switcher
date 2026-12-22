@@ -16,7 +16,7 @@ using System.Windows.Forms;
 // and then runs the app with it. No console window is shown.
 static class LiteLauncher
 {
-    const string AppName = "Claude Auto Switcher";
+    const string AppName = "Claude Switcher";
     const int DefaultPort = 8787;
 
     class JobState
@@ -64,7 +64,7 @@ static class LiteLauncher
                 EnsureRuntime(runtimeDir, nodePath);
                 if (!File.Exists(nodePath))
                 {
-                    Fail("Claude Auto Switcher could not set up its runtime. Check your internet connection and try again.");
+                    Fail("Claude Switcher could not set up its runtime. Check your internet connection and try again.");
                     return 1;
                 }
             }

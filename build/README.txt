@@ -1,4 +1,4 @@
-Claude Auto Switcher 2.0.14
+Claude Switcher 0.1
 ===========================
 
 Its own chat window for Claude, with several accounts behind it. Each account
@@ -15,7 +15,7 @@ After that everything happens inside the app's own window.
 
 QUICK START
 -----------
-1. Double-click "Claude Auto Switcher.exe".
+1. Double-click "Claude Switcher.exe".
    - The app window opens (a clean, chromeless window titled "Claude Auto
      Switcher"). No console window, no browser tabs.
 2. On first run the "Add account" box pops up:
@@ -246,7 +246,7 @@ GOOD TO KNOW
   is checked against the release's SHA-256 checksum when one is published.
   It installs to %LOCALAPPDATA%\ClaudeSwitcher\app (with cas.exe and that folder
   added to your PATH for the terminal mode), opens the app, and leaves a
-  ready-to-open Claude Auto Switcher.exe in your Downloads folder so you can
+  ready-to-open Claude Switcher.exe in your Downloads folder so you can
   double-click it again any time from File Explorer.
 - The app reuses accounts and profiles from the old Claude Switcher if present.
   On upgrade, anyone still on an old preset look (the old dark Claude room,

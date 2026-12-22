@@ -1,4 +1,4 @@
-' Starts Claude Auto Switcher with no console window.
+' Starts Claude Switcher with no console window.
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 here = fso.GetParentFolderName(WScript.ScriptFullName)

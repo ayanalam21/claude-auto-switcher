@@ -1,4 +1,4 @@
-# Claude Auto Switcher - one-command installer / updater.
+# Claude Switcher - one-command installer / updater.
 #
 # Friends run this in PowerShell:
 #   irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
@@ -7,7 +7,7 @@
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1))) -Lite
 #
 # Installs into %LOCALAPPDATA%\ClaudeSwitcher\app, launches the app, and also
-# leaves a ready-to-open "Claude Auto Switcher.exe" in your real Downloads folder
+# leaves a ready-to-open "Claude Switcher.exe" in your real Downloads folder
 # so you can start it again from File Explorer any time without re-running this.
 #
 # Repo constants are set below.
@@ -76,7 +76,7 @@ $script:CasModeOrig = [uint32]0
 $script:CasWidth    = 0
 $script:CasHeight   = 0
 $script:CasFrame    = 0
-$script:CasTitle    = 'Claude Auto Switcher'
+$script:CasTitle    = 'Claude Switcher'
 $script:CasVersion  = ''
 $script:CasNoAnim   = [bool]$NoAnim
 $script:CasFlash    = 0
@@ -1381,7 +1381,7 @@ function Draw-CasChrome {
   }
   $ttl = Limit-CasText -Text $Title -Max ([Math]::Max(10, $w - 8))
   Set-CasGradText -Row $script:CasRowH1 -Text $ttl -Stops $stops
-  $left = 'CLAUDE AUTO SWITCHER'
+  $left = 'CLAUDE SWITCHER'
   Draw-CasText -X 2 -Y $script:CasRowH2 -Text $left -Rgb (Cas-Pack 92 108 148)
   $right = $script:CasVersion
   if ($right) { $right = 'release ' + $right }
@@ -1560,7 +1560,7 @@ function Show-CasPanel {
         Draw-CasChrome -Title 'INSTALL COMPLETE' -Progress 1 -Done 0 -Total -1 -Elapsed 0 -Speed 0 -Eta -1 -Stage 'ready to chat' -Complete -Gold -HideStats
         $sr = $script:CasRowStatus
         if ($sr -ge 0 -and $sr -lt $h) {
-          Draw-CasText -X 2 -Y $sr -Text 'Claude Auto Switcher' -Rgb (Cas-Pack 236 241 255)
+          Draw-CasText -X 2 -Y $sr -Text 'Claude Switcher' -Rgb (Cas-Pack 236 241 255)
           $ver = $script:CasVersion
           if ($ver) {
             $rt = $ver + ' installed'
@@ -1661,7 +1661,7 @@ function Start-CasAnimation {
     $script:CasCeleFrame = 0
     $script:CasErrors = 0
     $script:CasSpin = 1.0
-    $script:CasTitle = 'Claude Auto Switcher'
+    $script:CasTitle = 'Claude Switcher'
     $script:CasVersion = $Version
     $script:CasParts = @(); $script:CasPartsB = @(); $script:CasPartsC = @()
     $script:CasConfetti = @(); $script:CasBurstPos = @()
@@ -1876,7 +1876,7 @@ function Update-CasChecklist {
 # ======================================================================
 
 Write-Host ''
-Write-CasLine 'Claude Auto Switcher - installer' 'Cyan'
+Write-CasLine 'Claude Switcher - installer' 'Cyan'
 Write-Host "Repo: $Owner/$Repo"
 
 # 1. Find the newest published release and pick the right zip. The animation
@@ -2299,24 +2299,24 @@ try {
   }
   $script:CasCheckStates[0] = 2
 
-  $srcExe  = Join-Path $tmp 'Claude Auto Switcher.exe'
+  $srcExe  = Join-Path $tmp 'Claude Switcher.exe'
   $srcCas  = Join-Path $tmp 'cas.exe'
   $srcRead = Join-Path $tmp 'README.txt'
-  if (-not (Test-Path -LiteralPath $srcExe)) { throw 'The downloaded zip did not contain Claude Auto Switcher.exe.' }
+  if (-not (Test-Path -LiteralPath $srcExe)) { throw 'The downloaded zip did not contain Claude Switcher.exe.' }
 
   # 5. Install into %LOCALAPPDATA%\ClaudeSwitcher\app (user data stays in %LOCALAPPDATA%\ClaudeSwitcher).
   $script:CasCheckStates[1] = 1
-  if ($startedCheck) { Update-CasChecklist -Note 'Installing Claude Auto Switcher into your app folder...' -Force }
+  if ($startedCheck) { Update-CasChecklist -Note 'Installing Claude Switcher into your app folder...' -Force }
   else { Write-Host 'Installing the app...' }
   $installDir = Join-Path $env:LOCALAPPDATA 'ClaudeSwitcher\app'
   New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-  $dstExe = Join-Path $installDir 'Claude Auto Switcher.exe'
+  $dstExe = Join-Path $installDir 'Claude Switcher.exe'
 
   # Close the running copy only now that the new build is downloaded and
   # unpacked, then replace it (retrying briefly while Windows releases the exe).
   if ($startedCheck) { Update-CasChecklist -Note 'Closing the running app and replacing it...' -Force }
   else { Write-Host 'Closing the running app...' }
-  Get-Process -Name 'Claude Auto Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process -Name 'Claude Switcher','Claude Auto Switcher' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Milliseconds 600
 
   $copied = $false
@@ -2354,6 +2354,17 @@ try {
   if (Test-Path -LiteralPath $srcRead) {
     try { Copy-Item -LiteralPath $srcRead -Destination (Join-Path $installDir 'README.txt') -Force }
     catch { Write-Host 'README.txt was not updated (file in use) - continuing.' -ForegroundColor Yellow }
+  }
+
+  # Earlier releases installed as "Claude Auto Switcher.exe"; remove that file
+  # now that the new name is in place so only one launchable copy stays here.
+  $legacyExe = Join-Path $installDir 'Claude Auto Switcher.exe'
+  if ($legacyExe -ne $dstExe) {
+    foreach ($legacyFile in @($legacyExe, ($legacyExe + '.old'), ($legacyExe + '.new'))) {
+      if (Test-Path -LiteralPath $legacyFile) {
+        try { Remove-Item -LiteralPath $legacyFile -Force -ErrorAction SilentlyContinue } catch {}
+      }
+    }
   }
 
   # 5a. Terminal launcher: cas.exe lives next to the app, and the app folder is
@@ -2414,7 +2425,7 @@ try {
   else { Write-Host 'Saving a copy to your Downloads folder...' }
   $downloadsDir = Get-CasDownloadsDir
   if ($downloadsDir) {
-    $downloadsCopy = Join-Path $downloadsDir 'Claude Auto Switcher.exe'
+    $downloadsCopy = Join-Path $downloadsDir 'Claude Switcher.exe'
     $dlNew = $downloadsCopy + '.new'
     $placed = $false
     try { Remove-Item -LiteralPath $dlNew -Force -ErrorAction SilentlyContinue } catch {}
@@ -2428,6 +2439,11 @@ try {
       } catch { Start-Sleep -Milliseconds 700 }
     }
     if ($placed) {
+      # Drop the pre-rename exe an older installer put in Downloads.
+      $dlLegacy = Join-Path $downloadsDir 'Claude Auto Switcher.exe'
+      if ($dlLegacy -ne $downloadsCopy -and (Test-Path -LiteralPath $dlLegacy)) {
+        try { Remove-Item -LiteralPath $dlLegacy -Force -ErrorAction SilentlyContinue } catch {}
+      }
       # Keep the terminal launcher beside the Downloads copy too, so `cas` works from that folder.
       try {
         if ($casReady -and (Test-Path -LiteralPath (Join-Path $installDir 'cas.exe'))) {
@@ -2447,7 +2463,7 @@ try {
 
   # 5c. Launch (last checklist item) and close the animated stage.
   $script:CasCheckStates[3] = 1
-  $launchNote = 'Opening Claude Auto Switcher...'
+  $launchNote = 'Opening Claude Switcher...'
   if ($NoLaunch) { $launchNote = 'Installation complete. Skipping launch (-NoLaunch).' }
   if ($startedCheck) { Update-CasChecklist -Note $launchNote -Force }
   else { Write-Host $launchNote }
@@ -2475,7 +2491,7 @@ try {
       [System.Threading.Thread]::Sleep(180)
       Stop-CasAnimation
     } else {
-      Update-CasChecklist -Note 'Ready. Claude Auto Switcher is opening...' -Force
+      Update-CasChecklist -Note 'Ready. Claude Switcher is opening...' -Force
       [System.Threading.Thread]::Sleep(200)
       # Hyperspace hand-off, then the READY finale in the same alt-screen pass,
       # so the terminal never flickers.
@@ -2504,10 +2520,10 @@ if ($casReady) {
   if ($casOnPath) { Write-CasLine 'Terminal: open a NEW PowerShell window and type  cas  (cas --help lists options).' 'Cyan' }
   else { Write-CasLine ('Terminal: run  "' + (Join-Path $installDir 'cas.exe') + '"  from PowerShell.') 'Cyan' }
 }
-if (-not $NoLaunch) { Write-CasLine 'Claude Auto Switcher is opening...' 'Green' }
+if (-not $NoLaunch) { Write-CasLine 'Claude Switcher is opening...' 'Green' }
 Write-Host ''
 if ($downloadsCopy) {
-  Write-CasLine "Done! Open 'Claude Auto Switcher' from your Downloads folder any time (or run this command again to update)." 'Cyan'
+  Write-CasLine "Done! Open 'Claude Switcher' from your Downloads folder any time (or run this command again to update)." 'Cyan'
 } else {
   Write-CasLine 'Done! Run the same command again any time to update to the newest version.' 'Cyan'
 }

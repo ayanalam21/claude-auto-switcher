@@ -36,10 +36,13 @@ for (const marker of [
 }
 check('install.ps1 has no leftover chunk markers', !text.includes('@@CHUNK'));
 {
-  const stopIdx = text.indexOf("Get-Process -Name 'Claude Auto Switcher'");
+  const stopIdx = text.indexOf("Get-Process -Name 'Claude Switcher','Claude Auto Switcher'");
   const dlIdx = text.indexOf('$asset.browser_download_url');
   check('installer keeps the running app open until the download starts', stopIdx > dlIdx && dlIdx > 0);
   check('installer does not close the app before downloading', !text.includes('Stop any running copy'));
+  check('installer stops both the new and the pre-rename process names', text.includes("Get-Process -Name 'Claude Switcher','Claude Auto Switcher'"));
+  check('installer removes the old Claude Auto Switcher.exe from the app folder', text.includes("Join-Path $installDir 'Claude Auto Switcher.exe'"));
+  check('installer removes the old Claude Auto Switcher.exe from Downloads', text.includes("Join-Path $downloadsDir 'Claude Auto Switcher.exe'"));
   check('installer retries and resumes interrupted downloads', text.includes('$dlAttempts = 3') && text.includes('$req.AddRange($have)') && text.includes('[System.IO.FileMode]::Append'));
   check('installer verifies the published SHA-256 checksum when present', text.includes(".sha256") && text.includes('SHA-256 checksum'));
   check('installer checksum fetch fails closed', text.includes('Could not verify the published SHA-256 checksum'));
@@ -84,7 +87,7 @@ Initialize-CasEngine
 Set-CasGlyphs
 $script:CasAnim = $true
 $script:CasVersion = 'v2.0.12'
-$script:CasTitle = 'Claude-Auto-Switcher-2.0.12-win-x64.zip'
+$script:CasTitle = 'Claude Switcher 0.1.zip'
 $hist = @(2.1, 3.4, 2.8, 4.1, 5.2, 4.7, 6.1, 5.5, 6.8, 7.2, 6.4, 7.9, 8.2, 7.1, 8.8, 9.4, 8.1, 9.9, 9.2, 10.5, 9.8, 10.2, 11.4, 10.6, 11.9, 11.1, 12.4, 10.9, 12.8, 12.1)
 function GridText {
   $w = $script:CasWidth; $h = $script:CasHeight
@@ -114,7 +117,7 @@ for ($i = 0; $i -lt 12; $i++) {
 $sw.Stop()
 $avgLoad = $sw.Elapsed.TotalMilliseconds / 12.0
 $loadTxt = GridText
-foreach ($needle in @('Claude-Auto-Switcher-2.0.12-win-x64.zip', 'CLAUDE AUTO SWITCHER', 'release v2.0.12', 'SPEED 10.5 MB/s', 'streaming installer', 'NET', 'elapsed', '41%')) {
+foreach ($needle in @('Claude Switcher 0.1.zip', 'CLAUDE SWITCHER', 'release v2.0.12', 'SPEED 10.5 MB/s', 'streaming installer', 'NET', 'elapsed', '41%')) {
   if ($loadTxt.IndexOf($needle) -lt 0) { Write-Output ("MISSING_LOAD=" + $needle); Fail 10 }
 }
 Write-Output ("LOAD_AVG_MS=" + $avgLoad.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture))
@@ -146,12 +149,12 @@ $avgCele = $sw.Elapsed.TotalMilliseconds / 31.0
 Write-Output ("CELE_AVG_MS=" + $avgCele.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture))
 
 $script:CasMode = 'load'; $script:CasFrame = 200
-Show-CasChecklist -States @(2, 1, 0, 0) -Note 'Installing Claude Auto Switcher into your app folder...' -Elapsed 1.4
+Show-CasChecklist -States @(2, 1, 0, 0) -Note 'Installing Claude Switcher into your app folder...' -Elapsed 1.4
 $chk1 = GridText
 foreach ($needle in @('INSTALLING', 'Unpacking package', 'Installing the app', 'Saving Downloads copy', 'Launching app', 'done', 'working', 'queued', 'INSTALLING')) {
   if ($chk1.IndexOf($needle) -lt 0) { Write-Output ("MISSING_CHECK1=" + $needle); Fail 20 }
 }
-Show-CasChecklist -States @(2, 2, 2, 2) -Note 'Ready. Claude Auto Switcher is opening...' -Elapsed 2.8
+Show-CasChecklist -States @(2, 2, 2, 2) -Note 'Ready. Claude Switcher is opening...' -Elapsed 2.8
 if ((GridText).IndexOf('4/4') -lt 0) { Write-Output 'CHECK_DONE_COUNT'; Fail 21 }
 
 $script:CasMode = 'ready'; $script:CasCeleFrame = 0
@@ -163,7 +166,7 @@ for ($i = 0; $i -lt 26; $i++) {
   Show-CasPanel -Progress 1 -Done 0 -Total -1 -Elapsed 0 -Speed 0 -Eta -1 -Stage 'ready to chat' -Complete
 }
 $readyTxt = GridText
-foreach ($needle in @('INSTALL COMPLETE', 'Claude Auto Switcher', 'v2.0.12 installed', 'Open it from your Downloads folder')) {
+foreach ($needle in @('INSTALL COMPLETE', 'Claude Switcher', 'v2.0.12 installed', 'Open it from your Downloads folder')) {
   if ($readyTxt.IndexOf($needle) -lt 0) { Write-Output ("MISSING_READY=" + $needle); Fail 22 }
 }
 
@@ -181,7 +184,7 @@ if ($script:CasFlash -lt 1) { Write-Output 'WARP_NO_FLASH'; Fail 25 }
 foreach ($sz in @(@(88, 24), @(60, 18), @(48, 14))) {
   Initialize-CasGrid -Width $sz[0] -Height $sz[1]
   ResetScene
-  $script:CasTitle = 'Claude-Auto-Switcher-2.0.12-win-x64.zip'
+  $script:CasTitle = 'Claude Switcher 0.1.zip'
   $script:CasSpeedHist = $hist
   Show-CasPanel -Progress 0.62 -Done 22878000 -Total 36900000 -Elapsed 2.2 -Speed 10.4 -Eta 1.3 -Stage 'streaming installer package'
   $t = GridText

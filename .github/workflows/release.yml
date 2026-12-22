@@ -93,7 +93,7 @@ jobs:
           # set, then upload, verify, and publish. Re-runs reuse the draft.
           gh release view $tag --json isDraft 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --title "Claude Auto Switcher $tag" --generate-notes
+            gh release create $tag --draft --title "Claude Switcher $tag" --generate-notes
             if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }
           }
           gh release upload $tag $files --clobber

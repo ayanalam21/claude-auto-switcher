@@ -1,5 +1,5 @@
 'use strict';
-// Claude Auto Switcher — custom chat client + multi-account orchestrator.
+// Claude Switcher — custom chat client + multi-account orchestrator.
 //
 // The user only sees this app's own window (a chromeless Chrome --app window pointed at
 // this local server). Each Claude account runs in its own background Chrome profile
@@ -21,13 +21,13 @@ const { parseReset, buildHandoff } = require('./handoff');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.0.14';
-const APP_VERSION = 15;
+const APP_VERSION_NAME = '0.1';
+const APP_VERSION = 16;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const INSTALL_COMMAND = 'irm https://raw.githubusercontent.com/' + GITHUB_OWNER + '/' + GITHUB_REPO + '/main/install.ps1 | iex';
-// Terminal mode: `Claude Auto Switcher.exe --tui` serves the same UI in the console
+// Terminal mode: `Claude Switcher.exe --tui` serves the same UI in the console
 // (started by cas.exe, which owns the console). `--tui-server` boots the local
 // server without opening the app window, used when cas.exe finds no running app.
 const TUI_MODE = process.argv.includes('--tui');
@@ -371,7 +371,7 @@ function saveHandoffCopy(deadName, nextName, transcript, h) {
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     const who = String(nextName || 'account').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'account';
     const lines = [
-      '# Claude Auto Switcher handoff',
+      '# Claude Switcher handoff',
       '',
       '- From: ' + (deadName || 'previous account'),
       '- To: ' + (nextName || 'next account'),
@@ -2574,7 +2574,7 @@ async function handleApi(req, res, url) {
   if (method === 'POST' && url.pathname === '/api/settings/import') {
     const body = await readBody(req);
     if (!body || body.kind !== 'settings-export' || !body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) {
-      return sendJson(res, 400, { error: 'That file is not a Claude Auto Switcher settings export.' });
+      return sendJson(res, 400, { error: 'That file is not a Claude Switcher settings export.' });
     }
     const incoming = { ...body.settings };
     delete incoming.currentId;
@@ -2642,7 +2642,7 @@ server.timeout = 0;
 
 async function bootstrap() {
   if (!cdp.findBrowser()) log('Chrome/Edge was not found — install Google Chrome first.', 'error');
-  log(`Claude Auto Switcher started. Data: ${store.DATA_DIR}`);
+  log(`Claude Switcher started. Data: ${store.DATA_DIR}`);
   if (accounts.length) log(`Loaded ${accounts.length} account(s); ${conversation.messages.length} chat message(s).`);
 
   const now = Date.now();
@@ -2678,7 +2678,7 @@ async function bootstrap() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Show a blocking Windows message box (helps when the GUI exe would otherwise fail silently). */
-function showMessage(text, title = 'Claude Auto Switcher') {
+function showMessage(text, title = 'Claude Switcher') {
   if (NO_SHELL) { try { console.error(text); } catch { /* ignore */ } return; }
   try {
     const q = (s) => String(s).replace(/'/g, "''");
@@ -2737,9 +2737,9 @@ async function main() {
   server.on('error', (e) => {
     if (!TUI_MODE && !SERVE_ONLY) { try { console.error('Server error:', e.message); } catch { /* no console in GUI exe */ } }
     if (e && e.code === 'EADDRINUSE') {
-      showMessage(`Port ${APP_PORT} is already in use by another program.\nClose whatever is using it, or set the SWITCHER_PORT environment variable, then start Claude Auto Switcher again.`, 'Claude Auto Switcher');
+      showMessage(`Port ${APP_PORT} is already in use by another program.\nClose whatever is using it, or set the SWITCHER_PORT environment variable, then start Claude Switcher again.`, 'Claude Switcher');
     } else {
-      showMessage(`Claude Auto Switcher could not start its local server:\n${e && e.message ? e.message : e}`, 'Claude Auto Switcher');
+      showMessage(`Claude Switcher could not start its local server:\n${e && e.message ? e.message : e}`, 'Claude Switcher');
     }
     process.exit(1);
   });

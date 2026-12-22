@@ -1,6 +1,6 @@
 'use strict';
 // Builds the tiny "lite" release for sharing (e.g. over Discord, under 1 MB):
-//   dist/lite/Claude Auto Switcher.exe   ~ a small launcher with the app script embedded
+//   dist/lite/Claude Switcher.exe   ~ a small launcher with the app script embedded
 // On first run the launcher downloads the Node.js runtime once (~30 MB) into
 // %LOCALAPPDATA%\ClaudeSwitcher\runtime, then runs the same app as the full exe.
 // The release zip is written to Downloads (override with DOWNLOADS_DIR).
@@ -19,8 +19,8 @@ const buildDir = __dirname;
 const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const outDir = process.env.BUILD_OUT_DIR ? path.resolve(process.env.BUILD_OUT_DIR) : path.join(root, 'dist', 'lite');
 const downloadsDir = process.env.DOWNLOADS_DIR || path.join(os.homedir(), 'Downloads');
-const ZIP_NAME = `Claude-Auto-Switcher-${VERSION}-win-x64-lite.zip`;
-const EXE_NAME = 'Claude Auto Switcher.exe';
+const ZIP_NAME = `Claude Switcher ${VERSION}-lite.zip`;
+const EXE_NAME = 'Claude Switcher.exe';
 const CSC_CANDIDATES = [
   process.env.CSC_PATH,
   'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',

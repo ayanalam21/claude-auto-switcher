@@ -1,4 +1,4 @@
-# Put Claude Auto Switcher on GitHub (so friends can install it with one command)
+# Put Claude Switcher on GitHub (so friends can install it with one command)
 
 Everything is already prepared in this folder:
 
@@ -24,7 +24,7 @@ Everything is already prepared in this folder:
    cd "C:\Users\mr_crabs\Documents\Default Project\claude-switcher"
    git init -b main
    git add .
-   git commit -m "Claude Auto Switcher 2.0"
+   git commit -m "Claude Switcher 0.1"
    ```
 
 3. **Create a PUBLIC repo on GitHub** named `claude-auto-switcher`
@@ -55,8 +55,8 @@ Everything is already prepared in this folder:
    Open your repo on GitHub -> **Actions** tab. "Build and Release" runs for ~2–3 minutes and
    builds both exes. When it turns green, the **Releases** page has both zips attached.
 
-   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v2.0.14`
-   -> attach the `Claude-Auto-Switcher-2.0.14-win-x64.zip` (and lite zip) written by
+   *Shortcut without Actions:* on GitHub -> Releases -> "Draft a new release" -> tag `v0.1`
+   -> attach the `Claude Switcher 0.1.zip` (and lite zip) written by
    `node build\build.js` / `node build\build-lite.js` (in your Downloads folder or `DOWNLOADS_DIR`) ->
    "Publish release". The installer finds the newest release either way. (Without the `.sha256`
    files attached, the installer simply skips the checksum step.)

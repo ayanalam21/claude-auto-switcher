@@ -1,11 +1,11 @@
 @echo off
 cd /d "%~dp0"
-echo Building Claude Auto Switcher...
+echo Building Claude Switcher...
 call node build\build.js
 if errorlevel 1 goto fail
 call node build\build-lite.js
-echo Opening Claude Auto Switcher...
-start "" "dist\Claude Auto Switcher.exe"
+echo Opening Claude Switcher...
+start "" "dist\Claude Switcher.exe"
 exit /b 0
 :fail
 echo.

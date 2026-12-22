@@ -1,7 +1,7 @@
 'use strict';
-// Claude Auto Switcher — terminal interface (the `cas` command).
+// Claude Switcher — terminal interface (the `cas` command).
 //
-// A full-screen chat client that attaches to the local Claude Auto Switcher
+// A full-screen chat client that attaches to the local Claude Switcher
 // server, so the terminal and the app window share the same accounts, chat
 // history and live state. It paints its own dark room (24-bit colour, rounded
 // panels, live spinner) and stays usable over a plain pipe (--plain mode).
@@ -18,8 +18,8 @@ const http = require('http');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 // Kept in step with package.json by test/tui-check.js.
-const TUI_VERSION = '2.0.14';
-const TUI_VERSION_NUM = 15;
+const TUI_VERSION = '0.1';
+const TUI_VERSION_NUM = 16;
 // Braille dots look best in Windows Terminal and most modern terminals; set
 // CAS_ASCII=1 (or --ascii-spinner) for the classic | / - \ fallback.
 const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -750,7 +750,7 @@ function buildHeader(state, width, ui, ctx) {
     short = [run('○ ', { fg: P.amber }), run('no account', { fg: P.amber })];
   }
   if (runsWidth(short) > runsWidth(full)) short = full;
-  const brand = [run('◆ ', { fg: P.accent, b: true }), ...brandRuns('Claude Auto Switcher', true)];
+  const brand = [run('◆ ', { fg: P.accent, b: true }), ...brandRuns('Claude Switcher', true)];
   const sep = [run('  /  ', { fg: P.faint })];
   const both = [];
   // 1. Brand / full title … full chip
@@ -1145,7 +1145,7 @@ function buildStatusRow(state, ui, width, ctx) {
   }
   const mkPair = ([k, d]) => [run(k, { fg: P.dim, b: true }), run(' ' + d, { fg: P.faint })];
   const sep = [run('  ·  ', { fg: P.borderHi })];
-  const version = [run('Claude Auto Switcher' + (state.versionName ? ' v' + state.versionName : '') + ' ', { fg: P.faint })];
+  const version = [run('Claude Switcher' + (state.versionName ? ' v' + state.versionName : '') + ' ', { fg: P.faint })];
   // Fit as many key pairs as possible between the left chip and the version.
   let right = [...version];
   const avail = width - runsWidth(left) - 1;
@@ -1416,7 +1416,7 @@ async function runPlain(port, opts) {
   const pending = new Map(); // streaming assistant id -> last text
   let lastNoticeId = null, sawNotice = false, lastBusy = false, lastInputAt = Date.now();
 
-  say(c('◆ Claude Auto Switcher', { fg: P.accent, b: true }) + c('  ·  terminal mode  ·  /help for commands', { fg: P.dim }));
+  say(c('◆ Claude Switcher', { fg: P.accent, b: true }) + c('  ·  terminal mode  ·  /help for commands', { fg: P.dim }));
 
   const flushAssistant = (m) => {
     if (printed.has(m.id)) return;
@@ -1680,7 +1680,7 @@ class TuiApp {
     if (!this.demo) {
       this.sub = subscribeEvents(this.port, (s) => this.onState(s), (st) => this.setConn(st));
       try { this.onState(await api(this.port, 'GET', '/api/state', undefined, 4000)); }
-      catch (e) { this.ui.conn = 'connecting'; this.toast('Waiting for Claude Auto Switcher on port ' + this.port + '…', 'info'); }
+      catch (e) { this.ui.conn = 'connecting'; this.toast('Waiting for Claude Switcher on port ' + this.port + '…', 'info'); }
     } else if (!this.state) {
       // Demo mode drives the real key handlers and actions against sample data.
       this.state = demoState(Date.now());
@@ -2259,7 +2259,7 @@ class TuiApp {
 /* ════════════════════════════════════════════════════════════════════════════
  *  CLI
  * ════════════════════════════════════════════════════════════════════════════ */
-const USAGE = `Claude Auto Switcher — terminal interface
+const USAGE = `Claude Switcher — terminal interface
 
   cas [options]
 
@@ -2386,7 +2386,7 @@ function writeSnapshot(opts, now) {
 function main(argv) {
   const opts = parseArgs(argv || process.argv.slice(2));
   if (opts.help) { process.stdout.write(USAGE); return 0; }
-  if (opts.version) { process.stdout.write('cas ' + TUI_VERSION + ' (Claude Auto Switcher terminal)\n'); return 0; }
+  if (opts.version) { process.stdout.write('cas ' + TUI_VERSION + ' (Claude Switcher terminal)\n'); return 0; }
   if (opts.color === false) COLOR = false;
   else if (process.env.NO_COLOR) COLOR = false;
   const port = opts.port || APP_PORT;

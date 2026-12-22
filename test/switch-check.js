@@ -436,7 +436,7 @@ async function runScenario(name, opts) {
     check('one handoff .md saved in the configured download folder', mdFiles.length === 1, dlFiles);
     if (mdFiles.length) {
       const md = fs.readFileSync(path.join(DL, mdFiles[0]), 'utf8');
-      check('handoff .md header + names', md.indexOf('# Claude Auto Switcher handoff') === 0 && md.indexOf('- From: Main') >= 0 && md.indexOf('- To: Backup') >= 0, md.slice(0, 200));
+      check('handoff .md header + names', md.indexOf('# Claude Switcher handoff') === 0 && md.indexOf('- From: Main') >= 0 && md.indexOf('- To: Backup') >= 0, md.slice(0, 200));
       check('handoff .md contains transcript', md.indexOf('**User:** Explain how a turbocharger works') >= 0 && md.indexOf('**Assistant:** A turbocharger uses exhaust gas') >= 0);
       check('handoff .md contains the handoff prompt', md.indexOf('## Handoff prompt') >= 0 && md.indexOf('[Continuation handoff]') >= 0);
       if (opts.pending) check('handoff .md contains the pending request', md.indexOf('The user\'s pending request:') >= 0 && md.indexOf('Now make the intro shorter.') >= 0);

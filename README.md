@@ -1,4 +1,4 @@
-# Claude Auto Switcher
+# Claude Switcher
 
 A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own chat client.
 
@@ -21,7 +21,7 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 
 ## Run
 
-Double-click `dist\Claude Auto Switcher.exe` (standalone — no Node install needed, no console window). Or `Claude Auto Switcher.vbs` / `start.cmd` to run from source with Node.
+Double-click `dist\Claude Switcher.exe` (standalone — no Node install needed, no console window). Or `Claude Switcher.vbs` / `start.cmd` to run from source with Node.
 
 The app opens its own window automatically. Running the exe a second time just brings that window back. The UI is served at `http://127.0.0.1:8787` and is bound to localhost only.
 
@@ -29,7 +29,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude-Auto-Switcher-2.0.14-win-x64.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude Switcher 0.1.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -37,7 +37,7 @@ Or send the one-command installer:
 irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/install.ps1 | iex
 ```
 
-It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, a synthwave sun and floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, hyperspace warp interstitials between scenes, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Auto Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines with MB done, percent and ETA. The download retries up to three times and resumes from the partial file with a Range request when the connection drops, keeps the running app open until the new build is downloaded and unpacked, and verifies the release's published `.sha256` checksum when present. Release files are checked by the test gate in `.github/workflows/release.yml` before anything is built or published.
+It resolves the latest release, shows a full-terminal 24-bit colour animation (a spinning shaded 3D cube, parallax starfield, comets, binary data rain, a synthwave sun and floor grid, speed/ETA HUD, throughput sparkline and comet-headed progress bar with milestone bursts), then a multi-burst firework + confetti DONE celebration, hyperspace warp interstitials between scenes, an animated install-stage checklist and a READY finale. Installs to `%LOCALAPPDATA%\ClaudeSwitcher\app`, launches the app, and leaves a ready-to-open `Claude Switcher.exe` in the real Downloads folder so it can be opened again from File Explorer without re-running the command. On consoles that cannot render it (redirected output, non-VT terminal, `-NoAnim` or `NO_COLOR`) it falls back to plain progress lines with MB done, percent and ETA. The download retries up to three times and resumes from the partial file with a Range request when the connection drops, keeps the running app open until the new build is downloaded and unpacked, and verifies the release's published `.sha256` checksum when present. Release files are checked by the test gate in `.github/workflows/release.yml` before anything is built or published.
 
 ## Tests
 
@@ -94,7 +94,7 @@ node test\tui-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Auto Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude-Auto-Switcher-2.0.14-win-x64.zip`.
+Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 0.1.zip`.
 
 Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 
@@ -113,4 +113,4 @@ node test\tui-check.js
 Notes:
 - `rcedit` must run before the SEA blob is injected (it spins forever on the padded exe).
 - After injection `build.js` flips the PE subsystem from console to Windows GUI so double-clicking the exe shows no console window. All `console.log` calls in the app are already guarded because a GUI-subsystem process has no console.
-- Close any running `Claude Auto Switcher.exe` (including one started from `dist\`) before rebuilding, otherwise copying `node.exe` over it fails with `EBUSY`.
+- Close any running `Claude Switcher.exe` (including one started from `dist\`) before rebuilding, otherwise copying `node.exe` over it fails with `EBUSY`.

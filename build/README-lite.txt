@@ -1,10 +1,10 @@
-Claude Auto Switcher 2.0.14 - Lite
+Claude Switcher 0.1 - Lite
 ==================================
 
 This is the tiny version meant for sharing with friends (it fits in a Discord
 upload). It is the same app as the full .exe, just packaged small:
 
-  - Claude Auto Switcher.exe   a small launcher with the app inside
+  - Claude Switcher.exe   a small launcher with the app inside
   - cas.exe                    the terminal interface: run `cas` from a
                                PowerShell / Windows Terminal window in this
                                folder for the full chat in the console
@@ -25,11 +25,11 @@ without you re-explaining anything.
 
 QUICK START
 -----------
-1. Unzip everything, then double-click "Claude Auto Switcher.exe".
+1. Unzip everything, then double-click "Claude Switcher.exe".
    - Windows SmartScreen may warn because the file is unsigned: click
      "More info" -> "Run anyway".
    - First run shows a small progress window while the runtime downloads.
-   - The app window then opens (chromeless, titled "Claude Auto Switcher").
+   - The app window then opens (chromeless, titled "Claude Switcher").
 2. On first run the "Add account" box pops up:
      * Label: anything you like ("Main", "Backup", "Work"...)
      * Email: optional, just for your reference

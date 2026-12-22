@@ -6,17 +6,17 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-// cas.exe - the console front end for Claude Auto Switcher.
+// cas.exe - the console front end for Claude Switcher.
 //
 // Windows only hands a console to console-subsystem programs, and the main app
 // is a GUI-subsystem exe (double-clicking it must not open a console). This
 // small launcher owns the console instead: it switches the console into raw
 // VT mode, pipes the console to the app's bundled terminal interface
-// (`Claude Auto Switcher.exe --tui`), proxies bytes in both directions and
+// (`Claude Switcher.exe --tui`), proxies bytes in both directions and
 // reports window size changes as OSC 9999 ; cols ; rows BEL on the app's stdin.
 static class CasLauncher
 {
-    const string AppExeName = "Claude Auto Switcher.exe";
+    const string AppExeName = "Claude Switcher.exe";
 
     const int STD_INPUT_HANDLE = -10;
     const int STD_OUTPUT_HANDLE = -11;

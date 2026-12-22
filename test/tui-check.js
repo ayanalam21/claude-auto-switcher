@@ -74,7 +74,7 @@ console.log('A. source + wiring');
   const appNum = (mainSrc.match(/const APP_VERSION = (\d+);/) || [])[1];
   const appName = (mainSrc.match(/const APP_VERSION_NAME = '([^']+)';/) || [])[1];
   check('main.js APP_VERSION_NAME matches package.json', appName === pkg.version, appName);
-  check('main.js APP_VERSION bumped (>= 15 for this release)', Number(appNum) >= 15 && Number(appNum) > 14, appNum);
+  check('main.js APP_VERSION bumped (>= 16 for this release)', Number(appNum) >= 16 && Number(appNum) > 15, appNum);
 
   // main.js terminal mode
   check('main.js recognises --tui / --tui-server', mainSrc.includes("process.argv.includes('--tui')") && mainSrc.includes("process.argv.includes('--tui-server')") && /const NO_SHELL = [^;]*TUI_MODE[^;]*;/.test(mainSrc));
@@ -543,7 +543,7 @@ async function plainModeTests() {
   if (code === 'timeout') { try { child.kill(); } catch { /* ignore */ } await exitP; }
 
   check('plain CLI exits with code 0 on /quit', code === 0, { code, err: err.slice(0, 200) });
-  check('plain: banner names the terminal mode', out.includes('Claude Auto Switcher') && out.includes('terminal mode') && out.includes('/help for commands'));
+  check('plain: banner names the terminal mode', out.includes('Claude Switcher') && out.includes('terminal mode') && out.includes('/help for commands'));
   check('plain: initial state prints the conversation and swapper notice', out.includes('Hello from the web app') && out.includes('Ready') && out.includes('Switched to Backup'));
   check('plain: /help lists every command', out.includes('Commands:') && out.includes('/accounts') && out.includes('/quit') && out.includes('Shortcuts:'));
   const outLines = out.split('\n');
@@ -569,7 +569,7 @@ async function plainModeTests() {
 async function cliTests() {
   console.log('H. CLI flags');
   const ver = await runCli(['--version']);
-  check('--version prints cas + version, exit 0', ver.code === 0 && ver.out.trim() === `cas ${pkg.version} (Claude Auto Switcher terminal)`, ver.out);
+  check('--version prints cas + version, exit 0', ver.code === 0 && ver.out.trim() === `cas ${pkg.version} (Claude Switcher terminal)`, ver.out);
   const help = await runCli(['--help']);
   check('--help prints usage, exit 0', help.code === 0 && help.out.includes('cas [options]') && help.out.includes('--plain') && help.out.includes('--demo') && help.out.includes('--snapshot') && help.out.includes('Ctrl+P'));
   const demoPiped = await runCli(['--demo'], { env: { CAS_COLS: '100', CAS_ROWS: '26' } });
@@ -610,7 +610,7 @@ function launcherTests() {
     const run = spawnSync(outExe, ['--version'], { encoding: 'utf8', timeout: 8000 });
     const took = Date.now() - started;
     check('cas.exe exits fast with code 1 when no app exe is present', run.status === 1 && took < 6000, { status: run.status, signal: run.signal, took, out: (run.stdout || '').slice(0, 120), err: (run.stderr || '').slice(0, 160) });
-    check('cas.exe error names the missing app', /Claude Auto Switcher\.exe/.test((run.stderr || '') + (run.stdout || '')) && /cas:/.test((run.stderr || '') + (run.stdout || '')));
+    check('cas.exe error names the missing app', /Claude Switcher\.exe/.test((run.stderr || '') + (run.stdout || '')) && /cas:/.test((run.stderr || '') + (run.stdout || '')));
   }
   try { fs.rmSync(outExe, { force: true }); } catch { /* ignore */ }
 }

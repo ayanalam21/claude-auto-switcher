@@ -1,5 +1,5 @@
 'use strict';
-// Builds dist/Claude Auto Switcher.exe (Windows x64) using esbuild + Node SEA + postject.
+// Builds dist/Claude Switcher.exe (Windows x64) using esbuild + Node SEA + postject.
 // Usage: node build/build.js
 
 const fs = require('fs');
@@ -9,7 +9,7 @@ const { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const buildDir = __dirname;
 const distDir = path.join(root, 'dist');
-const EXE_NAME = 'Claude Auto Switcher Studio.exe';
+const EXE_NAME = 'Claude Switcher Studio.exe';
 
 /** Flip the PE subsystem to Windows GUI so double-clicking doesn't show a console window. */
 function setGuiSubsystem(exePath) {
@@ -82,10 +82,10 @@ async function main() {
     'product-version': '2.0.0',
     'version-string': {
       CompanyName: 'Claude Switcher',
-      FileDescription: 'Claude Auto Switcher',
-      ProductName: 'Claude Auto Switcher',
+      FileDescription: 'Claude Switcher',
+      ProductName: 'Claude Switcher',
       OriginalFilename: EXE_NAME,
-      InternalName: 'Claude Auto Switcher',
+      InternalName: 'Claude Switcher',
       LegalCopyright: '',
       Comments: 'Switches Claude accounts automatically when usage runs out and carries the chat history over.',
     },

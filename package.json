@@ -1,6 +1,6 @@
 {
-  "name": "claude-auto-switcher",
-  "version": "2.0.14",
+  "name": "claude-switcher",
+  "version": "0.1",
   "private": true,
   "description": "Multi-account Claude switcher: auto-switches when one account runs out of usage, opens a new chat and carries the conversation history over. Supports Claude email and Google sign-in accounts.",
   "main": "src/main.js",
