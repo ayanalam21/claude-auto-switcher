@@ -1,5 +1,13 @@
 # Claude Switcher
 
+Your own Claude chat window with automatic account switching. A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own chat client.
+
+![Claude Switcher — chat with a live HTML artifact preview open beside the conversation](docs/screenshot.png)
+
+| Chat, accounts and auto-switch | Settings and themes |
+|---|---|
+| ![Chat window with account status and auto-switch notice](docs/screenshot-chat.png) | ![Settings dialog with theme presets](docs/screenshot-settings.png) |
+
 ## Install
 
 Open PowerShell and run:
@@ -9,8 +17,6 @@ irm https://raw.githubusercontent.com/ayanalam21/claude-auto-switcher/main/insta
 ```
 
 That downloads the latest release, installs Claude Switcher, and opens it.
-
-A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own chat client.
 
 - **Custom chat window.** The app opens its own chromeless window (a Chrome `--app` window pointed at the local server) with a conversation view, message box, account sidebar and settings. You never chat on claude.ai directly.
 - **Artifacts become real files.** When Claude writes a file in chat (a game, a web page, a script), the app reads the actual file from the chat API, saves it under `%LOCALAPPDATA%\ClaudeSwitcher\artifacts`, and shows a card under Claude's reply. Open docks the file in a split sidebar beside the chat — HTML/images play live in a sandboxed frame on their own loopback origin, other files show their code, and the divider drags to resize (double-click resets). Save writes the file to your download folder. Existing chats in the open window are backfilled automatically.
