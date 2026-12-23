@@ -14,6 +14,7 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 
 - **Custom chat window.** The app opens its own chromeless window (a Chrome `--app` window pointed at the local server) with a conversation view, message box, account sidebar and settings. You never chat on claude.ai directly.
 - **Artifacts become real files.** When Claude writes a file in chat (a game, a web page, a script), the app reads the actual file from the chat API, saves it under `%LOCALAPPDATA%\ClaudeSwitcher\artifacts`, and shows a card under Claude's reply. Open docks the file in a split sidebar beside the chat — HTML/images play live in a sandboxed frame on their own loopback origin, other files show their code, and the divider drags to resize (double-click resets). Save writes the file to your download folder. Existing chats in the open window are backfilled automatically.
+- **Connectors & plugins.** Add remote MCP servers as connectors in the sidebar (**Connectors**): Streamable HTTP or legacy SSE, no auth / bearer token / one custom header, with a test-and-list step that shows the server's tools. Enabled connectors are bridged through the chat — Claude is told which tools exist and can request a call with a `cas-tool` block; Claude Switcher runs the call against the MCP server and sends the result back for up to 3 rounds, so it works on whichever account is active. **Plugins** are saved prompts behind a `/command` (with `{{args}}` substitution or appended text), picked from a slash menu above the composer. Tokens stay in `connectors.json` under your data folder and are never sent to the UI.
 - **Terminal interface (`cas`).** Full-screen chat right in Windows Terminal, PowerShell or cmd: sidebar with chats and accounts, markdown replies with streaming, notice banners, a composer with history, `Ctrl+P` command palette, `Ctrl+O` chat picker, `Tab` sidebar focus and `Esc` to stop/close. `cas` starts the local server headlessly if it is not already running, so the terminal is the whole app; the desktop window is untouched. `cas --plain` is line mode for pipes and scripts (`/use`, `/new`, `/chats`, `/open`, `/auto`, `/app`), `cas --demo` runs offline with sample data. Installed to `%LOCALAPPDATA%\ClaudeSwitcher\app\cas.exe` and added to your user PATH by the installer.
 - **One isolated Chrome profile per account.** Each account runs in a background (headless) Chrome process with its own profile, so sessions never mix. The same data folder as the old switcher is reused (`%LOCALAPPDATA%\ClaudeSwitcher`), so existing signed-in profiles are picked up.
 - **Claude email OR Google accounts.** Add an account, pick its type, and a normal Chrome window opens at claude.ai for the one-time sign-in (`Continue with Google` works because it is real, non-automated Chrome). It closes itself once signed in.
@@ -40,7 +41,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude Switcher 2.2.2.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. For smaller uploads there is also `Claude Switcher 2.2.2-lite.zip`, which fetches the Node runtime on first launch. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude Switcher 2.3.0.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. For smaller uploads there is also `Claude Switcher 2.3.0-lite.zip`, which fetches the Node runtime on first launch. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -60,6 +61,7 @@ node test\ui-check.js
 node test\motion-check.js
 node test\installer-check.js
 node test\tui-check.js
+node test\connectors-check.js
 ```
 
 ## How the pieces work
@@ -70,6 +72,7 @@ node test\tui-check.js
 | `src/claude.js` | Everything that understands claude.ai: limit/expired/login detection, DOM + conversation-API transcript capture, composer typing, send + verify (`typeAndSubmit`), reply streaming (`streamReply`), stop button. |
 | `src/cdp.js` | Chrome finder/launcher (headless or visible), debugging ports, raw CDP over Node's built-in `fetch` + `WebSocket`. |
 | `src/handoff.js` | Reset-time parsing and the handoff prompt builder (transcript + pending request). |
+| `src/connectors.js` | Connectors (remote MCP client over Streamable HTTP / legacy SSE, tool listing, the prompt bridge + `cas-tool` parsing, follow-up prompts) and slash-command plugins; persisted in `connectors.json`. |
 | `src/store.js` | Accounts/settings persistence in the old switcher's data folder and `accounts.json` format. |
 | `src/ui.html` | The chat client UI: sidebar accounts, conversation thread, composer, activity drawer, add/edit account and settings modals. All controls (dropdowns, sliders, switches, steppers, confirm dialog, tooltips) are custom-drawn. Embedded into the exe at build time. |
 | `src/tui.js` | The terminal interface: manual 24-bit colour renderer, full-screen TUI, line mode (`--plain`), demo mode, and snapshot/CLI mode. Plain Node, no dependencies, bundled into the app exe. |
@@ -80,6 +83,17 @@ node test\tui-check.js
 | `build/make-icon.js` | Generates `build/icon.ico` (orange tile, two arrows). |
 | `test/mock-test.js` | Offline smoke test against a fake Claude page in headless Chrome (send via Enter and via Send button, reply streaming, DOM scrape, limit detect + reset parsing, ready, login detect). |
 | `test/ui-check.js` | Dev-only visual/UI smoke check (spawns the server on a temp data dir and drives the UI in headless Chrome, saving screenshots). |
+
+## Connectors & plugins
+
+Open **Connectors** in the sidebar (or Settings → App & data → **Manage**). The modal has two tabs:
+
+- **Connectors.** **+ Add connector** takes a remote MCP server URL, an optional name, a transport (Auto, Streamable HTTP or SSE) and authentication (None, Bearer token or one custom header). Saving checks the server immediately and lists its tools; **Refresh** re-lists, the switch pauses/resumes, **Edit** changes the URL/name/auth (changing the endpoint or auth clears the cached tool list), and Delete removes it with its saved token. Auto tries Streamable HTTP first and falls back to legacy SSE when the endpoint answers but is not Streamable HTTP.
+- **Plugins.** **+ Add plugin** saves a `/command` (letters, numbers, `-`, `_`; 1–32 chars), optional name/description and a prompt. Put `{{args}}` where the text typed after the command should go; without it the text is appended. Type `/` in the message box to pick a plugin with the arrow keys, Tab/Enter to complete, Esc to dismiss. The bubble keeps the typed `/command …`; Claude receives the expanded prompt (the handoff transcript uses the expanded form too).
+
+How the connector bridge works: before a turn, enabled connectors that have never been checked get one automatic tool listing. When any enabled connector has tools, the prompt sent to Claude ends with a `[Claude Switcher connectors]` block listing each tool as `<Connector>__<tool>` with its description and JSON schema, and the rule that a `cas-tool` fenced JSON block calls one. When Claude's reply contains a `cas-tool` block, the main loop runs the MCP `tools/call` against the right server, sends the results back as the next prompt (`<tool_result name="…" status="ok|error">…`) and continues, up to 3 tool rounds per message. The visible reply keeps the text around the tool blocks and hides the blocks themselves. Tool failures, unknown tools, malformed blocks and server errors travel back to Claude as error results so it can explain or retry; connector setup never blocks a normal message. Only `tools/list` and `tools/call` are used over JSON-RPC (initialize + notifications/initialized first), with 20 s request / 45 s call deadlines, a 4 MiB response cap, 200 tools per connector, 80 bridged tools and bounded result sizes.
+
+REST: `GET /api/connectors` (connectors + plugins), `POST /api/connectors`, `POST|PATCH|DELETE /api/connectors/<id>`, `POST /api/connectors/<id>/refresh`, `POST /api/plugins`, `POST|PATCH|DELETE /api/plugins/<id>`. Public views never include the token (`hasToken` only). Connectors and plugins live in `connectors.json` in the data folder.
 
 ## Account actions
 
@@ -92,7 +106,7 @@ node test\tui-check.js
 
 ## Data & environment
 
-- Data folder: `%LOCALAPPDATA%\ClaudeSwitcher` (override with `SWITCHER_DATA_DIR`). Contains `accounts.json`, `switcher-config.json`, `conversation.json`, `profiles\<accountId>\`, `app-shell\`.
+- Data folder: `%LOCALAPPDATA%\ClaudeSwitcher` (override with `SWITCHER_DATA_DIR`). Contains `accounts.json`, `switcher-config.json`, `conversation.json`, `connectors.json`, `profiles\<accountId>\`, `app-shell\`.
 - Port: `8787` (override with `SWITCHER_PORT`; `cas --port <n>` works too).
 - Flags: `--no-shell` (don't open the app window), `--tui` (serve and run the terminal interface in this console, started by `cas.exe`), `--tui-server` (headless server only, started by `cas.exe` when no copy is running). `--no-open` is no longer used.
 - Terminal: run `cas` in a new PowerShell/Windows Terminal window after installing, or `node src\tui.js` from source. `cas --help` lists the options, `cas --demo` shows sample data offline, `cas --plain` is the line-based mode for pipes/scripts.
@@ -105,7 +119,7 @@ node test\tui-check.js
 node build\build.js
 ```
 
-Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 2.2.2.zip` (plus `Claude Switcher 2.2.2-lite.zip` from `node build\build-lite.js`).
+Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 2.3.0.zip` (plus `Claude Switcher 2.3.0-lite.zip` from `node build\build-lite.js`).
 
 Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 
@@ -119,6 +133,7 @@ node test\ui-check.js
 node test\motion-check.js
 node test\installer-check.js
 node test\tui-check.js
+node test\connectors-check.js
 ```
 
 Notes:

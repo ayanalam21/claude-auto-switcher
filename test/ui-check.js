@@ -3,6 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const { spawn } = require('child_process');
 const cdp = require('../src/cdp');
 
@@ -807,6 +808,115 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     if (!polish.trapForward || !polish.trapBack) throw new Error('settings focus trap failed: ' + JSON.stringify(polish));
     if (!polish.studioOpen || !polish.studioTrap) throw new Error('colour studio focus trap failed: ' + JSON.stringify(polish));
     if (polish.afterStudioEsc.studioOpen || !polish.afterStudioEsc.settingsOpen) throw new Error('Escape in studio should close only the studio: ' + JSON.stringify(polish));
+
+    // ---------------- connectors + plugins modal and slash picker
+    const mcpSrv = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => { raw += c; });
+      req.on('end', () => {
+        let msg = null;
+        try { msg = JSON.parse(raw); } catch (e) { res.writeHead(400); return res.end('bad'); }
+        if (msg.id == null) { res.writeHead(202); return res.end(); }
+        let result = {};
+        if (msg.method === 'initialize') result = { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'UI Test MCP', version: '1.0.0' } };
+        else if (msg.method === 'tools/list') result = { tools: [{ name: 'lookup', description: 'Look something up', inputSchema: { type: 'object', properties: { q: { type: 'string' } } } }] };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }));
+      });
+    });
+    await new Promise((r) => mcpSrv.listen(0, '127.0.0.1', r));
+    const mcpPort = mcpSrv.address().port;
+    const connFlow = JSON.parse(await evalIn(`(async function(){
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const until = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { const v = fn(); if (v) return v; await wait(100); } return null; };
+      const out = {};
+      const nav = document.querySelector('#navConnectors');
+      nav.click();
+      await wait(180);
+      const ov = document.querySelector('#connOverlay');
+      out.open = { show: ov.classList.contains('show'), open: CONN.open, focus: document.activeElement && document.activeElement.id, title: document.querySelector('#connTitle').textContent };
+      // Add a connector and let the app list its tools.
+      document.querySelector('#connAddBtn').click();
+      await wait(80);
+      out.formOpen = !document.querySelector('#connForm').hidden;
+      document.querySelector('#connUrl').value = ${JSON.stringify('http://127.0.0.1:' + mcpPort + '/mcp')};
+      document.querySelector('#connName').value = 'Test MCP';
+      document.querySelector('#connSaveBtn').click();
+      const card = await until(() => { const c = document.querySelector('#connList .conn-card'); return c && c.querySelector('.conn-badge.connected') ? c : null; }, 15000);
+      out.connected = !!card;
+      out.card = card ? {
+        name: card.querySelector('.conn-name').textContent,
+        badge: card.querySelector('.conn-badge').textContent,
+        meta: card.querySelector('.conn-meta').textContent,
+        tools: card.querySelector('.conn-tools summary') ? card.querySelector('.conn-tools summary').textContent : '',
+      } : null;
+      out.formClosed = document.querySelector('#connForm').hidden;
+      // Edit opens prefilled; Cancel leaves the card alone.
+      card.querySelector('button[data-act="edit"]').click();
+      await wait(80);
+      out.edit = { title: document.querySelector('#connFormTitle').textContent, url: document.querySelector('#connUrl').value, del: !document.querySelector('#connDeleteBtn').hidden };
+      document.querySelector('#connCancelBtn').click();
+      // Plugins tab + add form.
+      document.querySelector('#connTabPlugins').click();
+      await wait(80);
+      out.tab = { connHidden: document.querySelector('#connPaneConnectors').hidden, plugHidden: document.querySelector('#connPanePlugins').hidden };
+      document.querySelector('#plugAddBtn').click();
+      await wait(80);
+      document.querySelector('#plugCmd').value = 'review';
+      document.querySelector('#plugName').value = 'Code review';
+      document.querySelector('#plugDesc').value = 'Review this code';
+      document.querySelector('#plugPrompt').value = 'Review this carefully:\\n\\n{{args}}';
+      document.querySelector('#plugSaveBtn').click();
+      const pcard = await until(() => document.querySelector('#plugList .conn-card'), 8000);
+      out.plugCard = pcard ? { name: pcard.querySelector('.conn-name').textContent, cmd: pcard.querySelector('.conn-chip.cmd').textContent } : null;
+      out.counts = { c: document.querySelector('#connTabCount').textContent, p: document.querySelector('#plugTabCount').textContent, badge: document.querySelector('#navConnCount').textContent, badgeHidden: document.querySelector('#navConnCount').hidden };
+      // "Use in chat" closes the modal and pre-fills the composer.
+      pcard.querySelector('button[data-act="run"]').click();
+      await wait(160);
+      const ta = document.querySelector('#input');
+      out.use = { modalClosed: !document.querySelector('#connOverlay').classList.contains('show'), value: ta.value, focused: document.activeElement === ta };
+      // Slash picker: filter, Tab completes, picker closes.
+      ta.value = '/re'; ta.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(80);
+      const sm = document.querySelector('#slashMenu');
+      out.slash = { open: !sm.hidden, items: sm.querySelectorAll('.slash-item').length, cmd: sm.querySelector('.si-cmd') ? sm.querySelector('.si-cmd').textContent : '' };
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      await wait(80);
+      out.complete = { value: ta.value, hidden: sm.hidden };
+      ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true }));
+      // Settings "Manage" button opens the same modal and closes settings first.
+      document.querySelector('#settingsBtn').click();
+      await wait(220);
+      out.manageBtn = !!document.querySelector('#sOpenConnectors');
+      document.querySelector('#sOpenConnectors').click();
+      await wait(200);
+      out.manage = { conn: document.querySelector('#connOverlay').classList.contains('show'), settings: document.querySelector('#setOverlay').classList.contains('show') };
+      // Escape closes the modal and returns focus to the button that opened it.
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await wait(160);
+      out.esc = { closed: !document.querySelector('#connOverlay').classList.contains('show'), focus: document.activeElement && document.activeElement.id };
+      ta.value = '/review check this'; ta.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(60);
+      out.noMenuWithArgs = document.querySelector('#slashMenu').hidden;
+      ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true }));
+      return JSON.stringify(out);
+    })()`));
+    console.log('connectors UI:', JSON.stringify(connFlow));
+    try { mcpSrv.close(); } catch (e) { /* ignore */ }
+    if (!connFlow.open.show || !connFlow.open.open || connFlow.open.title !== 'Connectors & plugins') throw new Error('connectors button did not open the modal: ' + JSON.stringify(connFlow.open));
+    if (!connFlow.formOpen || !connFlow.connected || !connFlow.formClosed) throw new Error('adding a connector did not connect and render a card: ' + JSON.stringify(connFlow));
+    if (!connFlow.card || connFlow.card.name !== 'Test MCP' || !/Connected/.test(connFlow.card.badge) || !/UI Test MCP v1\.0\.0/.test(connFlow.card.meta) || !/1 tool/.test(connFlow.card.tools)) throw new Error('connector card details wrong: ' + JSON.stringify(connFlow.card));
+    if (connFlow.edit.title !== 'Edit connector' || !/\/mcp$/.test(connFlow.edit.url) || !connFlow.edit.del) throw new Error('edit connector form not prefilled: ' + JSON.stringify(connFlow.edit));
+    if (!connFlow.tab.connHidden || connFlow.tab.plugHidden) throw new Error('plugin tab did not switch panes: ' + JSON.stringify(connFlow.tab));
+    if (!connFlow.plugCard || connFlow.plugCard.name !== 'Code review' || connFlow.plugCard.cmd !== '/review') throw new Error('plugin card wrong: ' + JSON.stringify(connFlow.plugCard));
+    if (connFlow.counts.c !== '1' || connFlow.counts.p !== '1' || connFlow.counts.badge !== '2' || connFlow.counts.badgeHidden) throw new Error('connector/plugin counts wrong: ' + JSON.stringify(connFlow.counts));
+    if (!connFlow.use.modalClosed || connFlow.use.value !== '/review ' || !connFlow.use.focused) throw new Error('Use in chat did not prefill the composer: ' + JSON.stringify(connFlow.use));
+    if (!connFlow.slash.open || connFlow.slash.items !== 1 || connFlow.slash.cmd !== '/review') throw new Error('slash picker did not list the plugin: ' + JSON.stringify(connFlow.slash));
+    if (connFlow.complete.value !== '/review ' || !connFlow.complete.hidden) throw new Error('Tab did not complete the slash command: ' + JSON.stringify(connFlow.complete));
+    if (!connFlow.manageBtn || !connFlow.manage.conn || connFlow.manage.settings) throw new Error('Settings Manage did not open connectors over closed settings: ' + JSON.stringify(connFlow.manage));
+    if (!connFlow.esc.closed || connFlow.esc.focus !== 'navConnectors') throw new Error('Escape did not close the modal and return focus: ' + JSON.stringify(connFlow.esc));
+    if (!connFlow.noMenuWithArgs) throw new Error('slash picker should close once arguments are typed');
+    console.log('connectors + plugins UI OK');
 
     // ---------------- switch portal end
     ws.close();

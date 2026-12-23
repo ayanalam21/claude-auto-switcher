@@ -1,4 +1,4 @@
-Claude Switcher 2.2.2 - Lite
+Claude Switcher 2.3.0 - Lite
 ==================================
 
 This is the tiny version meant for sharing with friends (it fits in a Discord
@@ -71,6 +71,9 @@ Left sidebar
                         limited flag; "+ Add account" sits at the bottom.
   - Auto-switch         On = move to the next account automatically by itself.
                         Off = keep the current account until you send something.
+  - Connectors          Opens Connectors & plugins: add remote MCP servers as
+                        connectors, and save /commands as prompt plugins. Also
+                        reachable from Settings > App & data > Manage.
   - Activity            Everything the app has been doing (also the clock icon
                         in the top bar).
   - Localhost           Opens the custom localhost web page in your normal
@@ -133,6 +136,23 @@ Message box
       * Handoff & limits: history length, fallback cooldown, check interval,
         what to do on expired login, and the handoff message templates.
 
+CONNECTORS & PLUGINS
+--------------------
+Connectors (remote MCP servers: Streamable HTTP or legacy SSE; no auth, bearer
+token or one custom header) are added under Connectors in the sidebar. Saving
+checks the server and lists its tools; Refresh re-lists, the switch pauses or
+resumes, Edit changes URL/name/auth and Delete removes it. Enabled connectors
+are bridged through the chat: Claude receives the tool list with each prompt
+and asks for a call with a cas-tool JSON block; the app runs the MCP call and
+sends the result back, up to 3 rounds. Tokens stay in connectors.json on this
+PC and are never shown in the UI again.
+
+Plugins are saved prompts behind a /command. Add one on the Plugins tab; use
+{{args}} where text typed after the command should go (otherwise it is
+appended). Type / in the message box to pick a plugin with the arrow keys,
+Tab/Enter to complete, Esc to close. The chat keeps the /command text and
+Claude receives the expanded prompt.
+
 REQUIREMENTS
 ------------
 - Windows 10 or 11, 64-bit.
@@ -143,7 +163,7 @@ GOOD TO KNOW
 ------------
 - All data stays on this PC in %LOCALAPPDATA%\ClaudeSwitcher
   (accounts.json, switcher-config.json, conversation.json, chat-history.json,
-  uploads\, themes\, runtime\, profiles\, app-shell\).
+  connectors.json, uploads\, themes\, runtime\, artifacts\, profiles\, app-shell\).
   Delete that folder to reset everything. No passwords are stored - only the
   browser sessions inside each profile.
 - The app talks to its own window over 127.0.0.1:8787 (localhost only). The

@@ -1,4 +1,4 @@
-Claude Switcher 2.2.2
+Claude Switcher 2.3.0
 ===========================
 
 Its own chat window for Claude, with several accounts behind it. Each account
@@ -60,6 +60,10 @@ Left sidebar
                       limited flag; "+ Add account" sits at the bottom.
   - Auto-switch       On = move to the next account automatically by itself.
                       Off = keep the current account until you send something.
+  - Connectors        Opens Connectors & plugins: add remote MCP servers as
+                      connectors, and save /commands as prompt plugins. The
+                      badge shows how many are enabled. Also reachable from
+                      Settings > App & data > Manage.
   - Activity          Everything the app has been doing (also the clock icon
                       in the top bar).
   - Localhost         Opens the custom localhost web page in your normal
@@ -162,6 +166,44 @@ Message box
     saved Chrome profile (cookies, session, cache) and asks you to sign in
     again, without removing the account from the list.
 
+CONNECTORS & PLUGINS
+--------------------
+The Connectors button in the sidebar opens a dialog with two tabs.
+
+Connectors
+  - + Add connector takes a remote MCP server URL (https://...; http:// works
+    for local test servers), an optional name, a transport and authentication.
+  - Transport: Auto (tries Streamable HTTP, falls back to legacy SSE),
+    Streamable HTTP, or SSE (legacy).
+  - Authentication: None, Bearer token, or one custom header (default
+    X-API-Key). The token is stored on this PC in connectors.json and is never
+    shown again after saving; leave the field blank when editing to keep it.
+  - Saving checks the server right away and lists its tools. Each card shows
+    a status badge (Connected / Error / Not checked / Paused), the server
+    name and version, tool count, auth mode, last check time and any error.
+    Refresh re-lists the tools, the switch pauses or resumes the connector,
+    Edit changes name/URL/transport/auth (changing the URL, transport or auth
+    clears the cached tools), Delete removes it with its token.
+  - Enabled connectors are handed to Claude through the chat: before a
+    message is sent, the prompt ends with a list of the connector tools
+    (name, connector, description, JSON schema) and how to ask for one with a
+    ```cas-tool``` JSON block. Claude Switcher runs the tool against the MCP
+    server and sends the result back as the next message, up to 3 tool
+    rounds per reply. Tool blocks are hidden from the visible chat; errors,
+    unknown tools and bad blocks are sent back to Claude so it can explain or
+    retry. Only tools/list and tools/call are used.
+
+Plugins
+  - + Add plugin saves a /command (letters, numbers, dash, underscore; up to
+    32 characters), optional name and description, and a prompt.
+  - Put {{args}} where the text typed after the command should go; without
+    it, that text is appended at the end. The bubble shows the /command you
+    typed; Claude receives the expanded prompt. Handoffs use the expanded form.
+  - Type / in the message box to open the plugin picker: Up/Down to choose,
+    Tab or Enter to complete, Esc to close. A plugin can also be started from
+    its card with "Use in chat". Disable a plugin with its switch; /command
+    text then goes through as a normal message.
+
 TERMINAL MODE (cas)
 -------------------
 Prefer the keyboard? The installer adds this app's folder to your user PATH, so
@@ -219,7 +261,7 @@ GOOD TO KNOW
   supports optional signing; see README.md.)
 - All data stays on this PC in %LOCALAPPDATA%\ClaudeSwitcher
   (accounts.json, switcher-config.json, conversation.json, chat-history.json,
-  uploads\, themes\, profiles\, app-shell\).
+  connectors.json, uploads\, themes\, artifacts\, profiles\, app-shell\).
   Delete that folder to reset everything. No passwords are stored - only the
   browser sessions inside each profile.
 - The app talks to its own window over 127.0.0.1:8787 (localhost only); nothing

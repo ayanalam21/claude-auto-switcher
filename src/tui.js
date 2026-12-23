@@ -18,8 +18,8 @@ const http = require('http');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 // Kept in step with package.json by test/tui-check.js.
-const TUI_VERSION = '2.2.2';
-const TUI_VERSION_NUM = 20;
+const TUI_VERSION = '2.3.0';
+const TUI_VERSION_NUM = 21;
 // Braille dots look best in Windows Terminal and most modern terminals; set
 // CAS_ASCII=1 (or --ascii-spinner) for the classic | / - \ fallback.
 const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];

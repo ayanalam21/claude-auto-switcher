@@ -1881,6 +1881,176 @@ html.theme-glass .top-load{
 .chat-title.swap{animation:titleSwap .42s cubic-bezier(.2,.8,.2,1)}
 @keyframes titleSwap{from{opacity:0;transform:translate3d(0,7px,0);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 
+/* ============================== connectors + plugins ============================== */
+.conn-modal{
+  max-width:640px;padding:0;border-radius:20px;overflow-x:hidden;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--accent-rgb),.10), transparent 58%),
+    var(--paper-solid);
+}
+.conn-modal .conn-head{padding:18px 22px 14px;margin-bottom:0}
+.conn-tabs{
+  display:flex;gap:4px;margin:14px 22px 0;padding:4px;border-radius:12px;
+  background:var(--field);border:1px solid var(--line);
+}
+.conn-tab{
+  flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;
+  border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;
+  transition:background .14s,color .14s,box-shadow .14s;
+}
+.conn-tab:hover{color:var(--ink)}
+.conn-tab.on{
+  background:var(--paper-solid);color:var(--ink);
+  box-shadow:0 4px 12px -8px rgba(0,0,0,.35), inset 0 0 0 1px var(--line);
+}
+.conn-tab .cnt{
+  font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:6px;
+  background:rgba(var(--ov),.075);color:var(--faint);
+}
+.conn-tab.on .cnt{background:var(--accent-soft);color:var(--accent)}
+.conn-body{padding:14px 22px 4px}
+.conn-pane[hidden]{display:none}
+.conn-list{display:flex;flex-direction:column;gap:9px;margin-bottom:12px}
+.conn-list:empty{display:none}
+.conn-card{
+  display:flex;gap:11px;padding:12px 12px 11px;border-radius:14px;
+  border:1px solid var(--line);background:rgba(var(--ov),.022);
+  transition:border-color .14s,background .14s;
+}
+.conn-card:hover{border-color:var(--line2);background:rgba(var(--ov),.04)}
+.conn-card.off{opacity:.72}
+.conn-card.off:hover{opacity:.92}
+.conn-ico{
+  width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;
+  font-weight:700;font-size:14px;color:var(--accent);background:var(--paper-solid);
+  border:1px solid var(--accent-border);
+  box-shadow:0 6px 14px -10px rgba(var(--accent-rgb),.7), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.conn-ico.cmd{font-family:var(--mono);font-size:14px}
+.conn-ico svg{width:17px;height:17px;display:block}
+.conn-main{flex:1;min-width:0}
+.conn-top{display:flex;align-items:center;gap:8px;min-height:22px}
+.conn-name{font-size:13.5px;font-weight:650;color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conn-badge{
+  flex:none;display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;
+  font-size:10px;font-weight:600;letter-spacing:.01em;color:var(--muted);
+  background:var(--field);border:1px solid var(--line);
+}
+.conn-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.conn-badge.connected{color:var(--green-text);border-color:rgba(70,150,100,.28);background:rgba(70,150,100,.09)}
+.conn-badge.connected::before{background:var(--green)}
+.conn-badge.checking::before{background:var(--amber);animation:dotPulse 1.1s ease-in-out infinite}
+.conn-badge.error{color:var(--red-text);border-color:rgba(190,60,50,.25);background:rgba(190,60,50,.08)}
+.conn-badge.error::before{background:var(--red-text)}
+.conn-top .tgl{margin-left:auto;width:34px;height:20px}
+.conn-top .tgl-track::after{width:14px;height:14px}
+.conn-top .tgl input:checked + .tgl-track::after{transform:translateX(14px)}
+.conn-url{
+  font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.conn-meta{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+.conn-err{
+  margin-top:7px;padding:7px 9px;border-radius:9px;font-size:11.5px;line-height:1.45;
+  color:var(--red-text);background:rgba(190,60,50,.07);border:1px solid rgba(190,60,50,.18);
+  overflow-wrap:anywhere;
+}
+.conn-tools{margin-top:7px;font-size:11.5px;color:var(--muted)}
+.conn-tools summary{
+  cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:5px;
+  padding:2px 7px;border-radius:7px;border:1px solid var(--line);background:var(--field);
+  font-weight:600;color:var(--muted);user-select:none;transition:background .12s,color .12s;
+}
+.conn-tools summary::-webkit-details-marker{display:none}
+.conn-tools summary::before{content:"▸";font-size:9px;transition:transform .16s}
+.conn-tools[open] summary::before{transform:rotate(90deg)}
+.conn-tools summary:hover{background:var(--field-hover);color:var(--ink)}
+.conn-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.conn-chip{
+  font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:6px;max-width:100%;
+  background:var(--field);border:1px solid var(--line);color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.conn-chip.cmd{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-border);font-weight:700;flex:none}
+.conn-top .conn-chip.cmd{margin-right:0}
+.conn-meta code,.hint code,.conn-foot code{font-family:var(--mono);font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--field);border:1px solid var(--line);color:var(--muted)}
+.conn-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.cbtn{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;
+  border:1px solid var(--line);background:var(--field);color:var(--muted);
+  font-size:11.5px;font-weight:600;transition:background .12s,color .12s,border-color .12s,transform .12s;
+}
+.cbtn:hover:not(:disabled){background:var(--field-hover);color:var(--ink);transform:translateY(-1px)}
+.cbtn:active:not(:disabled){transform:scale(.97)}
+.cbtn:disabled{opacity:.5;cursor:default}
+.cbtn svg{width:12px;height:12px;display:block}
+.cbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cbtn.primary:hover:not(:disabled){background:var(--accent);color:var(--on-accent);filter:brightness(1.06)}
+.cbtn.danger{color:var(--red-text)}
+.cbtn.danger:hover:not(:disabled){background:rgba(190,60,50,.09);border-color:rgba(190,60,50,.25);color:var(--red-text)}
+.conn-empty{
+  padding:22px 16px;text-align:center;border:1px dashed var(--line2);border-radius:14px;
+  margin-bottom:12px;color:var(--faint);font-size:12.5px;line-height:1.55;background:rgba(var(--ov),.018);
+}
+.conn-empty b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:3px;font-weight:650}
+.conn-empty[hidden]{display:none}
+.conn-add-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.conn-add-row .hint{font-size:11.5px;color:var(--faint);line-height:1.45}
+.conn-form{
+  margin-top:12px;padding:14px 14px 13px;border-radius:14px;
+  border:1px solid var(--line2);background:var(--sheet);
+  animation:csDrop .18s cubic-bezier(.2,.9,.3,1.05) backwards;
+}
+.conn-form[hidden]{display:none}
+.cf-title{font-size:12.5px;font-weight:650;color:var(--ink);margin:0 0 11px}
+.cf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cf-grid .field{margin-bottom:0}
+.cf-row{margin-top:10px}
+.cf-actions{display:flex;align-items:center;gap:8px;margin-top:13px;flex-wrap:wrap}
+.cf-actions .cf-spacer{flex:1}
+.cf-err{color:var(--red-text);font-size:12px;margin-top:8px;line-height:1.45;overflow-wrap:anywhere}
+.cf-err:empty{display:none}
+.cf-token-hint{font-size:11.5px;color:var(--faint);line-height:1.45}
+.conn-foot{padding:11px 22px 15px;border-top:1px solid var(--line);margin-top:12px;font-size:11.5px;color:var(--faint);line-height:1.5}
+.field input[type=password]{
+  width:100%;background:var(--sheet);border:1px solid var(--line2);border-radius:10px;
+  padding:9px 11px;outline:none;transition:border-color .12s,box-shadow .12s;color:var(--ink);
+  font:inherit;font-size:13px;
+}
+.field input[type=password]::placeholder{color:var(--faint)}
+.field input[type=password]:focus{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
+.cmd-input{display:flex;align-items:center;gap:0;border:1px solid var(--line2);border-radius:10px;background:var(--sheet);overflow:hidden;transition:border-color .12s,box-shadow .12s}
+.cmd-input:focus-within{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
+.cmd-input span{flex:none;padding:0 0 0 11px;font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700}
+.cmd-input input{border:0 !important;background:transparent !important;box-shadow:none !important;border-radius:0 !important;padding-left:3px !important}
+.field input:disabled,.field textarea:disabled{opacity:.6}
+@media (max-width:560px){.cf-grid{grid-template-columns:1fr}.conn-body{padding:12px 14px 4px}.conn-tabs{margin-left:14px;margin-right:14px}.conn-modal .conn-head{padding-left:14px;padding-right:14px}.conn-foot{padding-left:14px;padding-right:14px}}
+
+/* slash-command picker above the composer */
+.slash-menu{
+  position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:90;
+  padding:5px;border-radius:13px;border:1px solid var(--line2);background:var(--paper-solid);
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.35);
+  max-height:260px;overflow-y:auto;overscroll-behavior:contain;
+  animation:csDrop .15s cubic-bezier(.2,.9,.3,1.05) backwards;
+}
+.slash-menu[hidden]{display:none}
+.slash-head{padding:5px 9px 4px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.slash-item{
+  width:100%;display:flex;align-items:center;gap:9px;padding:7px 8px;border:0;border-radius:9px;
+  background:transparent;color:var(--ink);text-align:left;transition:background .1s;
+}
+.slash-item:hover,.slash-item.active{background:var(--field-hover)}
+.slash-item .si-cmd{
+  flex:none;font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--accent);
+  padding:2px 7px;border-radius:6px;background:var(--accent-soft);border:1px solid var(--accent-border);
+}
+.slash-item .si-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:0}
+.slash-item .si-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slash-item .si-desc{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slash-item .si-key{flex:none;font-size:9.5px;color:var(--faint);font-family:var(--mono);padding:2px 5px;border-radius:5px;border:1px solid var(--line);background:var(--field)}
+.slash-empty{padding:9px 10px 10px;font-size:12px;color:var(--faint);text-align:center}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition-duration:.001ms !important}
   .cursor-glow,.main::before,.rip,.switch-veil{display:none}
@@ -1996,6 +2166,11 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
         <input type="checkbox" id="autoToggle">
         <span class="track"></span>
       </label>
+      <button class="nav-row" id="navConnectors" type="button" title="Connectors &amp; plugins" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/></svg>
+        <span class="nav-label">Connectors</span>
+        <span class="nav-beta" id="navConnCount" hidden></span>
+      </button>
       <button class="nav-row" id="navLog" type="button" title="Activity log">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>
         <span class="nav-label">Activity</span>
@@ -2141,6 +2316,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
             <button class="send" id="sendBtn" type="button" title="Send (Enter)" aria-label="Send"></button>
           </div>
         </div>
+        <div class="slash-menu" id="slashMenu" role="listbox" aria-label="Plugins" hidden></div>
         <input type="file" id="fileInput" multiple hidden>
         <div class="comp-foot"><span id="compFoot"></span><span class="comp-model" id="compModel"></span></div>
       </div>
@@ -2197,6 +2373,129 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
   <div class="log-list" id="logList"></div>
   <div class="drawer-foot" id="drawerFoot"></div>
 </aside>
+
+<!-- connectors + plugins -->
+<div class="overlay" id="connOverlay" role="dialog" aria-modal="true" aria-labelledby="connTitle">
+  <div class="modal conn-modal">
+    <div class="set-head conn-head">
+      <span class="set-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/></svg>
+      </span>
+      <div class="set-head-txt">
+        <h3 id="connTitle">Connectors &amp; plugins</h3>
+        <p class="sub">Add remote MCP connectors so Claude can use outside tools, or save slash commands that expand into prompts.</p>
+      </div>
+      <button class="set-close" id="connClose" type="button" aria-label="Close connectors" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="conn-tabs" role="tablist" aria-label="Connectors and plugins">
+      <button class="conn-tab on" id="connTabConnectors" type="button" role="tab" aria-selected="true" aria-controls="connPaneConnectors">Connectors <span class="cnt" id="connTabCount">0</span></button>
+      <button class="conn-tab" id="connTabPlugins" type="button" role="tab" aria-selected="false" aria-controls="connPanePlugins">Plugins <span class="cnt" id="plugTabCount">0</span></button>
+    </div>
+    <div class="conn-body">
+      <div class="conn-pane" id="connPaneConnectors" role="tabpanel" aria-labelledby="connTabConnectors">
+        <div class="conn-add-row">
+          <button class="cbtn primary" id="connAddBtn" type="button">+ Add connector</button>
+          <span class="hint">Point at a remote MCP server (Streamable HTTP or SSE).</span>
+        </div>
+        <div class="conn-form" id="connForm" hidden>
+          <p class="cf-title" id="connFormTitle">Add custom connector</p>
+          <div class="field">
+            <label for="connUrl">Remote MCP server URL</label>
+            <input type="text" id="connUrl" maxlength="2048" placeholder="https://mcp.example.com/mcp" autocomplete="off" spellcheck="false" aria-describedby="connFormErr">
+          </div>
+          <div class="cf-grid cf-row">
+            <div class="field">
+              <label for="connName">Name (optional)</label>
+              <input type="text" id="connName" maxlength="40" placeholder="Linear, Notion, GitHub…" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label>Transport</label>
+              <div class="seg" id="connTransportSeg" role="group" aria-label="Transport">
+                <button type="button" data-val="auto" class="on">Auto</button>
+                <button type="button" data-val="http">HTTP</button>
+                <button type="button" data-val="sse">SSE</button>
+              </div>
+              <input type="hidden" id="connTransport" value="auto">
+            </div>
+          </div>
+          <div class="field cf-row">
+            <label>Authentication</label>
+            <div class="seg" id="connAuthSeg" role="group" aria-label="Authentication">
+              <button type="button" data-val="none" class="on">None</button>
+              <button type="button" data-val="bearer">Bearer token</button>
+              <button type="button" data-val="header">Custom header</button>
+            </div>
+            <input type="hidden" id="connAuth" value="none">
+          </div>
+          <div class="field cf-row" id="connHeaderField" hidden>
+            <label for="connHeaderName">Header name</label>
+            <input type="text" id="connHeaderName" maxlength="64" value="X-API-Key" placeholder="X-API-Key" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field cf-row" id="connTokenField" hidden>
+            <label for="connToken">Token</label>
+            <input type="password" id="connToken" maxlength="4096" placeholder="Paste the token or API key" autocomplete="off" spellcheck="false">
+            <span class="cf-token-hint" id="connTokenHint">Sent with each request. Stored on this PC only and never shown again.</span>
+          </div>
+          <div class="cf-err" id="connFormErr" role="alert"></div>
+          <div class="cf-actions">
+            <button class="cbtn primary" id="connSaveBtn" type="button">Add connector</button>
+            <button class="cbtn" id="connCancelBtn" type="button">Cancel</button>
+            <span class="cf-spacer"></span>
+            <button class="cbtn danger" id="connDeleteBtn" type="button" hidden>Delete connector</button>
+          </div>
+        </div>
+        <div class="conn-list" id="connList"></div>
+        <div class="conn-empty" id="connEmpty">
+          <b>No connectors yet</b>
+          Add a remote MCP server and its tools become available to Claude in every chat, whichever account is active.
+        </div>
+      </div>
+      <div class="conn-pane" id="connPanePlugins" role="tabpanel" aria-labelledby="connTabPlugins" hidden>
+        <div class="conn-add-row">
+          <button class="cbtn primary" id="plugAddBtn" type="button">+ Add plugin</button>
+          <span class="hint">Type <code>/</code> in the message box to run one.</span>
+        </div>
+        <div class="conn-form" id="plugForm" hidden>
+          <p class="cf-title" id="plugFormTitle">Add plugin</p>
+          <div class="cf-grid">
+            <div class="field">
+              <label for="plugCmd">Command</label>
+              <div class="cmd-input"><span>/</span><input type="text" id="plugCmd" maxlength="32" placeholder="review" autocomplete="off" spellcheck="false" aria-label="Plugin command"></div>
+            </div>
+            <div class="field">
+              <label for="plugName">Name (optional)</label>
+              <input type="text" id="plugName" maxlength="40" placeholder="Code review" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="field cf-row">
+            <label for="plugDesc">Description</label>
+            <input type="text" id="plugDesc" maxlength="160" placeholder="What it does — shown in the slash menu" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field cf-row">
+            <label for="plugPrompt">Prompt</label>
+            <textarea id="plugPrompt" rows="5" maxlength="12000" placeholder="Review the following for bugs, edge cases and clarity:" spellcheck="false"></textarea>
+            <span class="hint">Use <code>{{args}}</code> where the text typed after the command should go. Without it, the text is appended at the end.</span>
+          </div>
+          <div class="cf-err" id="plugFormErr" role="alert"></div>
+          <div class="cf-actions">
+            <button class="cbtn primary" id="plugSaveBtn" type="button">Add plugin</button>
+            <button class="cbtn" id="plugCancelBtn" type="button">Cancel</button>
+            <span class="cf-spacer"></span>
+            <button class="cbtn danger" id="plugDeleteBtn" type="button" hidden>Delete plugin</button>
+          </div>
+        </div>
+        <div class="conn-list" id="plugList"></div>
+        <div class="conn-empty" id="plugEmpty">
+          <b>No plugins yet</b>
+          A plugin is a saved prompt with a /command. Type the command plus optional text and Claude receives the expanded prompt.
+        </div>
+      </div>
+    </div>
+    <div class="conn-foot">Connector tools are bridged through the chat: Claude asks for a tool, Claude Switcher runs the call against the server and sends the result back. Tokens stay on this PC.</div>
+  </div>
+</div>
 
 <!-- add / edit account modal -->
 <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -2368,7 +2667,11 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.2.2</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Connectors &amp; plugins</strong><span>Connect remote MCP servers for Claude to use, and manage your slash-command plugins.</span></div>
+      <button class="btn small" id="sOpenConnectors" type="button">Manage</button>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.3.0</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -3199,9 +3502,25 @@ function layoutComposer(hasConv) {
   document.documentElement.style.setProperty('--toast-bottom', Math.max(26, dockH + 16) + 'px');
 }
 
-$('#input').addEventListener('input', () => { autoGrow(); refreshComposer(); });
+$('#input').addEventListener('input', () => { autoGrow(); refreshComposer(); updateSlashMenu(); });
 $('#input').addEventListener('keydown', (ev) => {
   if (ev.isComposing) return;
+  // The plugin slash picker owns Arrow keys, Tab/Enter-complete and Escape
+  // while it has suggestions (or a "no plugin matches" note) on screen.
+  const sm = $('#slashMenu');
+  if (sm && CONN.slashOpen && !sm.hidden) {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      moveSlash(ev.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (ev.key === 'Enter' || ev.key === 'Tab') {
+      const p = CONN.slashItems[CONN.slashIndex];
+      if (p) { ev.preventDefault(); completeSlash(p); return; }
+      if (ev.key === 'Tab') { ev.preventDefault(); return; }
+    }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); hideSlash(); return; }
+  }
   if (ev.key === 'Enter' && !ev.shiftKey) {
     ev.preventDefault();
     if (!ev.repeat) sendMessage();
@@ -4486,7 +4805,7 @@ async function sendMessage() {
     window.__lastSend.unconfirmed = false;
     // If the user already started typing the next message while this send was
     // in flight, keep it — only clear the textarea when it still holds what we sent.
-    if (ta.value.trim() === text) { ta.value = ''; autoGrow(); }
+    if (ta.value.trim() === text) { ta.value = ''; autoGrow(); hideSlash(); }
     clearSentPending(sentPending);
     pinned = true;
     announce('Message sent. Claude is answering.');
@@ -4527,6 +4846,7 @@ async function doNewChat() {
     await api('POST', '/api/chat/new');
     $('#input').value = '';
     autoGrow();
+    hideSlash();
     discardAllPending();
     renderChrome();
     refreshComposer();
@@ -6191,6 +6511,569 @@ buildAccentRow();
 // The popover uses viewport coordinates; keep it out of the blurred sidebar.
 document.body.appendChild($('#accPop'));
 
+// ---------------- connectors + plugins
+
+const CONN = {
+  open: false,
+  tab: 'connectors',
+  editConn: null,
+  editPlug: null,
+  checking: new Set(),
+  slashOpen: false,
+  slashItems: [],
+  slashIndex: 0,
+};
+
+function connStore() {
+  const s = state || {};
+  return {
+    connectors: Array.isArray(s.connectors) ? s.connectors : [],
+    plugins: Array.isArray(s.plugins) ? s.plugins : [],
+  };
+}
+
+function connClock(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    const ms = Date.now() - d.getTime();
+    if (!Number.isFinite(ms)) return '';
+    if (ms < 45000) return 'just now';
+    if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + 'm ago';
+    if (ms < 86400000) return Math.round(ms / 3600000) + 'h ago';
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  } catch (e) { return ''; }
+}
+
+function connBadge(c) {
+  if (CONN.checking.has(c.id)) return ['checking', 'Checking…'];
+  if (!c.enabled) return ['off', 'Paused'];
+  if (c.status === 'error') return ['error', 'Error'];
+  if (c.status === 'connected') return ['connected', 'Connected'];
+  return ['idle', 'Not checked'];
+}
+
+function connAuthLabel(c) {
+  if (c.authType === 'bearer' && c.hasToken) return 'Bearer token';
+  if (c.authType === 'header' && c.hasToken) return (c.headerName || 'Header') + ' token';
+  if (c.authType === 'none') return 'No authentication';
+  return 'Token needed';
+}
+
+function connCardHtml(c) {
+  const b = connBadge(c);
+  const tools = Array.isArray(c.tools) ? c.tools : [];
+  const checking = b[0] === 'checking';
+  const meta = [];
+  if (c.serverName) meta.push(esc(c.serverName) + (c.serverVersion ? ' v' + esc(c.serverVersion) : ''));
+  meta.push(tools.length + ' tool' + (tools.length === 1 ? '' : 's'));
+  meta.push(connAuthLabel(c));
+  if (c.lastChecked) meta.push('checked ' + esc(connClock(c.lastChecked)));
+  const chips = tools.map((t) => '<span class="conn-chip" title="' + esc(t.description || t.name) + '">' + esc(t.name) + '</span>').join('');
+  return '<div class="conn-card' + (c.enabled ? '' : ' off') + '" data-id="' + esc(c.id) + '">' +
+    '<span class="conn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/></svg></span>' +
+    '<div class="conn-main">' +
+      '<div class="conn-top">' +
+        '<span class="conn-name">' + esc(c.name) + '</span>' +
+        '<span class="conn-badge ' + b[0] + '">' + esc(b[1]) + '</span>' +
+        '<label class="tgl" title="' + (c.enabled ? 'Pause this connector' : 'Enable this connector') + '"><input type="checkbox" data-act="toggle" data-id="' + esc(c.id) + '"' + (c.enabled ? ' checked' : '') + ' aria-label="Enable ' + esc(c.name) + '"><span class="tgl-track"></span></label>' +
+      '</div>' +
+      '<div class="conn-url" title="' + esc(c.url) + '">' + esc(c.url) + '</div>' +
+      '<div class="conn-meta">' + meta.join(' · ') + '</div>' +
+      (c.error && c.enabled ? '<div class="conn-err">' + esc(c.error) + '</div>' : '') +
+      (tools.length ? '<details class="conn-tools"><summary>' + tools.length + ' tool' + (tools.length === 1 ? '' : 's') + '</summary><div class="conn-chips">' + chips + '</div></details>' : '') +
+      '<div class="conn-actions">' +
+        '<button class="cbtn" type="button" data-act="refresh" data-id="' + esc(c.id) + '"' + (checking ? ' disabled' : '') + '>' + (checking ? 'Checking…' : 'Refresh') + '</button>' +
+        '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(c.id) + '">Edit</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderConnList() {
+  const list = $('#connList');
+  if (!list) return;
+  const { connectors, plugins } = connStore();
+  const cCount = $('#connTabCount'), pCount = $('#plugTabCount');
+  if (cCount) cCount.textContent = String(connectors.length);
+  if (pCount) pCount.textContent = String(plugins.length);
+  const empty = $('#connEmpty');
+  if (empty) empty.hidden = connectors.length > 0;
+  list.innerHTML = connectors.map(connCardHtml).join('');
+  // A sidebar badge: active connectors plus enabled plugins.
+  const badge = $('#navConnCount');
+  if (badge) {
+    const n = connectors.filter((c) => c.enabled).length + plugins.filter((p) => p.enabled !== false).length;
+    badge.hidden = n === 0;
+    badge.textContent = String(n);
+  }
+}
+
+function plugCardHtml(p) {
+  const desc = p.description ? '<div class="conn-meta">' + esc(p.description) + '</div>' : '';
+  const preview = snippet(String(p.prompt || '').replace(/\s+/g, ' '), 150);
+  return '<div class="conn-card' + (p.enabled !== false ? '' : ' off') + '" data-id="' + esc(p.id) + '">' +
+    '<span class="conn-ico cmd" aria-hidden="true">/</span>' +
+    '<div class="conn-main">' +
+      '<div class="conn-top">' +
+        '<span class="conn-name">' + esc(p.name) + '</span>' +
+        '<span class="conn-chip cmd">/' + esc(p.command) + '</span>' +
+        '<label class="tgl" title="' + (p.enabled !== false ? 'Disable this plugin' : 'Enable this plugin') + '"><input type="checkbox" data-act="toggle" data-id="' + esc(p.id) + '"' + (p.enabled !== false ? ' checked' : '') + ' aria-label="Enable ' + esc(p.name) + '"><span class="tgl-track"></span></label>' +
+      '</div>' +
+      desc +
+      '<div class="conn-meta" style="opacity:.85">' + esc(preview) + '</div>' +
+      '<div class="conn-actions">' +
+        '<button class="cbtn primary" type="button" data-act="run" data-id="' + esc(p.id) + '">Use in chat</button>' +
+        '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(p.id) + '">Edit</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderPlugList() {
+  const list = $('#plugList');
+  if (!list) return;
+  const { connectors, plugins } = connStore();
+  const empty = $('#plugEmpty');
+  if (empty) empty.hidden = plugins.length > 0;
+  list.innerHTML = plugins.map(plugCardHtml).join('');
+  const cCount = $('#connTabCount'), pCount = $('#plugTabCount');
+  if (cCount) cCount.textContent = String(connectors.length);
+  if (pCount) pCount.textContent = String(plugins.length);
+  const badge = $('#navConnCount');
+  if (badge) {
+    const n = connectors.filter((c) => c.enabled).length + plugins.filter((p) => p.enabled !== false).length;
+    badge.hidden = n === 0;
+    badge.textContent = String(n);
+  }
+}
+
+function syncConnectorsUi() {
+  if (CONN.open) { renderConnList(); renderPlugList(); }
+  else {
+    const { connectors, plugins } = connStore();
+    const badge = $('#navConnCount');
+    if (badge) {
+      const n = connectors.filter((c) => c.enabled).length + plugins.filter((p) => p.enabled !== false).length;
+      badge.hidden = n === 0;
+      badge.textContent = String(n);
+    }
+  }
+  if (CONN.slashOpen) renderSlashMenu();
+}
+
+function setConnTab(tab) {
+  CONN.tab = tab === 'plugins' ? 'plugins' : 'connectors';
+  const isPlug = CONN.tab === 'plugins';
+  const tc = $('#connTabConnectors'), tp = $('#connTabPlugins');
+  if (tc) { tc.classList.toggle('on', !isPlug); tc.setAttribute('aria-selected', String(!isPlug)); }
+  if (tp) { tp.classList.toggle('on', isPlug); tp.setAttribute('aria-selected', String(isPlug)); }
+  const pc = $('#connPaneConnectors'), pp = $('#connPanePlugins');
+  if (pc) pc.hidden = isPlug;
+  if (pp) pp.hidden = !isPlug;
+  closeConnForm();
+  closePlugForm();
+}
+
+function openConnectors(tab, opener) {
+  const ov = $('#connOverlay');
+  if (!ov) return;
+  setAccPop(false);
+  CONN.open = true;
+  const op = opener || document.activeElement;
+  ov._opener = op && op !== document.body ? op : null;
+  setConnTab(tab || CONN.tab || 'connectors');
+  renderConnList();
+  renderPlugList();
+  ov.classList.add('show');
+  setTimeout(() => {
+    if (!CONN.open) return;
+    const target = CONN.tab === 'plugins' ? $('#plugAddBtn') : $('#connAddBtn');
+    if (target) { try { target.focus({ preventScroll: true }); } catch (e) {} }
+  }, 40);
+}
+
+function closeConnectors() {
+  if (!CONN.open) return;
+  if (!$('#connForm').hidden || !$('#plugForm').hidden) {
+    // Forms close with the modal; nothing is saved implicitly.
+    closeConnForm();
+    closePlugForm();
+  }
+  CONN.open = false;
+  const ov = $('#connOverlay');
+  ov.classList.remove('show');
+  const op = ov._opener;
+  ov._opener = null;
+  // The Settings "Manage" button is hidden once Settings closes, so focus
+  // falls back to the sidebar entry instead of an invisible control.
+  const usable = (el) => {
+    if (!el || !el.isConnected || el.hidden) return false;
+    // Anything inside an overlay that is no longer shown (Settings, for one)
+    // is on its way out and must not take focus.
+    const ovl = el.closest('.overlay');
+    if (ovl && !ovl.classList.contains('show')) return false;
+    return true;
+  };
+  const target = usable(op) ? op : $('#navConnectors');
+  if (target) { try { target.focus({ preventScroll: true }); } catch (e) {} }
+}
+
+function setConnErr(id, msg) {
+  const el = $(id);
+  if (el) el.textContent = msg || '';
+}
+
+// ----- connector add/edit form
+
+function updateConnAuthUi() {
+  const auth = $('#connAuth') ? $('#connAuth').value : 'none';
+  const hf = $('#connHeaderField'), tf = $('#connTokenField'), tok = $('#connToken'), hint = $('#connTokenHint');
+  if (hf) hf.hidden = auth !== 'header';
+  if (tf) tf.hidden = auth === 'none';
+  const c = CONN.editConn ? connStore().connectors.find((x) => x.id === CONN.editConn) : null;
+  if (tok) {
+    tok.placeholder = c && c.hasToken ? 'Leave blank to keep the saved token' : (auth === 'header' ? 'Paste the value for the header' : 'Paste the token or API key');
+    tok.value = '';
+  }
+  if (hint) {
+    hint.textContent = c && c.hasToken
+      ? 'A token is saved. It is never shown again — type a new one only to replace it.'
+      : 'Sent with each request. Stored on this PC only and never shown again.';
+  }
+}
+
+function openConnForm(c) {
+  CONN.editConn = c ? c.id : null;
+  setConnErr('#connFormErr', '');
+  $('#connFormTitle').textContent = c ? 'Edit connector' : 'Add custom connector';
+  $('#connSaveBtn').textContent = c ? 'Save changes' : 'Add connector';
+  $('#connDeleteBtn').hidden = !c;
+  $('#connUrl').value = c ? c.url : '';
+  $('#connName').value = c ? c.name : '';
+  setSeg('#connTransportSeg', '#connTransport', c ? c.transport : 'auto');
+  setSeg('#connAuthSeg', '#connAuth', c ? c.authType : 'none');
+  $('#connHeaderName').value = c && c.headerName ? c.headerName : 'X-API-Key';
+  updateConnAuthUi();
+  $('#connForm').hidden = false;
+  try { $('#connUrl').focus({ preventScroll: true }); } catch (e) {}
+}
+
+function closeConnForm() {
+  CONN.editConn = null;
+  const f = $('#connForm');
+  if (f) f.hidden = true;
+  setConnErr('#connFormErr', '');
+}
+
+async function submitConnector() {
+  const btn = $('#connSaveBtn');
+  if (btn.disabled) return;
+  const id = CONN.editConn;
+  const payload = {
+    url: $('#connUrl').value.trim(),
+    name: $('#connName').value.trim(),
+    transport: $('#connTransport').value,
+    authType: $('#connAuth').value,
+    headerName: $('#connHeaderName').value.trim() || 'X-API-Key',
+  };
+  const tok = $('#connToken').value.trim();
+  if (tok) payload.token = tok;
+  if (!payload.url) { setConnErr('#connFormErr', 'Enter the connector URL.'); $('#connUrl').focus(); return; }
+  btn.disabled = true;
+  setConnErr('#connFormErr', '');
+  const wasEdit = !!id;
+  try {
+    const j = await api('POST', id ? '/api/connectors/' + encodeURIComponent(id) : '/api/connectors', payload, { timeoutMs: 60000 });
+    const conn = j && j.connector;
+    closeConnForm();
+    if (conn) {
+      if (!conn.enabled) toast('Connector saved — paused');
+      else if (conn.status === 'connected') toast(`Connected to ${conn.name} — ${conn.toolCount} tool${conn.toolCount === 1 ? '' : 's'} available`);
+      else if (conn.status === 'error') toast('Saved, but could not connect: ' + (conn.error || 'unknown error'), true);
+      else toast(wasEdit ? 'Connector saved' : 'Connector added');
+    }
+    renderConnList();
+  } catch (e) {
+    setConnErr('#connFormErr', e.message || 'Could not save the connector.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteConnectorUi(id) {
+  const c = connStore().connectors.find((x) => x.id === id);
+  if (!c) return;
+  const ok = await uiConfirm({
+    title: 'Delete connector?',
+    body: `“${c.name}” and its saved token will be removed. Claude will stop seeing its tools.`,
+    confirmLabel: 'Delete connector',
+    cancelLabel: 'Keep it',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await api('DELETE', '/api/connectors/' + encodeURIComponent(id));
+    closeConnForm();
+    toast('Connector removed');
+    renderConnList();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function refreshConnectorUi(id) {
+  if (CONN.checking.has(id)) return;
+  CONN.checking.add(id);
+  renderConnList();
+  try {
+    const j = await api('POST', '/api/connectors/' + encodeURIComponent(id) + '/refresh', {}, { timeoutMs: 60000 });
+    const c = j && j.connector;
+    if (c) {
+      if (c.status === 'connected') toast(`${c.name} is connected — ${c.toolCount} tool${c.toolCount === 1 ? '' : 's'}`);
+      else toast(`${c.name}: ${c.error || 'could not connect'}`, true);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    CONN.checking.delete(id);
+    renderConnList();
+  }
+}
+
+async function toggleConnectorUi(id, enabled) {
+  try {
+    const j = await api('POST', '/api/connectors/' + encodeURIComponent(id), { enabled, refresh: !!enabled }, { timeoutMs: 60000 });
+    const c = j && j.connector;
+    if (c && enabled && c.status === 'error') toast(`${c.name}: ${c.error || 'could not connect'}`, true);
+    renderConnList();
+  } catch (e) {
+    toast(e.message, true);
+    renderConnList();
+  }
+}
+
+// ----- plugin add/edit form
+
+function openPlugForm(p) {
+  CONN.editPlug = p ? p.id : null;
+  setConnErr('#plugFormErr', '');
+  $('#plugFormTitle').textContent = p ? 'Edit plugin' : 'Add plugin';
+  $('#plugSaveBtn').textContent = p ? 'Save changes' : 'Add plugin';
+  $('#plugDeleteBtn').hidden = !p;
+  $('#plugCmd').value = p ? p.command : '';
+  $('#plugName').value = p ? p.name : '';
+  $('#plugDesc').value = p ? p.description || '' : '';
+  $('#plugPrompt').value = p ? p.prompt : '';
+  $('#plugForm').hidden = false;
+  try { $('#plugCmd').focus({ preventScroll: true }); } catch (e) {}
+}
+
+function closePlugForm() {
+  CONN.editPlug = null;
+  const f = $('#plugForm');
+  if (f) f.hidden = true;
+  setConnErr('#plugFormErr', '');
+}
+
+async function submitPlugin() {
+  const btn = $('#plugSaveBtn');
+  if (btn.disabled) return;
+  const id = CONN.editPlug;
+  const payload = {
+    command: $('#plugCmd').value.trim().replace(/^\//, '').toLowerCase(),
+    name: $('#plugName').value.trim(),
+    description: $('#plugDesc').value.trim(),
+    prompt: $('#plugPrompt').value,
+  };
+  if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(payload.command)) {
+    setConnErr('#plugFormErr', 'Commands are 1–32 characters: letters, numbers, dashes or underscores (no spaces).');
+    $('#plugCmd').focus();
+    return;
+  }
+  if (!payload.prompt.trim()) { setConnErr('#plugFormErr', 'Give the plugin a prompt.'); $('#plugPrompt').focus(); return; }
+  btn.disabled = true;
+  setConnErr('#plugFormErr', '');
+  try {
+    await api('POST', id ? '/api/plugins/' + encodeURIComponent(id) : '/api/plugins', payload);
+    closePlugForm();
+    toast(id ? 'Plugin saved' : `Plugin /${payload.command} added — type /${payload.command} in the message box`);
+    renderPlugList();
+  } catch (e) {
+    setConnErr('#plugFormErr', e.message || 'Could not save the plugin.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function togglePluginUi(id, enabled) {
+  try {
+    await api('POST', '/api/plugins/' + encodeURIComponent(id), { enabled });
+    renderPlugList();
+  } catch (e) {
+    toast(e.message, true);
+    renderPlugList();
+  }
+}
+
+async function deletePluginUi(id) {
+  const p = connStore().plugins.find((x) => x.id === id);
+  if (!p) return;
+  const ok = await uiConfirm({
+    title: 'Delete plugin?',
+    body: `“${p.name}” (/${p.command}) will be removed from the slash menu.`,
+    confirmLabel: 'Delete plugin',
+    cancelLabel: 'Keep it',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await api('DELETE', '/api/plugins/' + encodeURIComponent(id));
+    closePlugForm();
+    toast('Plugin removed');
+    renderPlugList();
+  } catch (e) { toast(e.message, true); }
+}
+
+function usePlugin(p) {
+  if (!p) return;
+  closeConnectors();
+  const ta = $('#input');
+  if (!ta) return;
+  ta.value = '/' + p.command + ' ';
+  autoGrow();
+  refreshComposer();
+  try { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+  updateSlashMenu();
+}
+
+// ----- slash-command picker
+
+function hideSlash() {
+  CONN.slashOpen = false;
+  CONN.slashItems = [];
+  CONN.slashIndex = 0;
+  const m = $('#slashMenu');
+  if (m) m.hidden = true;
+}
+
+function slashQuery() {
+  const ta = $('#input');
+  if (!ta || document.activeElement !== ta || ta.disabled) return null;
+  const m = /^\/([a-zA-Z0-9_-]*)$/.exec(ta.value);
+  return m ? m[1].toLowerCase() : null;
+}
+
+function renderSlashMenu() {
+  const menu = $('#slashMenu');
+  if (!menu) return;
+  const q = slashQuery();
+  if (q == null) { hideSlash(); return; }
+  const { plugins } = connStore();
+  const items = plugins.filter((p) => p.enabled !== false && String(p.command || '').startsWith(q)).slice(0, 8);
+  const exact = items.findIndex((p) => p.command === q);
+  // Keep the highlighted row while the query only grows; jump to an exact match.
+  CONN.slashItems = items;
+  if (exact >= 0) CONN.slashIndex = exact;
+  else if (CONN.slashIndex >= items.length) CONN.slashIndex = 0;
+  CONN.slashOpen = true;
+  if (!items.length) {
+    menu.innerHTML = q
+      ? '<div class="slash-empty">No plugin matches /' + esc(q) + '</div>'
+      : '<div class="slash-empty">No plugins yet — add one under Connectors in the sidebar.</div>';
+    menu.hidden = false;
+    return;
+  }
+  const rows = items.map((p, i) => {
+    const desc = p.description || snippet(String(p.prompt || '').replace(/\s+/g, ' '), 90);
+    return '<button class="slash-item' + (i === CONN.slashIndex ? ' active' : '') + '" type="button" role="option" aria-selected="' + (i === CONN.slashIndex ? 'true' : 'false') + '" data-idx="' + i + '">' +
+      '<span class="si-cmd">/' + esc(p.command) + '</span>' +
+      '<span class="si-copy"><span class="si-name">' + esc(p.name) + '</span><span class="si-desc">' + esc(desc) + '</span></span>' +
+      '<span class="si-key">Tab</span>' +
+    '</button>';
+  }).join('');
+  menu.innerHTML = '<div class="slash-head">Plugins</div>' + rows;
+  menu.hidden = false;
+}
+
+function updateSlashMenu() {
+  const q = slashQuery();
+  if (q == null) { if (CONN.slashOpen) hideSlash(); return; }
+  renderSlashMenu();
+}
+
+function moveSlash(delta) {
+  const n = CONN.slashItems.length;
+  if (!n) return;
+  CONN.slashIndex = (CONN.slashIndex + delta + n) % n;
+  renderSlashMenu();
+}
+
+function completeSlash(p) {
+  if (!p) return;
+  const ta = $('#input');
+  if (!ta) return;
+  ta.value = '/' + p.command + ' ';
+  autoGrow();
+  refreshComposer();
+  hideSlash();
+  try { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+}
+
+// ----- wiring
+
+bindSeg('#connTransportSeg', '#connTransport');
+bindSeg('#connAuthSeg', '#connAuth');
+$('#connAuth').addEventListener('input', updateConnAuthUi);
+$('#navConnectors').addEventListener('click', () => openConnectors('connectors'));
+$('#connClose').addEventListener('click', closeConnectors);
+$('#connOverlay').addEventListener('mousedown', (ev) => { if (ev.target === $('#connOverlay')) closeConnectors(); });
+$('#connTabConnectors').addEventListener('click', () => setConnTab('connectors'));
+$('#connTabPlugins').addEventListener('click', () => setConnTab('plugins'));
+$('#connAddBtn').addEventListener('click', () => openConnForm(null));
+$('#connCancelBtn').addEventListener('click', closeConnForm);
+$('#connSaveBtn').addEventListener('click', submitConnector);
+$('#connDeleteBtn').addEventListener('click', () => { if (CONN.editConn) deleteConnectorUi(CONN.editConn); });
+$('#plugAddBtn').addEventListener('click', () => openPlugForm(null));
+$('#plugCancelBtn').addEventListener('click', closePlugForm);
+$('#plugSaveBtn').addEventListener('click', submitPlugin);
+$('#plugDeleteBtn').addEventListener('click', () => { if (CONN.editPlug) deletePluginUi(CONN.editPlug); });
+$('#connForm').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && !ev.shiftKey && ev.target && ev.target.tagName === 'INPUT') { ev.preventDefault(); submitConnector(); }
+});
+$('#connList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'refresh') refreshConnectorUi(b.dataset.id);
+  else if (b.dataset.act === 'edit') {
+    const c = connStore().connectors.find((x) => x.id === b.dataset.id);
+    if (c) openConnForm(c);
+  }
+});
+$('#connList').addEventListener('change', (ev) => {
+  const t = ev.target.closest('input[data-act="toggle"]');
+  if (t) toggleConnectorUi(t.dataset.id, t.checked);
+});
+$('#plugList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-act]');
+  if (!b) return;
+  const p = connStore().plugins.find((x) => x.id === b.dataset.id);
+  if (!p) return;
+  if (b.dataset.act === 'edit') openPlugForm(p);
+  else if (b.dataset.act === 'run') usePlugin(p);
+});
+$('#plugList').addEventListener('change', (ev) => {
+  const t = ev.target.closest('input[data-act="toggle"]');
+  if (t) togglePluginUi(t.dataset.id, t.checked);
+});
+$('#sOpenConnectors').addEventListener('click', () => { closeSettings(true); openConnectors('connectors', $('#sOpenConnectors')); });
+$('#slashMenu').addEventListener('mousedown', (ev) => {
+  const b = ev.target.closest('.slash-item');
+  if (!b) return;
+  ev.preventDefault();
+  const p = CONN.slashItems[Number(b.dataset.idx)];
+  if (p) completeSlash(p);
+});
+$('#input').addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== $('#input')) hideSlash(); }, 120); });
+
 // ---------------- settings modal
 
 function bindSeg(segId, inputId) {
@@ -6872,6 +7755,7 @@ document.addEventListener('keydown', (ev) => {
     for (const root of document.querySelectorAll('.cselect')) {
       if (root._closeList && !root.querySelector('.cs-list').hidden) return root._closeList(true);
     }
+    if (CONN.open) return closeConnectors();
     if (accModalOpen) return closeAccModal();
     if (setModalOpen) return closeSettings();
     if (drawerOpen) return setDrawer(false);
@@ -7149,6 +8033,7 @@ function render() {
   mirrorFirstPaint();
   if (setModalOpen) safe(syncBgControls);
   safe(syncModelControls);
+  safe(syncConnectorsUi);
   safe(renderHistory);
   safe(renderAccounts);
   safe(renderChrome);

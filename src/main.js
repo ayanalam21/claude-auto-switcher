@@ -19,13 +19,14 @@ const { spawn, spawnSync } = require('child_process');
 const store = require('./store');
 const cdp = require('./cdp');
 const claude = require('./claude');
+const connectors = require('./connectors');
 const { parseReset, buildHandoff } = require('./handoff');
 
 const _rawPort = Number(process.env.SWITCHER_PORT);
 const APP_PORT = Number.isInteger(_rawPort) && _rawPort >= 1 && _rawPort <= 65535 ? _rawPort : 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.2.2';
-const APP_VERSION = 20;
+const APP_VERSION_NAME = '2.3.0';
+const APP_VERSION = 21;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -459,7 +460,11 @@ function sweepUploads(force) {
 }
 
 function messagePromptText(m) {
-  const base = m && typeof m.text === 'string' ? m.text.trim() : '';
+  // A plugin message keeps the typed `/command …` in `text` for the bubble and
+  // the expanded prompt in `prompt` for Claude and for the handoff transcript.
+  const base = m && typeof m.prompt === 'string' && m.prompt.trim()
+    ? m.prompt.trim()
+    : (m && typeof m.text === 'string' ? m.text.trim() : '');
   const atts = m && Array.isArray(m.attachments) ? m.attachments : [];
   if (!atts.length) return base;
   const names = atts.map((a) => a && a.name).filter(Boolean).join(', ');
@@ -677,6 +682,8 @@ function publicState() {
     chatHistory: history.map(({id,title,updatedAt})=>({id,title,updatedAt})),
     currentChatId: runtime.currentChatId || '',
     logs: runtime.logs,
+    connectors: connectors.publicConnectors(),
+    plugins: connectors.publicPlugins(),
     browser: cdp.findBrowser(),
     dataDir: store.DATA_DIR,
   };
@@ -701,6 +708,8 @@ function broadcast() {
     }
   }
 }
+
+connectors.configure({ log, onChange: broadcast });
 
 let lastStreamPush = 0;
 function broadcastThrottled() {
@@ -1720,7 +1729,7 @@ async function runTurn() {
       const isHandoff = needHandoff;
       let chatUrl = (page.target && page.target.url) || '';
       const targetId = (page.target && page.target.id) || '';
-      let prompt = userMsg.text || '';
+      let prompt = (typeof userMsg.prompt === 'string' && userMsg.prompt.trim()) ? userMsg.prompt : (userMsg.text || '');
       const filesToSend = [];
       const usedFiles = new Set();
       const addAttachments = (m) => {
@@ -1750,6 +1759,14 @@ async function runTurn() {
         }
       }
       if (!filesToSend.length) addAttachments(userMsg);
+
+      // Connectors: auto-list any newly added ones, then tell Claude which MCP
+      // tools it can call through the cas-tool bridge. Connector trouble is
+      // logged and never blocks the message itself.
+      let bridgeAliases = [];
+      try { bridgeAliases = await connectors.prepareTurn(); } catch (e) { log('Connector setup failed: ' + e.message, 'warn'); }
+      const bridge = connectors.buildBridgePrompt(bridgeAliases);
+      if (bridge) prompt = prompt ? prompt + '\n\n' + bridge : bridge;
 
       log(`Sending to ${cur.Name} (${prompt.length} chars${filesToSend.length ? ', ' + filesToSend.length + ' file(s)' : ''})…`);
       runtime.phase = filesToSend.length ? `uploading ${filesToSend.length} file${filesToSend.length === 1 ? '' : 's'}…` : 'sending…';
@@ -1808,17 +1825,84 @@ async function runTurn() {
       conversation.messages.push(asst);
       broadcast();
 
-      const stream = await claude.streamReply(page.port, page.target, typed.before, {
-        timeoutMs: 300000,
-        headers: runtime.abort,
-        onUpdate: (text) => {
-          asst.text = text;
-          broadcastThrottled();
-        },
-      });
+      const maxToolRounds = 3;
+      const rawByRound = [];
+      let stream = null;
+      let round = 0;
+      let before = typed.before;
+      const renderedSoFar = (upTo) => {
+        const parts = [];
+        for (let i = 0; i <= upTo; i++) {
+          const t = connectors.stripToolCalls(rawByRound[i] || '');
+          if (t) parts.push(t);
+        }
+        return parts.join('\n\n').trim();
+      };
 
-      if (stream.ok) {
-        asst.text = stream.text;
+      for (;;) {
+        stream = await claude.streamReply(page.port, page.target, before, {
+          timeoutMs: 300000,
+          headers: runtime.abort,
+          onUpdate: (text) => {
+            rawByRound[round] = text;
+            try { asst.text = renderedSoFar(round); } catch { asst.text = text; }
+            broadcastThrottled();
+          },
+        });
+        if (!stream.ok) break;
+        rawByRound[round] = stream.text || '';
+        const parsed = connectors.parseToolCalls(stream.text || '');
+        if (parsed.found && parsed.calls.length) {
+          if (round >= maxToolRounds) {
+            addSystem(`Stopped after ${maxToolRounds} connector tool rounds for this message.`);
+            break;
+          }
+          if (abort.aborted) break;
+          // Run the requested MCP calls in order, then hand the results back to
+          // Claude as the next prompt on the same page. Failures travel as
+          // result text too, so Claude can explain or retry instead of hanging.
+          const results = [];
+          for (const call of parsed.calls) {
+            if (abort.aborted) break;
+            runtime.phase = `running connector tool (${call.alias})…`;
+            broadcastThrottled();
+            results.push(await connectors.executeToolCall(call));
+          }
+          if (!results.length) break;
+          log('Connector tools: ' + results.map((r) => `${r.alias} ${r.ok ? 'ok' : 'error'}`).join(', ') + '.');
+          runtime.phase = 'sending connector results…';
+          broadcast();
+          const nextPrompt = connectors.buildFollowUpPrompt(results, { maxRoundsLeft: maxToolRounds - round - 1 });
+          const nextTyped = await claude.typeAndSubmit(page.port, page.target, nextPrompt, { abort });
+          if (abort.aborted || nextTyped.aborted) {
+            stream = { ok: false, aborted: true, text: renderedSoFar(round) };
+            break;
+          }
+          if (!nextTyped.ok) {
+            addSystem(`Claude asked for a connector tool and it ran, but the result could not be sent back (${nextTyped.reason}).`);
+            stream = { ok: true, text: renderedSoFar(round) || '(Connector tool ran, but there was no reply text to show.)' };
+            break;
+          }
+          // The live page now holds the extra tool-result turns; the saved
+          // transcript still holds one exchange, so the synced count is unchanged.
+          before = nextTyped.before;
+          round++;
+          continue;
+        }
+        if (parsed.errors && parsed.errors.length) {
+          log('Connector tool block ignored: ' + parsed.errors.join(' '), 'warn');
+          if (!parsed.calls.length) addSystem('Claude asked for a connector tool, but the request could not be read (' + parsed.errors[0] + ').');
+        }
+        break;
+      }
+
+      if (stream && stream.ok) {
+        let finalText = renderedSoFar(round);
+        if (!finalText) {
+          const parsedFinal = connectors.parseToolCalls(stream.text || '');
+          finalText = parsedFinal.found ? '' : String(stream.text || '').trim();
+        }
+        asst.text = finalText || '(Connector tool request could not be run.)';
         asst.streaming = false;
         const asstIdx = conversation.messages.indexOf(asst);
         const knownCount = conversation.messages
@@ -1833,13 +1917,15 @@ async function runTurn() {
         }
         try { await captureArtifacts(page, asst); } catch (e) { log('Artifact capture failed: ' + e.message, 'warn'); }
         saveConversation();
-        markTurnDone(cur, stream.text);
+        markTurnDone(cur, asst.text);
         break;
       }
 
-      if (stream.aborted) {
+      if (stream && stream.aborted) {
         asst.streaming = false;
-        asst.text = stream.text || asst.text;
+        if (typeof stream.text === 'string' && stream.text) rawByRound[round] = stream.text;
+        const abortedText = renderedSoFar(round) || asst.text || '';
+        asst.text = abortedText;
         if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
         // The prompt itself went out, so the page knows everything up to this user message
         // (plus the partial reply if there is one).
@@ -2708,6 +2794,13 @@ async function handleApi(req, res, url) {
       text,
       ts: Date.now(),
     };
+    // `/command …` from an enabled plugin is stored as the typed text for the
+    // bubble, with the expanded prompt kept separately for Claude.
+    const pluginHit = connectors.expandPluginCommand(text);
+    if (pluginHit) {
+      msg.prompt = pluginHit.prompt;
+      msg.plugin = pluginHit.command;
+    }
     if (attachments.length) msg.attachments = attachments;
     conversation.messages.push(msg);
     if (clientId) {
@@ -3142,6 +3235,77 @@ async function handleApi(req, res, url) {
       return sendJson(res, 200, { ok: true, settings: publicSettings() });
     }
     return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  // ---------------- connectors (MCP) + slash-command plugins
+  if (url.pathname === '/api/connectors' || url.pathname.startsWith('/api/connectors/') || url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) {
+    const sendFail = (e) => {
+      const status = e && e.expose ? (e.status || 400) : 500;
+      if (status >= 500) log('Connector/plugin request failed: ' + (e && e.message ? e.message : e), 'error');
+      return sendJson(res, status, { error: e && e.message ? e.message : 'Request failed.' });
+    };
+    try {
+      if (method === 'GET' && url.pathname === '/api/connectors') {
+        return sendJson(res, 200, { ok: true, connectors: connectors.publicConnectors(), plugins: connectors.publicPlugins() });
+      }
+      if (method === 'POST' && url.pathname === '/api/connectors') {
+        const body = await readBody(req);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        let conn = connectors.addConnector(body);
+        log(`Connector added: ${conn.name} (${conn.url}).`);
+        if (conn.enabled && body.tryConnect !== false) conn = await connectors.refreshConnector(conn.id);
+        return sendJson(res, 200, { ok: true, connector: conn });
+      }
+      const cm = /^\/api\/connectors\/(c_[a-f0-9]{10})(?:\/(refresh))?$/.exec(url.pathname);
+      if (cm) {
+        const id = cm[1];
+        if (cm[2] === 'refresh' && method === 'POST') {
+          const conn = await connectors.refreshConnector(id);
+          return sendJson(res, 200, { ok: true, connector: conn });
+        }
+        if (method === 'POST' || method === 'PATCH') {
+          const body = await readBody(req);
+          if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+          let conn = connectors.updateConnector(id, body);
+          log(`Connector updated: ${conn.name}.`);
+          if (body.refresh === true && conn.enabled) conn = await connectors.refreshConnector(id);
+          return sendJson(res, 200, { ok: true, connector: conn });
+        }
+        if (method === 'DELETE') {
+          const out = connectors.deleteConnector(id);
+          log('Connector removed.');
+          return sendJson(res, 200, out);
+        }
+        return sendJson(res, 405, { error: 'Method not allowed' });
+      }
+      if (method === 'POST' && url.pathname === '/api/plugins') {
+        const body = await readBody(req);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        const plugin = connectors.addPlugin(body);
+        log(`Plugin added: /${plugin.command}.`);
+        return sendJson(res, 200, { ok: true, plugin });
+      }
+      const pm = /^\/api\/plugins\/(p_[a-f0-9]{10})$/.exec(url.pathname);
+      if (pm) {
+        const id = pm[1];
+        if (method === 'POST' || method === 'PATCH') {
+          const body = await readBody(req);
+          if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+          const plugin = connectors.updatePlugin(id, body);
+          log(`Plugin updated: /${plugin.command}.`);
+          return sendJson(res, 200, { ok: true, plugin });
+        }
+        if (method === 'DELETE') {
+          const out = connectors.deletePlugin(id);
+          log('Plugin removed.');
+          return sendJson(res, 200, out);
+        }
+        return sendJson(res, 405, { error: 'Method not allowed' });
+      }
+      return sendJson(res, 404, { error: 'Not found' });
+    } catch (e) {
+      return sendFail(e);
+    }
   }
 
   if (method === 'POST' && url.pathname === '/api/settings/export') {
