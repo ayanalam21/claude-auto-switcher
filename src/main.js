@@ -26,8 +26,8 @@ const { FAVICON_ICO } = require('./favicon');
 const _rawPort = Number(process.env.SWITCHER_PORT);
 const APP_PORT = Number.isInteger(_rawPort) && _rawPort >= 1 && _rawPort <= 65535 ? _rawPort : 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.4.1';
-const APP_VERSION = 23;
+const APP_VERSION_NAME = '2.4.2';
+const APP_VERSION = 24;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -2199,7 +2199,11 @@ function openTerminal() {
   try {
     const args = [];
     if (APP_PORT !== 8787) args.push('--port', String(APP_PORT));
-    const p = spawn(cas, args, { cwd: path.dirname(cas), detached: true, stdio: 'ignore', windowsHide: false });
+    // detached + stdio:'ignore' gives a console-subsystem child NO console
+    // (DETACHED_PROCESS), so `start` is used to open cas.exe in its own
+    // visible console window instead.
+    const line = `start "" "${cas}"${args.length ? ' ' + args.map((a) => `"${a}"`).join(' ') : ''}`;
+    const p = spawn(process.env.COMSPEC || 'cmd.exe', ['/d', '/c', line], { cwd: path.dirname(cas), detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
     p.on('error', (e) => log('Could not open the terminal: ' + e.message, 'error'));
     p.unref();
     return true;
