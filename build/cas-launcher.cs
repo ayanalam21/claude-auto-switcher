@@ -259,31 +259,40 @@ static class CasLauncher
         return sb.ToString();
     }
 
-    // Raw mode: console bytes -> child stdin; window size changes -> OSC 9999 report.
+    // Raw mode: console bytes -> child stdin, and console size changes -> OSC
+    // 9999 reports. The two loops must be separate threads: ReadFile blocks
+    // until a key arrives, so polling the size in the same loop missed every
+    // resize until the next keystroke.
     static void RunRawInput(Stream toChild, int lastCols, int lastRows)
     {
         // Give the interface its first size right away (it may start before the
         // environment variables are read, but this is harmless and immediate).
         SendResize(toChild, lastCols, lastRows);
+        Thread resizer = new Thread(delegate()
+        {
+            int lc = lastCols, lr = lastRows;
+            while (child != null && !child.HasExited)
+            {
+                Thread.Sleep(100);
+                int c, r;
+                if (GetConsoleSize(out c, out r) && (c != lc || r != lr))
+                {
+                    lc = c; lr = r;
+                    SendResize(toChild, c, r);
+                }
+            }
+        });
+        resizer.IsBackground = true;
+        resizer.Start();
         byte[] buf = new byte[4096];
         while (true)
         {
             if (child.HasExited) break;
-            uint w = WaitForSingleObject(hIn, 80);
-            if (w == 0)
-            {
-                uint read;
-                if (!ReadFile(hIn, buf, (uint)buf.Length, out read, IntPtr.Zero)) break;
-                if (read == 0) break;
-                try { toChild.Write(buf, 0, (int)read); toChild.Flush(); }
-                catch { break; }
-            }
-            int c, r;
-            if (GetConsoleSize(out c, out r) && (c != lastCols || r != lastRows))
-            {
-                lastCols = c; lastRows = r;
-                SendResize(toChild, c, r);
-            }
+            uint read;
+            if (!ReadFile(hIn, buf, (uint)buf.Length, out read, IntPtr.Zero)) break;
+            if (read == 0) break;
+            try { lock (toChild) { toChild.Write(buf, 0, (int)read); toChild.Flush(); } }
+            catch { break; }
         }
     }
 
@@ -292,8 +301,7 @@ static class CasLauncher
         try
         {
             byte[] msg = Encoding.ASCII.GetBytes("\x1b]9999;" + cols + ";" + rows + "\x07");
-            toChild.Write(msg, 0, msg.Length);
-            toChild.Flush();
+            lock (toChild) { toChild.Write(msg, 0, msg.Length); toChild.Flush(); }
         }
         catch { }
     }

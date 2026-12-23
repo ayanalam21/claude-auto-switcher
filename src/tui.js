@@ -19,8 +19,8 @@ const os = require('os');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 // Kept in step with package.json by test/tui-check.js.
-const TUI_VERSION = '2.4.2';
-const TUI_VERSION_NUM = 24;
+const TUI_VERSION = '2.4.3';
+const TUI_VERSION_NUM = 25;
 // The star cycle is the Claude Code-flavoured default; ASCII stays available.
 // CAS_ASCII=1 (or --ascii-spinner) for the classic | / - \ fallback.
 const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['·', '✢', '✳', '✶', '✻', '✽'];
@@ -657,7 +657,7 @@ function welcomeLines(state, width, height, ctx) {
     return rows;
   };
   const helpRow = (colW) => clipRuns([run('/help', { fg: P.accent, b: true }), run(' every command', { fg: P.faint }), run('  ·  ', { fg: P.borderHi }), run('Tab', { fg: P.accent, b: true }), run(' panes', { fg: P.faint })], colW);
-  const compactNews = (colW) => clipRuns([run('New in ' + (ver || 'v2.4.2') + '  ', { fg: P.accent, b: true }), run('Claude Code look · crisp icons · logos', { fg: P.dim })], colW);
+  const compactNews = (colW) => clipRuns([run('New in ' + (ver || 'v2.4.3') + '  ', { fg: P.accent, b: true }), run('Claude Code look · crisp icons · logos', { fg: P.dim })], colW);
 
   let content = [];
   const wide = W >= 72 && H >= 10;
@@ -2048,11 +2048,11 @@ class TuiApp {
   }
 
   handleResize(cols, rows) {
-    if (Number.isFinite(cols)) this.cols = Math.max(20, Math.floor(cols));
-    if (Number.isFinite(rows)) this.rows = Math.max(6, Math.floor(rows));
-    if (this.cols === this._lastCols && this.rows === this._lastRows) return;
-    this._lastCols = this.cols; this._lastRows = this.rows;
-    this.cols = cols; this.rows = rows; this.forceClear = true;
+    const c = Number.isFinite(cols) ? Math.max(20, Math.floor(cols)) : this.cols;
+    const r = Number.isFinite(rows) ? Math.max(6, Math.floor(rows)) : this.rows;
+    if (c === this._lastCols && r === this._lastRows) return;
+    this._lastCols = c; this._lastRows = r;
+    this.cols = c; this.rows = r; this.forceClear = true;
     this.renderNow();
   }
 
