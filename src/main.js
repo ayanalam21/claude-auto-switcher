@@ -24,8 +24,8 @@ const { parseReset, buildHandoff } = require('./handoff');
 const _rawPort = Number(process.env.SWITCHER_PORT);
 const APP_PORT = Number.isInteger(_rawPort) && _rawPort >= 1 && _rawPort <= 65535 ? _rawPort : 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.2.0';
-const APP_VERSION = 18;
+const APP_VERSION_NAME = '2.2.1';
+const APP_VERSION = 19;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -485,6 +485,19 @@ function loadConversation() {
             }));
           if (!m.attachments.length) delete m.attachments;
         } else delete m.attachments;
+        if (Array.isArray(m.artifacts)) {
+          m.artifacts = m.artifacts
+            .filter((a) => a && typeof a.id === 'string' && /^[a-f0-9]{20}$/.test(a.id) && typeof a.name === 'string')
+            .map((a) => ({
+              id: a.id, name: a.name,
+              title: typeof a.title === 'string' && a.title ? a.title : a.name.replace(/\.[^.]+$/, ''),
+              mime: a.mime || mimeFromName(a.name),
+              size: Number(a.size) || 0,
+              kind: a.kind === 'html' || a.kind === 'image' ? a.kind : artifactKind(a.name, a.mime || ''),
+            }));
+          if (!m.artifacts.length) delete m.artifacts;
+        } else delete m.artifacts;
+        if (m.artifactsChecked === true) m.artifactsChecked = true; else delete m.artifactsChecked;
       }
       return { messages: clean, currentChatId: typeof raw.currentChatId === 'string' ? raw.currentChatId : '' };
     }
@@ -1003,6 +1016,229 @@ async function refreshTargetUrl(page, fallback) {
   return fallback || '';
 }
 
+// ------------------------------------------------------------------ artifacts (files Claude writes in chat)
+// Claude renders file artifacts as cards inside claude.ai; this client shows its
+// own transcript, so artifacts are pulled from the chat API after each reply,
+// saved under DATA_DIR/artifacts and rendered as cards with a preview and Save.
+
+const ARTIFACTS_DIR = path.join(store.DATA_DIR, 'artifacts');
+const artifactHost = { server: null, port: 0, starting: null, entries: new Map() };
+
+function safeArtifactName(name) {
+  let base = String(name || '').split(/[\\/]/).pop().replace(/[<>:"|?*\u0000-\u001f]/g, '_').trim();
+  base = base.replace(/[. ]+$/, '');
+  if (!base) base = 'artifact.txt';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(base)) base = '_' + base;
+  if (base.length > 120) {
+    const ext = path.extname(base).slice(0, 12);
+    base = base.slice(0, 120 - ext.length) + ext;
+  }
+  return base;
+}
+function artifactKind(name, mime) {
+  if (/^text\/html/i.test(mime) || /\.html?$/i.test(name)) return 'html';
+  if (/^image\//i.test(mime) || /\.svg$/i.test(name)) return 'image';
+  return 'text';
+}
+function artifactIdFor(chatId, messageId, index, name) {
+  return crypto.createHash('sha1').update([chatId || '', messageId || '', index, name].join('\u0000')).digest('hex').slice(0, 20);
+}
+function getChatIdFromUrl(u) {
+  const m = String(u || '').match(/\/chat\/([0-9a-f-]{36})/i);
+  return m ? m[1].toLowerCase() : '';
+}
+function restoreArtifactEntries() {
+  const lists = [...conversation.messages, ...history.flatMap((c) => c.messages || [])];
+  for (const m of lists) {
+    if (!m || !Array.isArray(m.artifacts)) continue;
+    for (const a of m.artifacts) if (a && a.id) artifactHost.entries.set(a.id, { mime: a.mime, name: a.name });
+  }
+}
+function ensureArtifactHost() {
+  if (artifactHost.server && artifactHost.port) return Promise.resolve(artifactHost.port);
+  if (artifactHost.starting) return artifactHost.starting;
+  artifactHost.starting = new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const url = new URL(req.url || '/', 'http://127.0.0.1');
+        const m = url.pathname.match(/^\/a\/([a-f0-9]{20})\/?$/);
+        const entry = m ? artifactHost.entries.get(m[1]) : null;
+        const gate = m ? path.join(ARTIFACTS_DIR, m[1], 'gate') : '';
+        if (!entry || !fs.existsSync(gate)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('This artifact is no longer available.');
+          return;
+        }
+        const st = fs.statSync(gate);
+        const kind = artifactKind(entry.name, entry.mime);
+        const type = kind === 'html' || kind === 'image' || /^text\//i.test(entry.mime || '')
+          ? entry.mime + '; charset=utf-8'
+          : (entry.mime || 'application/octet-stream');
+        res.writeHead(200, {
+          'Content-Type': type,
+          'Content-Length': st.size,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        fs.createReadStream(gate).pipe(res);
+      } catch {
+        try { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Artifact could not be loaded.'); } catch { /* ignore */ }
+      }
+    });
+    server.on('error', (e) => {
+      artifactHost.server = null; artifactHost.port = 0; artifactHost.starting = null;
+      reject(e);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      artifactHost.server = server;
+      artifactHost.port = server.address().port;
+      artifactHost.starting = null;
+      resolve(artifactHost.port);
+    });
+  });
+  return artifactHost.starting;
+}
+
+/** Save a group's file bodies to disk and attach their metadata to a message. */
+function attachArtifacts(msg, chatId, group) {
+  if (!msg || !group || !Array.isArray(group.artifacts) || !group.artifacts.length) return false;
+  const list = [];
+  group.artifacts.forEach((a, i) => {
+    if (!a || typeof a.text !== 'string' || !a.text.trim()) return;
+    const name = safeArtifactName(a.name);
+    const mime = typeof a.mime === 'string' && a.mime ? a.mime : mimeFromName(name);
+    const buf = Buffer.from(a.text, 'utf8');
+    if (!buf.length || buf.length > 20 * 1024 * 1024) return;
+    const id = artifactIdFor(chatId, msg.id, i, name);
+    try {
+      const dir = path.join(ARTIFACTS_DIR, id);
+      const gate = path.join(dir, 'gate');
+      let st = null;
+      let same = false;
+      try {
+        st = fs.statSync(gate);
+        same = st.size === buf.length && fs.readFileSync(gate).equals(buf);
+      } catch { /* not stored yet */ }
+      if (!same) {
+        fs.mkdirSync(dir, { recursive: true });
+        const tmp = path.join(dir, '.gate-' + process.pid + '-' + Date.now() + '-' + i + '.part');
+        fs.writeFileSync(tmp, buf);
+        fs.renameSync(tmp, gate);
+      }
+    } catch (e) {
+      log('Could not store artifact ' + name + ': ' + e.message, 'warn');
+      return;
+    }
+    artifactHost.entries.set(id, { mime, name });
+    list.push({
+      id, name,
+      title: String(a.title || name.replace(/\.[^.]+$/, '')).slice(0, 120),
+      mime, size: buf.length, kind: artifactKind(name, mime),
+    });
+  });
+  if (!list.length) return false;
+  const prev = JSON.stringify(msg.artifacts || []);
+  if (prev === JSON.stringify(list)) return false;
+  msg.artifacts = list;
+  return true;
+}
+
+// Local replies are scraped from rendered text (curly quotes) while the API
+// returns markdown (straight quotes) and `**bold**`; fold punctuation so both
+// sides compare equal, then drop inline markdown noise.
+const normalizeArtifactText = (s) => String(s || '')
+  .replace(/[\u2018\u2019\u02bc]/g, "'")
+  .replace(/[\u201c\u201d]/g, '"')
+  .replace(/[\u2013\u2014]/g, '-')
+  .replace(/\*\*|__|`/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
+/**
+ * Map each artifact group (one per assistant turn in the live chat) onto the
+ * stored assistant message that holds the same reply text. Handoffs copy old
+ * turns into the local transcript that the live page does not have, so index
+ * order alone is not trusted; a text-prefix match wins. Live captures pass
+ * `latest` so an artifact-only reply (no prose) lands on the reply just made.
+ */
+function applyArtifactGroups(r, latest) {
+  if (!r || !Array.isArray(r.groups) || !r.groups.length) return false;
+  const msgs = conversation.messages.filter((m) => m.role === 'assistant');
+  if (!msgs.length) return false;
+  const latestMsg = latest ? (typeof latest === 'object' ? latest : msgs[msgs.length - 1]) : null;
+  const findTarget = (g) => {
+    const head = normalizeArtifactText(g.head).slice(0, 80);
+    if (!head) return latestMsg;
+    const exact = msgs.find((m) => normalizeArtifactText(m.text).startsWith(head));
+    if (exact) return exact;
+    // Scraped text can differ slightly at the edges (UI-injected links, line breaks).
+    const probe = normalizeArtifactText(g.head).slice(0, 40);
+    const loose = probe ? msgs.find((m) => normalizeArtifactText(m.text).includes(probe)) : null;
+    if (loose) return loose;
+    // The live reply just finished; if formatting drifted too far, its newest
+    // artifact group still belongs to the newest message.
+    return latest && g === r.groups[r.groups.length - 1] ? latestMsg : null;
+  };
+  let changed = false;
+  for (const g of r.groups) {
+    const target = findTarget(g);
+    if (!target) continue;
+    if (attachArtifacts(target, g.chatId || r.chatId, g)) changed = true;
+  }
+  return changed;
+}
+
+/** Pull artifacts for the just-finished reply and store them on the message. */
+async function captureArtifacts(page, asst) {
+  if (!page || !page.port || !page.target || !asst) return false;
+  let r = null;
+  try {
+    r = await claude.fetchArtifacts(page.port, page.target);
+  } catch (e) {
+    log('Could not read artifacts from Claude: ' + e.message, 'warn');
+    return false;
+  }
+  if (!r || !String(r.chatId || '')) return false;
+  const changed = applyArtifactGroups(r, asst);
+  if (!asst.artifactsChecked) { asst.artifactsChecked = true; return true; }
+  return changed;
+}
+
+let artifactBackfillBusy = false;
+let artifactBackfillAt = 0;
+/** Older chats saved before artifacts were captured get one pass from the live page. */
+async function backfillArtifacts(port, target) {
+  if (artifactBackfillBusy || Date.now() - artifactBackfillAt < 15000) return;
+  if (runtime.generating || runtime.switching || runtime.resetting) return;
+  const liveUrl = getChatIdFromUrl((target && target.url) || '');
+  if (!conversation.messages.some((m) => m.role === 'assistant' && !m.artifactsChecked)) return;
+  artifactBackfillBusy = true;
+  try {
+    const r = await claude.fetchArtifacts(port, target, { scanRecent: true });
+    // If the page was on a chat, the reply groups must come from that same
+    // chat; on /new the recent-chat scan still recovers saved replies.
+    if (!r || (liveUrl && String(r.chatId || '').toLowerCase() !== liveUrl)) return;
+    artifactBackfillAt = Date.now();
+    let changed = applyArtifactGroups(r, null);
+    for (const m of conversation.messages) {
+      if (m.role === 'assistant' && !m.artifactsChecked) { m.artifactsChecked = true; changed = true; }
+    }
+    if (changed) {
+      saveConversation();
+      broadcast();
+      const n = conversation.messages.reduce((sum, m) => sum + (Array.isArray(m.artifacts) ? m.artifacts.length : 0), 0);
+      if (n) log(`Loaded ${n} artifact${n === 1 ? '' : 's'} from this chat.`);
+    }
+  } catch (e) {
+    log('Artifact backfill failed: ' + e.message, 'warn');
+  } finally {
+    artifactBackfillBusy = false;
+  }
+}
+
+restoreArtifactEntries();
+
 // ------------------------------------------------------------------ switching / turns
 
 function pickNext(excludeIds = new Set()) {
@@ -1258,10 +1494,9 @@ async function primeConversation(accId, deadName, opts) {
     runtime.phase = filesToSend.length ? `uploading ${filesToSend.length} file${filesToSend.length === 1 ? '' : 's'}…` : 'sending…';
     broadcast();
     const pref = await claude.applyPreferences(page.port, page.target, settings.modelPreference || 'default', settings.effortPreference || 'default');
-    if (!pref || !pref.ok) {
-      addSystem((pref && pref.reason || 'Could not apply Claude settings') + '.');
-      return;
-    }
+    // A preference the current plan doesn't offer must never block the handoff.
+    if (!pref || !pref.ok) log(`${cur.Name}: model/effort preference not applied (${(pref && pref.reason) || 'unavailable'}) — continuing with Claude's current setting.`, 'warn');
+    if (abort.aborted) { addSystem('Stopped.'); return; }
     const typed = await claude.typeAndSubmit(page.port, page.target, h.text, {
       files: filesToSend,
       abort,
@@ -1307,6 +1542,7 @@ async function primeConversation(accId, deadName, opts) {
       const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
       runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl: hoChatUrl, targetId: hoTargetId };
       if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
+      try { await captureArtifacts(page, asst); } catch (e) { log('Artifact capture failed: ' + e.message, 'warn'); }
       markTurnDone(cur, stream.text);
       return;
     }
@@ -1595,6 +1831,7 @@ async function runTurn() {
             if (info && info.email && !cur.Email) { cur.Email = info.email; saveAccounts(); broadcast(); }
           }).catch(() => {});
         }
+        try { await captureArtifacts(page, asst); } catch (e) { log('Artifact capture failed: ' + e.message, 'warn'); }
         saveConversation();
         markTurnDone(cur, stream.text);
         break;
@@ -1768,6 +2005,7 @@ async function tick() {
                     const info = await claude.getAccountInfo(port, target);
                     if (info && info.email) { cur.Email = info.email; dirty = true; }
                   }
+                  try { await backfillArtifacts(port, target); } catch { /* logged inside */ }
                 }
               } else if (det.state === 'limited' || det.state === 'expired' || det.state === 'login') {
                 const sig = det.state + '|' + (det.detail || '');
@@ -2166,6 +2404,21 @@ async function handleApi(req, res, url) {
   }
 
   if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, versionName: APP_VERSION_NAME, pid: process.pid });
+  if (method === 'GET' && url.pathname === '/api/artifact') {
+    const id = String(url.searchParams.get('id') || '');
+    const a = /^[a-f0-9]{20}$/.test(id) ? artifactHost.entries.get(id) : null;
+    let text = null;
+    if (a) {
+      try { text = fs.readFileSync(path.join(ARTIFACTS_DIR, id, 'gate'), 'utf8'); } catch { text = null; }
+    }
+    if (text == null) return sendJson(res, 404, { error: 'That artifact is no longer available.' });
+    let port = 0;
+    const ak = artifactKind(a.name, a.mime);
+    if (ak === 'html' || ak === 'image') {
+      try { port = await ensureArtifactHost(); } catch { port = 0; }
+    }
+    return sendJson(res, 200, { ok: true, id, name: a.name, mime: a.mime, size: Buffer.byteLength(text, 'utf8'), text, previewUrl: port ? `http://127.0.0.1:${port}/a/${id}/` : '' });
+  }
   if (method === 'GET' && url.pathname === '/api/state') {
     return sendJson(res, 200, publicState());
   }

@@ -22,13 +22,16 @@ const accounts = [
   { Id: A2, Name: 'Backup', Email: 'backup@gmail.com', Type: 'google', CreatedAt: new Date().toISOString(), LastUsedAt: new Date().toISOString(), Status: 'ready', LimitedUntil: null, LastLimitDetail: '', Port: null },
   { Id: A3, Name: 'Work', Email: 'work@company.com', Type: 'claude', CreatedAt: new Date().toISOString(), LastUsedAt: null, Status: 'expired', LimitedUntil: null, LastLimitDetail: 'Sign-in required', Port: null },
 ];
+const ART_ID = 'abcdef0123456789abcd';
+const ART_HTML = '<!doctype html><html><head><meta charset="utf-8"><title>Artifact Test</title></head><body><h1>Artifact Test</h1><script>document.body.dataset.ran="1";</script></body></html>';
 const conversation = {
   messages: [
     { id: 'm1', role: 'user', text: 'Hey, can you help me refactor the upload endpoint in server.js to stream files instead of buffering them in memory?', ts: Date.now() - 600000 },
     { id: 'm2', role: 'assistant', text: 'Sure — here is the plan:\n\n1. Replace multer memory storage with a streaming pass-through.\n2. Pipe the request straight into the S3 upload.\n3. Clean up partial uploads if the client disconnects.\n\nWant me to start with the route handler?', ts: Date.now() - 580000, accountName: 'Main', streaming: false },
     { id: 'm3', role: 'user', text: 'Also make sure errors come back as JSON instead of HTML.', ts: Date.now() - 300000 },
     { id: 'm4', role: 'system', text: 'Switched to Backup — Main is out of usage. The conversation carries over with your next message.', ts: Date.now() - 200000 },
-    { id: 'm5', role: 'assistant', text: 'Done. The upload route now streams the file, returns { error } JSON on every failure path, and aborts the S3 upload when the request closes.', ts: Date.now() - 180000, accountName: 'Backup', streaming: false },
+    { id: 'm5', role: 'assistant', text: 'Done. The upload route now streams the file, returns { error } JSON on every failure path, and aborts the S3 upload when the request closes.', ts: Date.now() - 180000, accountName: 'Backup', streaming: false,
+      artifacts: [{ id: ART_ID, name: 'artifact-test.html', title: 'Artifact Test', mime: 'text/html', size: Buffer.byteLength(ART_HTML), kind: 'html' }] },
   ],
 };
 const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, handoffChars: 30000, currentId: A1, downloadDir: DL_DIR, uiSounds: false, doneSound: 'off' };
@@ -39,6 +42,8 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
   write('accounts.json', accounts);
   write('conversation.json', conversation);
   write('switcher-config.json', config);
+  fs.mkdirSync(path.join(DATA, 'artifacts', ART_ID), { recursive: true });
+  fs.writeFileSync(path.join(DATA, 'artifacts', ART_ID, 'gate'), ART_HTML, 'utf8');
 
   const srv = spawn(process.execPath, [path.join(ROOT, 'src', 'main.js'), '--no-shell'], {
     env: { ...process.env, SWITCHER_DATA_DIR: DATA, SWITCHER_PORT: String(PORT), SWITCHER_ALLOW_LOCAL_DOWNLOAD: '1' },
@@ -142,6 +147,42 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     const badSendJ = await badSend.json();
     console.log('send unknown attachment:', badSend.status, JSON.stringify(badSendJ));
     if (badSend.status !== 400 || !/no longer available/i.test(badSendJ.error || '')) throw new Error('unknown attachment should be rejected');
+    // ---------------- artifacts (files Claude writes in chat)
+    const artCard = await evalIn('JSON.stringify(Array.from(document.querySelectorAll(".artifact-card")).map((c) => ({ title: c.querySelector(".artifact-name").textContent, meta: c.querySelector(".artifact-meta").textContent, btns: Array.from(c.querySelectorAll("button")).map((b) => b.textContent) })))');
+    console.log('artifact cards:', artCard);
+    const artCards = JSON.parse(artCard);
+    if (artCards.length !== 1 || artCards[0].title !== 'Artifact Test' || artCards[0].btns.join(',') !== 'Open,Save') throw new Error('artifact card did not render on the assistant reply');
+    const artApi = await fetch(`${base}/api/artifact?id=${ART_ID}`);
+    const artJ = await artApi.json();
+    console.log('artifact api:', artApi.status, artJ.name, artJ.mime, artJ.size, artJ.previewUrl);
+    if (artApi.status !== 200 || artJ.name !== 'artifact-test.html' || artJ.mime !== 'text/html' || artJ.text !== ART_HTML || !/^http:\/\/127\.0\.0\.1:\d+\/a\/[a-f0-9]{20}\/$/.test(artJ.previewUrl || '')) throw new Error('artifact api response wrong');
+    const preview = await fetch(artJ.previewUrl);
+    const previewText = await preview.text();
+    if (preview.status !== 200 || !/text\/html/.test(preview.headers.get('content-type') || '') || previewText !== ART_HTML) throw new Error('artifact preview host did not serve the html');
+    const artBad = await fetch(`${base}/api/artifact?id=../../etc/passwd`);
+    if (artBad.status !== 404) throw new Error('invalid artifact id should be 404');
+    const artMissing = await fetch(`${base}/api/artifact?id=00000000000000000000`);
+    if (artMissing.status !== 404) throw new Error('unknown artifact id should be 404');
+    await evalIn('Array.from(document.querySelectorAll(".artifact-card button")).find((b) => b.textContent === "Save").click(); "save clicked"');
+    let savedArt = null;
+    for (let i = 0; i < 40; i++) {
+      await cdp.sleep(150);
+      const savedPath = path.join(DL_DIR, 'artifact-test.html');
+      if (fs.existsSync(savedPath) && fs.readFileSync(savedPath, 'utf8') === ART_HTML) { savedArt = ART_HTML; break; }
+    }
+    if (savedArt !== ART_HTML) throw new Error('Save button did not write the artifact into the download folder');
+    await evalIn('document.querySelector(".artifact-card button").click(); "opened"');
+    await cdp.sleep(900);
+    const artOpen = JSON.parse(await evalIn('JSON.stringify((() => { const ov = document.querySelector("#artifactOverlay"); const fr = ov.querySelector("iframe"); return { open: ov.classList.contains("show"), title: document.querySelector("#artifactTitle").textContent, src: fr && fr.src, w: fr ? fr.getBoundingClientRect().width : 0, ext: !document.querySelector("#artifactExternal").hidden }; })())'));
+    console.log('artifact preview:', JSON.stringify(artOpen));
+    if (!artOpen.open || artOpen.title !== 'Artifact Test' || !artOpen.src || !artOpen.w || !artOpen.ext) throw new Error('artifact preview did not open in the custom viewer');
+    await shot('switcher-artifact.png');
+    await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.sleep(400);
+    const artClosed = JSON.parse(await evalIn('JSON.stringify({ open: document.querySelector("#artifactOverlay").classList.contains("show"), focus: document.activeElement && document.activeElement.textContent })'));
+    console.log('artifact closed:', JSON.stringify(artClosed));
+    if (artClosed.open || artClosed.focus !== 'Open') throw new Error('Escape should close the artifact preview and return focus');
     console.log('API attachment checks OK');
 
     // Composer: pick a real file through the hidden input (XHR upload -> pending chip).

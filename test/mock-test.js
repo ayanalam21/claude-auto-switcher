@@ -151,6 +151,81 @@ if (ed) {
 function startTestServer() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
+      const pathname = req.url.split('?')[0];
+      if (pathname === '/prefs') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(`<!doctype html><html><head><meta charset="utf-8"><title>Mock Claude prefs</title>
+<style>body{background:#1a1a18;color:#eee;font:14px sans-serif;padding:20px}button{display:block;margin:4px;padding:6px 10px;font:inherit;background:#333;color:#eee;border:1px solid #555}[role="menu"]{background:#2a2a26;border:1px solid #555;margin-top:4px;padding:4px;width:280px}[role="menu"][hidden]{display:none}</style></head><body>
+<button id="more" type="button" aria-label="More options for Model identity and effort level">More options</button>
+<button id="opener" type="button" aria-label="Model: Sonnet 5.6 Medium">Sonnet 5.6</button>
+<div id="menuWrap">
+  <div role="menu" id="modelMenu" hidden>
+    <button role="menuitemradio" type="button" data-model="Sonnet 5.6">Sonnet 5.6</button>
+    <button role="menuitemradio" type="button" data-model="Opus 5.6">Opus 5.6</button>
+    <button role="menuitem" type="button" id="effortRow">Effort Medium</button>
+  </div>
+  <div role="menu" id="effortMenu" hidden>
+    <button role="menuitemradio" type="button">Low</button>
+    <button role="menuitemradio" type="button">Medium Recommended</button>
+    <button role="menuitemradio" type="button">High</button>
+    <button role="menuitemradio" type="button">Extra</button>
+    <button role="menuitemradio" type="button">Max 4× or more usage</button>
+  </div>
+</div>
+<script>
+(function () {
+  var curModel = 'Sonnet 5.6', curEffort = 'Medium';
+  var opener = document.getElementById('opener');
+  var more = document.getElementById('more');
+  var mm = document.getElementById('modelMenu');
+  var em = document.getElementById('effortMenu');
+  window.__taps = [];
+  function sync() { opener.setAttribute('aria-label', 'Model: ' + curModel + ' ' + curEffort); opener.textContent = curModel; }
+  function closeAll() { mm.hidden = true; em.hidden = true; }
+  more.addEventListener('click', function () { window.__taps.push('more'); document.body.dataset.moreClicked = '1'; });
+  opener.addEventListener('click', function () { closeAll(); mm.hidden = false; window.__taps.push('opener'); });
+  document.getElementById('effortRow').addEventListener('click', function () { mm.hidden = true; em.hidden = false; window.__taps.push('effort-row'); });
+  mm.querySelectorAll('[data-model]').forEach(function (b) {
+    b.addEventListener('click', function () { curModel = b.dataset.model; sync(); closeAll(); window.__taps.push('model:' + curModel); });
+  });
+  em.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () { curEffort = b.textContent.trim(); sync(); closeAll(); window.__taps.push('effort:' + curEffort); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAll(); window.__taps.push('esc'); } });
+  sync();
+})();
+</script></body></html>`);
+        return;
+      }
+      if (pathname === '/api/organizations') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify([{ uuid: 'org-test', name: 'Test Org' }]));
+        return;
+      }
+      if (pathname === '/api/organizations/org-test/chat_conversations') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify([{ uuid: '99999999-9999-4999-8999-999999999999' }, { uuid: '12345678-1234-1234-1234-456789012345' }]));
+        return;
+      }
+      if (pathname === '/api/organizations/org-test/chat_conversations/12345678-1234-1234-1234-456789012345') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          name: 'Zombie game',
+          chat_messages: [
+            { sender: 'human', created_at: '2026-01-01T00:00:00Z', content: [{ type: 'text', text: 'make a game' }] },
+            {
+              sender: 'assistant', created_at: '2026-01-01T00:00:01Z',
+              content: [
+                { type: 'text', text: 'Here is your game.' },
+                { type: 'tool_use', name: 'create_file', input: { path: '/mnt/user-data/outputs/zombie.html', file_text: '<!doctype html><h1>Zombie</h1>' } },
+                { type: 'tool_use', name: 'create_file', input: { path: '/mnt/skills/public/design.md', file_text: '# not an output' } },
+                { type: 'tool_use', name: 'Artifact', input: { action: 'publish', file_path: '/mnt/user-data/outputs/zombie.html', title: 'Zombie Game' } },
+              ],
+            },
+          ],
+        }));
+        return;
+      }
       let mode = 'new';
       if (req.url.startsWith('/limited2')) mode = 'limited2';
       else if (req.url.startsWith('/limited')) mode = 'limited';
@@ -258,6 +333,28 @@ const assert = (cond, msg) => {
     assert(tr.messages[0].role === 'user' && tr.messages[0].text === 'hello', 'first message user/hello');
     assert(tr.messages[1].role === 'assistant' && tr.messages[1].text === 'hi there', 'second message assistant/hi there');
 
+    console.log('Test: fetchArtifacts (files Claude writes in chat)');
+    await cdp.send(port, t3, 'Page.navigate', { url: `http://127.0.0.1:${TEST_PORT}/chat/12345678-1234-1234-1234-456789012345` });
+    await cdp.sleep(800);
+    const tArt = (await cdp.listPages(port)).find((p) => p.url.startsWith(`http://127.0.0.1:${TEST_PORT}`));
+    const arts = await claude.fetchArtifacts(port, tArt);
+    console.log('  result:', JSON.stringify({ chatId: arts.chatId, groups: (arts.groups || []).map((g) => ({ head: g.head, files: g.artifacts.map((a) => a.name) })) }));
+    assert(arts.chatId === '12345678-1234-1234-1234-456789012345', 'artifact chat id matches the page URL');
+    assert(arts.groups.length === 1, 'one artifact group for one assistant turn');
+    assert(arts.groups[0].artifacts.length === 1, 'only the published output file is selected (skills file skipped)');
+    assert(arts.groups[0].artifacts[0].name === 'zombie.html' && arts.groups[0].artifacts[0].title === 'Zombie Game', 'artifact name + published title kept');
+    assert(arts.groups[0].artifacts[0].mime === 'text/html' && /<h1>Zombie<\/h1>/.test(arts.groups[0].artifacts[0].text), 'artifact body + mime captured');
+    assert(arts.groups[0].head === 'Here is your game.', 'assistant prose kept on the group for message matching');
+    assert(arts.groups[0].chatId === '12345678-1234-1234-1234-456789012345', 'group carries its own chat id');
+    await cdp.send(port, tArt, 'Page.navigate', { url: `http://127.0.0.1:${TEST_PORT}/new` });
+    await cdp.sleep(700);
+    const tNew = (await cdp.listPages(port)).find((p) => p.url.startsWith(`http://127.0.0.1:${TEST_PORT}`));
+    const bare = await claude.fetchArtifacts(port, tNew);
+    assert(bare.groups.length === 0 && !bare.chatId, 'on /new without scanRecent nothing is fetched');
+    const recent = await claude.fetchArtifacts(port, tNew, { scanRecent: true });
+    console.log('  recent scan:', JSON.stringify({ chatId: recent.chatId, groups: recent.groups.map((g) => ({ chatId: g.chatId, files: g.artifacts.map((a) => a.name) })) }));
+    assert(!recent.chatId && recent.groups.length === 1 && recent.groups[0].artifacts[0].name === 'zombie.html' && recent.groups[0].chatId === '12345678-1234-1234-1234-456789012345', 'recent-chat scan recovers artifacts on /new via the list endpoint');
+
     // 3. limit detection
     console.log('Test: detect (limited)');
     await cdp.send(port, t3, 'Page.navigate', { url: `http://127.0.0.1:${TEST_PORT}/limited` });
@@ -298,6 +395,26 @@ const assert = (cond, msg) => {
     const t6 = (await cdp.listPages(port)).find((p) => p.url.startsWith(`http://127.0.0.1:${TEST_PORT}`));
     const det3 = await claude.detect(port, t6);
     assert(det3.state === 'login', 'detect returns login on /login (got ' + det3.state + ')');
+
+    console.log('Test: applyPreferences picks the Effort row, not the options decoy');
+    await cdp.send(port, t6, 'Page.navigate', { url: `http://127.0.0.1:${TEST_PORT}/prefs` });
+    await cdp.sleep(800);
+    const tPrefs = (await cdp.listPages(port)).find((p) => p.url.startsWith(`http://127.0.0.1:${TEST_PORT}/prefs`));
+    const prefOne = await claude.applyPreferences(port, tPrefs, 'Opus 5.6', 'Extra');
+    console.log('  apply Opus 5.6 Extra ->', JSON.stringify(prefOne));
+    const prefsState = async () => JSON.parse(await cdp.evalInPage(port, tPrefs, 'JSON.stringify({ label: document.getElementById("opener").getAttribute("aria-label"), taps: window.__taps.slice(), more: document.body.dataset.moreClicked || "", menuHidden: document.getElementById("modelMenu").hidden && document.getElementById("effortMenu").hidden })'));
+    const ps1 = await prefsState();
+    console.log('  state:', JSON.stringify(ps1));
+    assert(prefOne.ok, 'applyPreferences skipped the decoy and succeeded (got ' + JSON.stringify(prefOne) + ')');
+    assert(ps1.label === 'Model: Opus 5.6 Extra', 'model and effort both applied (label: ' + ps1.label + ')');
+    assert(!ps1.more && !ps1.taps.includes('more'), 'the "More options for ... effort level" button was never clicked');
+    assert(ps1.menuHidden, 'menus are closed after a successful apply');
+    const prefTwo = await claude.applyPreferences(port, tPrefs, 'Sonnet 5.6', 'Ultra');
+    console.log('  apply Sonnet 5.6 Ultra ->', JSON.stringify(prefTwo));
+    const ps2 = await prefsState();
+    console.log('  state:', JSON.stringify(ps2));
+    assert(!prefTwo.ok && /Requested effort unavailable/.test(prefTwo.reason || ''), 'unknown effort returns the clear unavailable reason');
+    assert(ps2.label === 'Model: Sonnet 5.6 Extra' && ps2.menuHidden, 'a failed effort lookup still closes the menu and leaves effort unchanged');
 
     console.log('\nALL MOCK TESTS PASSED');
   } catch (e) {

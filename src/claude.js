@@ -440,6 +440,161 @@ async function scrapeTranscript(port, target) {
   return r;
 }
 
+/**
+ * Files Claude produced in this chat (create_file / published artifacts). The
+ * page's own API keeps the real file bodies under tool_use blocks; the rendered
+ * DOM only shows a card with a link, which this local client does not load.
+ */
+function artifactsFn(scanRecent) {
+  return (async () => {
+    try {
+      const m = location.pathname.match(/\/chat\/([0-9a-f-]{36})/i);
+      const currentChatId = m ? m[1] : '';
+      // On /new there is no chat in the URL, but a backfill can still scan the
+      // account's recent chats (scanRecent) to recover artifacts for saved replies.
+      if (!currentChatId && !scanRecent) return { chatId: '', groups: [] };
+      const orgsRes = await fetch('/api/organizations', { credentials: 'include' });
+      if (!orgsRes.ok) return { chatId: '', groups: [] };
+      const orgs = await orgsRes.json();
+      const org = Array.isArray(orgs) ? (orgs.find((o) => o && o.uuid) || orgs[0]) : null;
+      if (!org || !org.uuid) return { chatId: '', groups: [] };
+      const mimeFor = (name) => {
+        const ext = (String(name).split('.').pop() || '').toLowerCase();
+        if (ext === 'html' || ext === 'htm') return 'text/html';
+        if (ext === 'svg') return 'image/svg+xml';
+        if (ext === 'md' || ext === 'markdown') return 'text/markdown';
+        if (ext === 'css') return 'text/css';
+        if (ext === 'js' || ext === 'mjs') return 'text/javascript';
+        if (ext === 'json') return 'application/json';
+        if (ext === 'xml') return 'application/xml';
+        if (ext === 'py') return 'text/x-python';
+        return 'text/plain';
+      };
+      const MAX_ARTIFACTS = 10, MAX_FILE = 2 * 1024 * 1024, MAX_TOTAL = 6 * 1024 * 1024;
+      const applyEdit = (f, inp) => {
+        if (!f) return;
+        if (typeof inp.old_str === 'string' && typeof inp.new_str === 'string') {
+          f.text = f.text.replace(inp.old_str, inp.new_str);
+        } else if (typeof inp.old_string === 'string' && typeof inp.new_string === 'string') {
+          f.text = inp.replace_all ? f.text.split(inp.old_string).join(inp.new_string) : f.text.replace(inp.old_string, inp.new_string);
+        } else if (typeof inp.content === 'string') {
+          f.text = inp.content;
+        } else if (typeof inp.file_text === 'string') {
+          f.text = inp.file_text;
+        }
+      };
+      const titleFromName = (name) => String(name).replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase()) || 'Artifact';
+      // One group per assistant turn that produced files. `budget` caps the
+      // total text pulled across all scanned chats so a backfill cannot fetch
+      // gigabytes.
+      const budget = { total: 0 };
+      const extract = (c, chatId) => {
+        const out = [];
+        const msgs = (c.chat_messages || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        let ai = -1;
+        for (const x of msgs) {
+          if (x.sender !== 'assistant') continue;
+          ai++;
+          if (!Array.isArray(x.content)) continue;
+          const files = new Map();
+          const publishedPaths = [];
+          const publishedTitles = new Map();
+          let touched = false;
+          for (const p of x.content) {
+            if (!p || p.type !== 'tool_use' || !p.input) continue;
+            const n = String(p.name || '');
+            const inp = p.input;
+            if (n === 'create_file' && typeof inp.file_text === 'string' && typeof inp.path === 'string') {
+              files.set(inp.path, { path: inp.path, text: inp.file_text });
+              touched = true;
+            } else if (/^(str_replace|edit_file|update_file|rewrite_file)$/i.test(n) && typeof inp.path === 'string' && files.has(inp.path)) {
+              applyEdit(files.get(inp.path), inp);
+              touched = true;
+            } else if (/publish_files|present_files|^Artifact$/i.test(n)) {
+              const list = Array.isArray(inp.files) ? inp.files : [];
+              const title = inp.title ? String(inp.title) : '';
+              for (const f of list) if (f && f.path) { publishedPaths.push(String(f.path)); if (title) publishedTitles.set(String(f.path), title); }
+              if (Array.isArray(inp.file_paths)) for (const fp of inp.file_paths) if (fp) publishedPaths.push(String(fp));
+              if (inp.file_path) { publishedPaths.push(String(inp.file_path)); if (title) publishedTitles.set(String(inp.file_path), title); }
+              if (inp.path) { publishedPaths.push(String(inp.path)); if (title) publishedTitles.set(String(inp.path), title); }
+              touched = true;
+            }
+          }
+          if (!touched || !files.size) continue;
+          const preferred = publishedPaths.filter((p) => files.has(p));
+          let chosen = preferred.length ? preferred : Array.from(files.keys()).filter((p) => /^\/mnt\/user-data\/outputs\//.test(p));
+          if (!chosen.length && files.size <= 8) chosen = Array.from(files.keys());
+          const uniq = Array.from(new Set(chosen)).slice(0, MAX_ARTIFACTS);
+          const list = [];
+          for (const pth of uniq) {
+            const f = files.get(pth);
+            if (!f || typeof f.text !== 'string' || !f.text.trim()) continue;
+            if (f.text.length > MAX_FILE || budget.total + f.text.length > MAX_TOTAL) continue;
+            const name = pth.split('/').pop() || 'artifact.txt';
+            const mime = mimeFor(name);
+            const title = (uniq.length === 1 && publishedTitles.get(pth)) || titleFromName(name);
+            budget.total += f.text.length;
+            list.push({ name, title, mime, text: f.text });
+          }
+          if (!list.length) continue;
+          const textPart = x.content.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text).join('\n').trim();
+          out.push({ chatId, index: ai, head: textPart.slice(0, 160), artifacts: list });
+        }
+        return out;
+      };
+      const convUrl = (id) => '/api/organizations/' + org.uuid + '/chat_conversations/' + id + '?tree=True&rendering_mode=messages&render_all_tools=true';
+      const groups = [];
+      if (currentChatId) {
+        try {
+          const r = await fetch(convUrl(currentChatId), { credentials: 'include' });
+          if (r.ok) groups.push(...extract(await r.json(), currentChatId));
+        } catch (e) { /* fall through to recent scan */ }
+      }
+      if (scanRecent) {
+        try {
+          const lr = await fetch('/api/organizations/' + org.uuid + '/chat_conversations?limit=15', { credentials: 'include' });
+          if (lr.ok) {
+            const raw = await lr.json();
+            const list = Array.isArray(raw) ? raw : (raw.chat_conversations || raw.conversations || []);
+            const seen = new Set([String(currentChatId).toLowerCase()]);
+            const others = [];
+            for (const item of list) {
+              const id = item && (item.uuid || item.id);
+              if (!id || !/^[0-9a-f-]{36}$/i.test(String(id))) continue;
+              const key = String(id).toLowerCase();
+              if (seen.has(key)) continue;
+              seen.add(key);
+              others.push(String(id));
+              if (others.length >= 14) break;
+            }
+            for (let i = 0; i < others.length; i += 4) {
+              const batch = others.slice(i, i + 4);
+              const results = await Promise.all(batch.map(async (id) => {
+                try {
+                  const cr = await fetch(convUrl(id), { credentials: 'include' });
+                  if (!cr.ok) return [];
+                  return extract(await cr.json(), id);
+                } catch (e) { return []; }
+              }));
+              for (const gs of results) for (const g of gs) groups.push(g);
+            }
+          }
+        } catch (e) { /* recent-chat scan is best effort */ }
+      }
+      return { chatId: currentChatId, groups };
+    } catch (e) {
+      return { chatId: '', groups: [], error: String((e && e.message) || e) };
+    }
+  })();
+}
+
+async function fetchArtifacts(port, target, opts = {}) {
+  const r = await cdp.evalInPage(port, target, js(artifactsFn, !!opts.scanRecent));
+  if (!r || !Array.isArray(r.groups)) return { chatId: '', groups: [] };
+  return r;
+}
+
 async function getAccountInfo(port, target) {
   try {
     return await cdp.evalInPage(port, target, js(accountInfoFn));
@@ -827,34 +982,56 @@ async function applyPreferences(port,target,model,effort) {
   const closeOn=el=>{ if(el) el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true})); };
   const opener=()=>controls().find(e=>/model.selector|model.picker|model-selector/i.test(e.getAttribute('data-testid')||'')) ||
     controls().find(e=>/(Sonnet|Opus|Haiku|Fable)/i.test(label(e)) && !e.closest('[role="menu"]') && label(e).length<100);
-  let opened=null, menuOpen=false;
+  const menuItems=()=>{
+    const roots=menuRoots();
+    for(let i=roots.length-1;i>=0;i--){
+      const items=Array.from(roots[i].querySelectorAll('button,[role="menuitem"],[role="menuitemradio"],[role="option"]')).filter(visible);
+      if(items.length) return items;
+    }
+    return [];
+  };
+  let tapped=null, menuOpen=false;
+  const openMenu=async()=>{
+    if(menuRoots().length){ menuOpen=true; return true; }
+    const b=opener(); if(!b) return false;
+    b.click(); tapped=b; menuOpen=true; await pause();
+    return menuRoots().length>0;
+  };
+  const closeMenu=async()=>{
+    if(!menuOpen) return;
+    closeOn(opener() || tapped); await pause(); menuOpen=false;
+  };
   try {
     if(model!=='default') {
       const b=opener(); if(!b) return {ok:false,reason:'Claude model selector unavailable'};
       if(!hasToken(label(b),model)) {
-        b.click(); opened=b; menuOpen=true; await pause();
+        if(!(await openMenu())) return {ok:false,reason:'Claude model selector unavailable'};
         // Exact version match: "Opus 5" must not pick "Opus 5.5"/"Opus 5.6".
         const option=findOption(e=>startsWith(label(e),model),b);
         if(!option) return {ok:false,reason:'Requested model unavailable in Claude'};
         option.click(); await pause();
         menuOpen=menuRoots().length>0;
-        if(menuOpen){ closeOn(b); await pause(); menuOpen=false; }
+        if(menuOpen){ await closeMenu(); }
       }
     }
     if(effort!=='default') {
-      const direct=()=>controls().find(e=>/effort/i.test((e.getAttribute('data-testid')||'')+' '+(e.getAttribute('aria-label')||'')));
-      let b=direct();
-      if(!b) { const m=opener(); if(m) { m.click(); opened=m; menuOpen=true; await pause(); b=direct() || controls().find(e=>/^effort\b/i.test(label(e))); } }
-      if(!b) return {ok:false,reason:'Claude effort control unavailable for this model or account'};
-      b.click(); opened=b; menuOpen=true; await pause();
-      const opt=findOption(e=>startsWith(label(e),effort),b);
+      const b=opener(); if(!b) return {ok:false,reason:'Claude effort control unavailable for this model or account'};
+      if(!(await openMenu())) return {ok:false,reason:'Claude effort control unavailable for this model or account'};
+      // The model menu's "Effort <current>" row opens the effort submenu. Scope
+      // the lookup to open menus so a chat titled "... effort ..." cannot match
+      // its title menu button by aria-label.
+      const eff=menuItems().find(e=>/^effort\b/i.test(label(e)));
+      if(!eff) return {ok:false,reason:'Claude effort control unavailable for this model or account'};
+      eff.click(); await pause();
+      menuOpen=menuRoots().length>0;
+      const opt=findOption(e=>startsWith(label(e),effort),eff);
       if(!opt) return {ok:false,reason:'Requested effort unavailable in Claude'};
       opt.click(); await pause();
       menuOpen=menuRoots().length>0;
     }
     return {ok:true};
   } finally {
-    if(menuOpen) closeOn(opened);
+    if(menuOpen) closeOn(opener() || tapped);
   }
 },model,effort)); } catch(e) { return {ok:false,reason:e.message}; }
 }
@@ -863,6 +1040,6 @@ async function stopGenerating(port, target) {
 }
 
 module.exports = {
-  CLAUDE_URL, findClaudeTarget, detect, scrapeTranscript, getAccountInfo,
+  CLAUDE_URL, findClaudeTarget, detect, scrapeTranscript, fetchArtifacts, getAccountInfo,
   waitReady, gotoNewChat, typeAndSubmit, uploadFiles, streamReply, stopGenerating, applyPreferences,
 };

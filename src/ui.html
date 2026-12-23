@@ -562,6 +562,57 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .msg.user .bubble .md:empty{display:none}
 .msg.user .bubble.only-atts{padding:8px}
 
+/* files Claude produced (artifacts) */
+.artifacts{display:flex;flex-direction:column;gap:8px;margin:0 0 10px;max-width:560px;width:100%}
+.artifact-card{
+  position:relative;display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:13px;
+  background:var(--sheet);border:1px solid var(--line);cursor:pointer;min-width:0;max-width:520px;
+  transition:border-color .14s ease,background .14s ease,transform .14s ease,box-shadow .14s ease;
+}
+.artifact-card:hover{border-color:var(--line2);background:var(--paper-solid);box-shadow:0 10px 26px -18px rgba(0,0,0,.45);transform:translateY(-1px)}
+.artifact-card:active{transform:translateY(0)}
+.artifact-ico{
+  width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;
+  color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);
+}
+.artifact-ico svg{width:18px;height:18px;display:block}
+.artifact-info{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
+.artifact-name{font-size:13.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.artifact-meta{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.artifact-acts{display:flex;gap:6px;flex:none}
+.artifact-acts .btn{white-space:nowrap}
+.artifact-acts .btn.saving,.artifact-acts .btn:disabled{pointer-events:none;opacity:.72}
+.artifact-acts .btn.done{border-color:rgba(52,211,153,.75);color:var(--ink)}
+.artifact-acts .btn.dl-fail{border-color:rgba(230,144,132,.8)}
+@media (max-width:560px){
+  .artifact-card{flex-wrap:wrap}
+  .artifact-acts{margin-left:49px}
+}
+
+/* artifact preview */
+#artifactOverlay{z-index:72;padding:18px}
+.artifact-panel{
+  width:min(1200px,96vw);height:min(880px,92vh);display:flex;flex-direction:column;min-height:0;overflow:hidden;
+  background:var(--paper-solid);border:1px solid rgba(var(--ov),.12);border-radius:16px;box-shadow:var(--shadow);
+  transform:translateY(10px) scale(.985);opacity:0;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .16s ease;
+}
+#artifactOverlay.show .artifact-panel{transform:none;opacity:1}
+.artifact-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:none;min-width:0}
+.artifact-head-ico{
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;
+  color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);
+}
+.artifact-head-ico svg{width:17px;height:17px;display:block}
+.artifact-head-txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.artifact-head-txt strong{font-size:14.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.artifact-head-txt span{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.artifact-body{flex:1;min-height:0;background:var(--sheet);position:relative;overflow:hidden}
+.artifact-frame{display:block;width:100%;height:100%;border:0;background:#fff}
+.artifact-code{margin:0;height:100%;overflow:auto;padding:16px 18px;white-space:pre;font:12.5px/1.65 var(--mono);color:var(--ink);tab-size:2}
+.artifact-loading,.artifact-error{height:100%;display:grid;place-items:center;padding:24px;color:var(--muted);font-size:13px;text-align:center}
+.artifact-error{color:var(--red-text)}
+
 /* custom media players: no stock browser controls anywhere */
 .cmp{
   position:relative;display:flex;flex-direction:column;width:340px;max-width:100%;
@@ -2271,7 +2322,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.2.0</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.2.1</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -2365,6 +2416,21 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <button class="btn ghost" id="confirmCancel" type="button">Cancel</button>
       <button class="btn danger" id="confirmOk" type="button">Confirm</button>
     </div>
+  </div>
+</div>
+<!-- artifact preview -->
+<div class="overlay" id="artifactOverlay" role="dialog" aria-modal="true" aria-labelledby="artifactTitle">
+  <div class="artifact-panel" id="artifactPanel">
+    <div class="artifact-head">
+      <div class="artifact-head-ico" id="artifactHeadIco" aria-hidden="true"></div>
+      <div class="artifact-head-txt"><strong id="artifactTitle">Artifact</strong><span id="artifactMeta"></span></div>
+      <button class="btn small ghost" id="artifactExternal" type="button" hidden>Open in browser</button>
+      <button class="btn small" id="artifactSave" type="button">Save file</button>
+      <button class="icon-btn" id="artifactClose" type="button" title="Close preview" aria-label="Close preview">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="artifact-body" id="artifactBody"></div>
   </div>
 </div>
 <!-- account switch portal -->
@@ -3798,6 +3864,156 @@ function updateDownloadExtras(rec, m) {
   rec.wrap.appendChild(box);
 }
 
+// ---------------- artifacts (files Claude writes in chat)
+
+const ART_ICON_HTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2.2"/><path d="M8 21h8M12 18v3M10 9.1l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/></svg>';
+const ART_ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.2"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="M4 17l5-4.6 4 3.6 2.4-2.2L20 17.6"/></svg>';
+const ART_ICON_TEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>';
+const artifactState = { current: null, data: null, opener: null, token: 0 };
+
+function artifactIcon(kind) {
+  return kind === 'html' ? ART_ICON_HTML : kind === 'image' ? ART_ICON_IMAGE : ART_ICON_TEXT;
+}
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  return (n / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function buildArtifactsEl(arts) {
+  const box = document.createElement('div');
+  box.className = 'artifacts';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Files from Claude');
+  for (const a of arts) {
+    if (!a || !a.id) continue;
+    const kind = a.kind === 'html' || a.kind === 'image' ? a.kind : 'text';
+    const card = document.createElement('div');
+    card.className = 'artifact-card';
+    card.dataset.artifactId = a.id;
+    const ico = document.createElement('span');
+    ico.className = 'artifact-ico';
+    ico.setAttribute('aria-hidden', 'true');
+    ico.innerHTML = artifactIcon(kind);
+    card.appendChild(ico);
+    const info = document.createElement('span');
+    info.className = 'artifact-info';
+    const name = document.createElement('span');
+    name.className = 'artifact-name';
+    name.textContent = a.title || a.name || 'Artifact';
+    const meta = document.createElement('span');
+    meta.className = 'artifact-meta';
+    meta.textContent = (a.name || '') + (a.size ? ' · ' + fmtBytes(a.size) : '');
+    info.appendChild(name);
+    info.appendChild(meta);
+    card.appendChild(info);
+    const acts = document.createElement('span');
+    acts.className = 'artifact-acts';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn small';
+    open.textContent = kind === 'html' ? 'Open' : 'Preview';
+    open.title = kind === 'html' ? 'Open the preview' : 'Preview this file';
+    open.setAttribute('aria-label', (kind === 'html' ? 'Open ' : 'Preview ') + (a.title || a.name || 'artifact'));
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'btn small ghost';
+    save.textContent = 'Save';
+    save.title = 'Save to your download folder';
+    save.setAttribute('aria-label', 'Save ' + (a.name || a.title || 'artifact'));
+    acts.appendChild(open);
+    acts.appendChild(save);
+    card.appendChild(acts);
+    const go = () => openArtifact(a, open);
+    open.addEventListener('click', (ev) => { ev.stopPropagation(); go(); });
+    save.addEventListener('click', (ev) => { ev.stopPropagation(); saveArtifact(a, save); });
+    card.addEventListener('click', (ev) => { if (!ev.target.closest('button')) go(); });
+    box.appendChild(card);
+  }
+  return box;
+}
+async function saveArtifact(a, trigger) {
+  if (!a || !a.id) return;
+  if (trigger && trigger.classList.contains('saving')) return;
+  if (trigger) trigger.classList.add('saving');
+  try {
+    let data = artifactState.data && artifactState.current && artifactState.current.id === a.id ? artifactState.data : null;
+    if (!data) data = await api('GET', '/api/artifact?id=' + encodeURIComponent(a.id));
+    if (trigger) trigger.classList.remove('saving');
+    await saveDownload({ text: data.text, name: a.name || data.name || 'artifact.txt' }, trigger);
+  } catch (e) {
+    if (trigger) trigger.classList.remove('saving');
+    toast((e && e.message) || 'Could not save this artifact.', true);
+  }
+}
+async function openArtifact(a, opener) {
+  if (!a || !a.id) return;
+  const overlay = $('#artifactOverlay');
+  artifactState.current = a;
+  artifactState.data = null;
+  artifactState.opener = opener || null;
+  const token = ++artifactState.token;
+  const kind = a.kind === 'html' || a.kind === 'image' ? a.kind : 'text';
+  $('#artifactHeadIco').innerHTML = artifactIcon(kind);
+  $('#artifactTitle').textContent = a.title || a.name || 'Artifact';
+  $('#artifactMeta').textContent = (a.name || '') + (a.size ? ' · ' + fmtBytes(a.size) : '');
+  const ext = $('#artifactExternal');
+  ext.hidden = true;
+  const body = $('#artifactBody');
+  body.innerHTML = '';
+  const loading = document.createElement('div');
+  loading.className = 'artifact-loading';
+  loading.textContent = 'Loading…';
+  body.appendChild(loading);
+  overlay.classList.add('show');
+  setTimeout(() => { if (token === artifactState.token) { try { $('#artifactClose').focus(); } catch (e) {} } }, 40);
+  try {
+    const j = await api('GET', '/api/artifact?id=' + encodeURIComponent(a.id));
+    if (token !== artifactState.token) return;
+    artifactState.data = j;
+    body.innerHTML = '';
+    if (j.previewUrl) {
+      const frame = document.createElement('iframe');
+      frame.className = 'artifact-frame';
+      frame.title = a.title || a.name || 'Artifact preview';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock');
+      frame.src = j.previewUrl;
+      body.appendChild(frame);
+      ext.hidden = false;
+      ext.onclick = () => { try { window.open(j.previewUrl, '_blank', 'noopener'); } catch (e) {} };
+    } else {
+      const pre = document.createElement('pre');
+      pre.className = 'artifact-code';
+      const code = document.createElement('code');
+      code.textContent = j.text || '';
+      pre.appendChild(code);
+      body.appendChild(pre);
+    }
+  } catch (e) {
+    if (token !== artifactState.token) return;
+    body.innerHTML = '';
+    const err = document.createElement('div');
+    err.className = 'artifact-error';
+    err.textContent = (e && e.message) || 'Could not load this artifact.';
+    body.appendChild(err);
+  }
+}
+function closeArtifact() {
+  const overlay = $('#artifactOverlay');
+  if (!overlay.classList.contains('show')) return;
+  artifactState.token++;
+  overlay.classList.remove('show');
+  $('#artifactBody').innerHTML = '';
+  const op = artifactState.opener;
+  artifactState.current = null;
+  artifactState.data = null;
+  artifactState.opener = null;
+  if (op && document.contains(op)) { try { op.focus(); } catch (e) {} }
+}
+$('#artifactClose').addEventListener('click', closeArtifact);
+$('#artifactOverlay').addEventListener('click', (ev) => { if (ev.target === $('#artifactOverlay')) closeArtifact(); });
+$('#artifactSave').addEventListener('click', () => { if (artifactState.current) saveArtifact(artifactState.current, $('#artifactSave')); });
+
 function buildMsgEl(m) {
   const wrap = document.createElement('div');
   wrap.className = 'msg ' + m.role;
@@ -4027,6 +4243,21 @@ function updateMsgEl(rec, m) {
     if (m.role === 'user' && atts.length && !text) rec.bubble.classList.add('only-atts');
     else rec.bubble.classList.remove('only-atts');
   }
+  const arts = m.role === 'assistant' && Array.isArray(m.artifacts) ? m.artifacts.filter((a) => a && a.id) : [];
+  const artsKey = arts.map((a) => [a.id, a.title || '', a.name || '', a.kind || ''].join(':')).join(',');
+  if (artsKey) {
+    if (!rec.artsEl || rec.artsKey !== artsKey) {
+      if (rec.artsEl) rec.artsEl.remove();
+      rec.artsEl = buildArtifactsEl(arts);
+      rec.artsKey = artsKey;
+      rec.wrap.insertBefore(rec.artsEl, rec.wrap._who ? rec.wrap._who.nextSibling : rec.wrap.firstChild);
+    }
+  } else if (rec.artsEl) {
+    rec.artsEl.remove();
+    rec.artsEl = null;
+    rec.artsKey = '';
+  }
+  if (rec.bubble) rec.bubble.hidden = m.role === 'assistant' && !streaming && !text && arts.length > 0;
   addDownloadBtn(rec, m);
   updateDownloadExtras(rec, m);
 }
@@ -6507,6 +6738,7 @@ document.addEventListener('keydown', (ev) => {
   trapModalTab(ev);
   if (ev.key === 'Escape') {
     if (colorStudio.open) return;
+    if ($('#artifactOverlay').classList.contains('show')) return closeArtifact();
     if ($('#lightbox').classList.contains('show')) return closeLightbox();
     if (chatMenuFor) return closeChatMenu();
     if (renameChatId) return closeRenameModal();
