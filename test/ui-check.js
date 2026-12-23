@@ -383,7 +383,7 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       cls: document.querySelector('#noticeRail').className,
       title: document.querySelector('#noticeTitle').textContent,
       body: document.querySelector('#noticeBody').textContent,
-      ico: !!document.querySelector('#noticeIco svg'),
+      ico: !!document.querySelector('#noticeIco .ic'),
     })`));
     console.log('notice rail:', JSON.stringify(noticeUi));
     if (noticeUi.hidden || !/switched/.test(noticeUi.cls) || !/Main is out of usage/.test(noticeUi.title) || !/Out until 9:30 PM/.test(noticeUi.body) || !noticeUi.ico) throw new Error('notice rail did not render: ' + JSON.stringify(noticeUi));

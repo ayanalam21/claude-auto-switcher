@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude Switcher</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="/ui-icons.css">
 <style>
 :root{
   --ov:20,20,20;
@@ -108,7 +109,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   animation:dotPulse 2s ease-in-out infinite;pointer-events:none;
 }
 .icon-btn:hover{background:rgba(var(--ov),.08);color:var(--ink)}
-.icon-btn svg{display:block}
+.icon-btn svg,.icon-btn .ic{display:block;width:16px;height:16px}
+.acc-pop-head .icon-btn .ic{width:13px;height:13px}
+.artifact-head .icon-btn .ic{width:15px;height:15px}
+.cs-head .icon-btn .ic{width:12px;height:12px}
 
 .newchat{
   margin:2px 8px 6px;width:calc(100% - 16px);flex:none;
@@ -119,7 +123,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .newchat:hover:not(:disabled){background:rgba(var(--ov),.125)}
 .newchat:disabled{opacity:.42}
-.newchat svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.newchat .ic{width:15px;height:15px;flex:none;color:var(--muted)}
 
 .side-nav{padding:2px 8px 4px;display:flex;flex-direction:column;gap:1px;flex:none}
 .nav-row{
@@ -129,7 +133,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   transition:background .12s,color .12s;
 }
 .nav-row:hover{background:rgba(var(--ov),.06);color:var(--ink)}
-.nav-row svg{width:16px;height:16px;flex:none;display:block}
+.nav-row svg,.nav-row .ic{width:16px;height:16px;flex:none;display:block}
 .nav-row .nav-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-row .nav-beta{
   font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:6px;flex:none;
@@ -153,7 +157,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 .chats-search{position:relative;padding:1px 2px 5px}
 .chats-search .cs-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:13px;height:13px;color:var(--faint);pointer-events:none;margin-top:-2px}
-.chats-search .cs-ico svg{display:block;width:13px;height:13px}
+.chats-search .cs-ico .ic{display:block;width:13px;height:13px}
 .chats-search input{
   width:100%;background:var(--field);border:1px solid var(--line2);border-radius:9px;
   padding:7px 28px 7px 30px;font:inherit;font-size:12.5px;color:var(--ink);outline:none;
@@ -167,7 +171,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   background:transparent;color:var(--faint);
 }
 .cs-clear:hover{background:rgba(var(--ov),.08);color:var(--ink)}
-.cs-clear svg{width:11px;height:11px}
+.cs-clear .ic{width:11px;height:11px;display:block}
 
 .chats-head{display:flex;align-items:center;gap:4px;padding:9px 9px 3px 8px;flex:none}
 .chats-toggle{
@@ -176,15 +180,15 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   transition:color .12s,background .12s;
 }
 .chats-toggle:hover{color:var(--ink);background:rgba(var(--ov),.05)}
-.chats-toggle svg{width:11px;height:11px;transition:transform .15s;display:block}
-.chats-head.collapsed .chats-toggle svg{transform:rotate(-90deg)}
+.chats-toggle .ic{width:11px;height:11px;transition:transform .15s;display:block}
+.chats-head.collapsed .chats-toggle .ic{transform:rotate(90deg)}
 .chats-tools{margin-left:auto;display:flex;align-items:center;gap:1px}
 .mini-btn{
   width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:6px;
   background:transparent;color:var(--faint);transition:background .12s,color .12s;
 }
 .mini-btn:hover{background:rgba(var(--ov),.08);color:var(--ink)}
-.mini-btn svg{width:14px;height:14px;display:block}
+.mini-btn svg,.mini-btn .ic{width:14px;height:14px;display:block}
 
 .hist-wrap{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 #historyList{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px;display:flex;flex-direction:column;gap:1px}
@@ -198,7 +202,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hist-item:disabled{opacity:.5}
 .hist-item.active{background:rgba(var(--accent-rgb),.12);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent-border)}
 .hist-item .hi-ico{width:13px;height:13px;flex:none;display:grid;place-items:center;opacity:.5}
-.hist-item .hi-ico svg{width:13px;height:13px;display:block}
+.hist-item .hi-ico .ic{width:13px;height:13px;display:block}
 .hist-item .hi-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hist-row{display:flex;align-items:center;gap:2px;min-width:0;flex:none}
 .hist-row .hist-item{flex:1;min-width:0}
@@ -210,7 +214,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hist-row:hover .hist-more,.hist-more:focus-visible,.hist-more[aria-expanded="true"]{opacity:1}
 .hist-more:hover:not(:disabled){background:rgba(var(--ov),.08);color:var(--ink)}
 .hist-more:disabled{opacity:.25}
-.hist-more svg{width:15px;height:15px;display:block}
+.hist-more .ic{width:15px;height:15px;display:block}
 @media (hover:none){.hist-more{opacity:.65}}
 .hist-empty{padding:8px 10px 4px;color:var(--faint);font-size:12.5px;line-height:1.55}
 
@@ -229,14 +233,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .cm-item:hover{background:rgba(var(--ov),.075)}
 .cm-item:disabled{opacity:.45;pointer-events:none}
-.cm-item svg{width:14px;height:14px;flex:none;opacity:.75}
+.cm-item .ic{width:14px;height:14px;flex:none;opacity:.75}
 .cm-item.danger{color:var(--red-text)}
 .cm-item.danger:hover{background:rgba(255,80,80,.13)}
 .view-all{
   align-self:flex-start;flex:none;margin:0 10px 8px;padding:4px 8px;border:0;border-radius:7px;
+  display:inline-flex;align-items:center;gap:5px;
   background:transparent;color:var(--faint);font-size:12.5px;font-weight:500;
   transition:color .12s,background .12s;
 }
+.view-all .ic{width:13px;height:13px;display:block;opacity:.8}
 .view-all:hover{color:var(--ink);background:rgba(var(--ov),.06)}
 
 .side-foot{
@@ -267,6 +273,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .chip-dot.login,.chip-dot.idle{background:var(--muted)}
 .chip-name{flex:1;min-width:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip-caret{flex:none;display:grid;place-items:center;color:var(--faint)}
+.chip-caret .ic{width:14px;height:14px;display:block;transform:rotate(180deg)}
 
 /* ============================== account popover ============================== */
 .acc-pop{
@@ -289,9 +296,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .acc-pop-foot .meta{font-size:11px;color:var(--faint);flex:none}
 .link-btn{
+  display:inline-flex;align-items:center;gap:4px;
   border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;
   padding:3px 5px;border-radius:6px;transition:color .12s,background .12s;
 }
+.link-btn .ic{width:13px;height:13px;display:block}
 .link-btn:hover{color:var(--ink);background:rgba(var(--ov),.07)}
 
 .acc{display:flex;flex-direction:column;gap:3px;padding:5px 5px 6px;border-radius:10px;transition:background .12s}
@@ -319,6 +328,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   transition:background .12s,border-color .12s;white-space:nowrap;
 }
 .chip:hover{background:var(--field-hover);border-color:var(--accent-border)}
+.chip .ic{width:11px;height:11px;display:block}
 .chip.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .chip.primary:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
 .ibtn{
@@ -327,7 +337,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .ibtn:hover{background:rgba(var(--ov),.1);color:var(--ink)}
 .ibtn.danger:hover{background:var(--red-soft);color:var(--red-text)}
-.ibtn svg{width:13px;height:13px;display:block}
+.ibtn .ic{width:13px;height:13px;display:block}
 .hover-only{opacity:0;pointer-events:none;transition:opacity .12s}
 .acc:hover .hover-only,.acc:focus-within .hover-only{opacity:1;pointer-events:auto}
 @media (hover:none),(pointer:coarse){.hover-only{opacity:1;pointer-events:auto}}
@@ -445,7 +455,7 @@ html.theme-glass .banner.busy b{color:#fde4d8}
   transition:background .12s,color .12s,border-color .12s;
 }
 .sugg:hover{background:rgba(var(--ov),.085);color:var(--ink);border-color:rgba(var(--ov),.16)}
-.sugg svg{width:14px;height:14px;flex:none;display:block;opacity:.85}
+.sugg .ic{width:14px;height:14px;flex:none;display:block;opacity:.85}
 
 /* ============================== messages ============================== */
 .messages{display:flex;flex-direction:column;flex:1 0 auto;padding:22px 0 26px;min-height:0;width:100%}
@@ -537,7 +547,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   font-size:11.5px;font-weight:500;transition:background .12s,color .12s;
 }
 .reply-dl:hover{background:rgba(var(--ov),.07);color:var(--ink)}
-.reply-dl svg{width:12px;height:12px;display:block}
+.reply-dl .ic{width:12px;height:12px;display:block}
 .md a:focus-visible,.att-file:focus-visible,.att-img:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 
 /* attachments in messages */
@@ -560,7 +570,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   transition:background .12s,border-color .12s;
 }
 .att-file:hover{background:rgba(var(--ov),.09);border-color:var(--line2)}
-.att-file svg{width:17px;height:17px;flex:none;color:var(--accent)}
+.att-file svg,.att-file .ic{width:17px;height:17px;flex:none;color:var(--accent);display:block}
 .att-file .fmeta{min-width:0;display:flex;flex-direction:column}
 .att-file .fname{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .att-file .fsize{font-size:10.5px;color:var(--muted);line-height:1.35}
@@ -582,7 +592,7 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;
   color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);
 }
-.artifact-ico svg{width:18px;height:18px;display:block}
+.artifact-ico svg,.artifact-ico .ic{width:18px;height:18px;display:block}
 .artifact-info{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
 .artifact-name{font-size:13.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
 .artifact-meta{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
@@ -611,11 +621,11 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;
   color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);
 }
-.artifact-head-ico svg{width:16px;height:16px;display:block}
+.artifact-head-ico svg,.artifact-head-ico .ic{width:16px;height:16px;display:block}
 .artifact-head-txt{display:flex;flex-direction:column;min-width:0;flex:1}
 .artifact-head-txt strong{font-size:14px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
 .artifact-head-txt span{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-.artifact-head .icon-btn.saving svg{animation:spin .65s linear infinite}
+.artifact-head .icon-btn.saving .ic{animation:spin .65s linear infinite}
 .artifact-head .icon-btn.done{color:#0e8a62}
 .artifact-head .icon-btn.dl-fail{color:var(--red-text)}
 .artifact-body{flex:1;min-height:0;background:var(--sheet);position:relative;overflow:hidden}
@@ -680,10 +690,10 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 }
 .cmp-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
 .cmp-btn:active{transform:scale(.92)}
-.cmp-btn svg{width:13px;height:13px;display:block}
+.cmp-btn svg,.cmp-btn .ic{width:13px;height:13px;display:block}
 .cmp-btn.sub{width:26px;height:26px;background:rgba(255,255,255,.07);color:#dbe4f5;box-shadow:none;border:1px solid rgba(255,255,255,.1)}
 .cmp-btn.sub:hover{background:rgba(255,255,255,.14);filter:none}
-.cmp-btn.sub svg{width:12px;height:12px}
+.cmp-btn.sub svg,.cmp-btn.sub .ic{width:12px;height:12px}
 .cmp-time{
   font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:#c9d4ea;
   white-space:nowrap;font-variant-numeric:tabular-nums;
@@ -754,7 +764,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 }
 .attach:hover:not(:disabled){background:var(--field-hover);color:var(--ink)}
 .attach:disabled{opacity:.35}
-.attach svg{width:17px;height:17px;display:block}
+.attach .ic{width:17px;height:17px;display:block}
 .model-control{position:relative}
 .model-btn{
   display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;
@@ -766,10 +776,10 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 .model-btn[aria-expanded="true"]{box-shadow:0 0 0 3px var(--accent-soft)}
 .mb-spark{display:grid;place-items:center;color:var(--accent);opacity:.95;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
 .model-btn:hover .mb-spark,.model-btn[aria-expanded="true"] .mb-spark{transform:rotate(90deg) scale(1.08)}
-.mb-spark svg{width:13px;height:13px;display:block}
+.mb-spark .ic{width:13px;height:13px;display:block}
 .mb-label{max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .mb-chev{display:grid;place-items:center;color:var(--faint);transition:transform .2s cubic-bezier(.3,1.2,.4,1),color .14s}
-.mb-chev svg{width:11px;height:11px;display:block}
+.mb-chev .ic{width:11px;height:11px;display:block;transform:rotate(180deg)}
 .model-btn[aria-expanded="true"] .mb-chev{transform:rotate(180deg);color:var(--accent)}
 .model-menu{
   position:absolute;bottom:calc(100% + 12px);right:0;width:282px;z-index:95;
@@ -787,7 +797,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   background:var(--accent-soft);border:1px solid var(--accent-border);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 14px -8px rgba(var(--accent-rgb),.8);
 }
-.mm-orb svg{width:16px;height:16px;display:block}
+.mm-orb .ic{width:16px;height:16px;display:block}
 .mm-head-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .mm-head-txt strong{font-size:12.5px;font-weight:650;letter-spacing:.005em;color:var(--ink);line-height:1.3}
 .mm-head-txt span{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
@@ -796,7 +806,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   display:grid;place-items:center;transition:background .12s,color .12s,transform .2s cubic-bezier(.3,1.3,.5,1);
 }
 .mm-close:hover{background:var(--field-hover);color:var(--ink);transform:rotate(90deg)}
-.mm-close svg{width:12px;height:12px;display:block}
+.mm-close .ic{width:12px;height:12px;display:block}
 .mm-field{padding:11px 13px 0}
 .mm-label{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0 0 6px 2px}
 .cselect{position:relative}
@@ -815,12 +825,12 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 }
 .cs-trigger:hover .cs-ico{transform:scale(1.06)}
 .cs-trigger[aria-expanded="true"] .cs-ico{border-color:var(--accent-border);background:rgba(var(--accent-rgb),.12)}
-.cs-ico svg{width:14px;height:14px;display:block}
+.cs-ico .ic{width:14px;height:14px;display:block}
 .cs-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .cs-value{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cs-sub{font-size:10.5px;color:var(--faint);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cs-caret{width:20px;height:20px;flex:none;display:grid;place-items:center;color:var(--faint);transition:transform .2s cubic-bezier(.3,1.2,.4,1),color .14s}
-.cs-caret svg{width:11px;height:11px;display:block}
+.cs-caret .ic{width:11px;height:11px;display:block;transform:rotate(180deg)}
 .cs-trigger[aria-expanded="true"] .cs-caret{transform:rotate(180deg);color:var(--accent)}
 .cs-list{
   margin-top:6px;padding:5px;border-radius:12px;border:1px solid var(--line);
@@ -840,13 +850,13 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   background:rgba(var(--ov),.05);border:1px solid var(--line);
 }
 .cs-opt.selected .cs-opt-ico{color:var(--accent);border-color:var(--accent-border);background:rgba(var(--accent-rgb),.12)}
-.cs-opt-ico svg{width:13px;height:13px;display:block}
+.cs-opt-ico svg,.cs-opt-ico .ic{width:13px;height:13px;display:block}
 .cs-opt-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:0}
 .cs-opt-name{font-size:12px;font-weight:600;line-height:1.3}
 .cs-opt-sub{font-size:10px;color:var(--faint);line-height:1.3}
 .cs-check{width:15px;height:15px;flex:none;color:var(--accent);opacity:0;transform:scale(.6);transition:opacity .14s,transform .14s cubic-bezier(.3,1.4,.5,1)}
 .cs-opt.selected .cs-check{opacity:1;transform:scale(1)}
-.cs-check svg{width:15px;height:15px;display:block}
+.cs-check .ic{width:15px;height:15px;display:block}
 .cs-bars{display:flex;align-items:flex-end;gap:2px;height:12px}
 .cs-bars i{width:2px;border-radius:2px;background:currentColor;opacity:.28}
 .cs-bars i:nth-child(1){height:3px}.cs-bars i:nth-child(2){height:5px}.cs-bars i:nth-child(3){height:7px}.cs-bars i:nth-child(4){height:9.5px}.cs-bars i:nth-child(5){height:12px}
@@ -860,7 +870,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   display:flex;gap:7px;align-items:flex-start;margin:11px 13px 13px;padding:8px 9px;border-radius:10px;
   background:rgba(var(--ov),.04);border:1px solid var(--line);font-size:10.5px;line-height:1.45;color:var(--faint);
 }
-.mm-note svg{width:13px;height:13px;flex:none;margin-top:.5px;color:var(--muted)}
+.mm-note .ic{width:13px;height:13px;flex:none;margin-top:.5px;color:var(--muted);display:block}
 @keyframes csDrop{from{opacity:0;transform:translateY(-4px) scale(.99)}to{opacity:1;transform:none}}
 .send{
   width:32px;height:32px;flex:none;border-radius:50%;border:0;
@@ -870,7 +880,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 .send:hover:not(:disabled){background:var(--accent-strong)}
 .send:active:not(:disabled){transform:scale(.94)}
 .send:disabled{background:rgba(var(--ov),.10);color:var(--faint)}
-.send svg{width:16px;height:16px;display:block}
+.send svg,.send .ic{width:16px;height:16px;display:block}
 .send.stop{background:#4c4b47;color:#f3f1ea}
 .send.stop:hover:not(:disabled){background:#5b5a56;color:#fff}
 .send.stop svg{width:13px;height:13px}
@@ -886,7 +896,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   background:rgba(var(--ov),.06);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);
 }
 .ptile img{width:100%;height:100%;object-fit:cover;display:block}
-.ptile svg{width:17px;height:17px}
+.ptile svg,.ptile .ic{width:17px;height:17px;display:block}
 .pinfo{min-width:0;flex:1}
 .pname{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;color:var(--ink)}
 .psub{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
@@ -898,7 +908,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   color:var(--faint);display:grid;place-items:center;
 }
 .premove:hover{background:var(--red-soft);color:var(--red-text)}
-.premove svg{width:12px;height:12px}
+.premove .ic{width:12px;height:12px;display:block}
 .comp-foot{
   max-width:720px;margin:8px auto 0;padding:0 10px;display:flex;align-items:center;
   justify-content:space-between;gap:14px;font-size:11.5px;color:var(--faint);line-height:1.45;
@@ -916,7 +926,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   padding:30px 44px;border-radius:16px;border:2px dashed var(--accent-border);
   background:var(--paper-solid);text-align:center;color:var(--ink);
 }
-.drop-box svg{width:32px;height:32px;color:var(--accent);margin-bottom:8px}
+.drop-box .ic{width:32px;height:32px;color:var(--accent);margin-bottom:8px;display:block}
 .drop-box b{display:block;font-size:15px;font-weight:600}
 .drop-box span{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
 .lightbox{
@@ -937,7 +947,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   display:grid;place-items:center;
 }
 .lightbox-close:hover{background:#3d3d3a;color:#f6f5f2}
-.lightbox-close svg{width:16px;height:16px}
+.lightbox-close .ic{width:16px;height:16px;display:block}
 
 /* ============================== buttons / forms ============================== */
 .btn{
@@ -958,6 +968,8 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 .btn.danger:hover:not(:disabled){background:var(--red);border-color:var(--red);filter:brightness(1.08)}
 .btn:disabled{opacity:.5;transform:none}
 .btn.on{border-color:var(--accent-border);box-shadow:0 0 0 2px var(--accent-soft)}
+.btn .ic{width:14px;height:14px;display:block}
+.btn.small .ic{width:12px;height:12px}
 
 /* ============================== activity drawer ============================== */
 .drawer-back{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s;z-index:35}
@@ -1028,6 +1040,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 .type-opt input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
 .type-opt .g{font-weight:800;color:#8fb7e6}
 .type-opt .c{color:var(--accent);font-weight:800}
+.type-opt b .ic{width:11px;height:11px;display:block}
 .modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
 .modal-actions #mClearProfile{margin-right:auto;color:var(--red-text)}
 .modal-actions #mClearProfile:hover:not(:disabled){background:rgba(230,144,132,.12)}
@@ -1216,13 +1229,13 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
   font-size:11.5px;font-weight:600;transition:background .14s,color .14s,border-color .14s,transform .14s;
 }
 .dl-chip:hover{background:var(--accent-soft);border-color:var(--accent-border);color:var(--ink);transform:translateY(-1px)}
-.dl-chip svg{width:12px;height:12px;flex:none;color:var(--accent)}
+.dl-chip .ic{width:12px;height:12px;flex:none;color:var(--accent);display:block}
 .dl-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* download feedback: icon spins while saving, flips to a green tick when done */
 .dl-chip.saving,.att-dl.saving,.reply-dl.saving{pointer-events:none;opacity:.86}
-.dl-chip.saving svg,.att-dl.saving svg,.reply-dl.saving svg,.att-file.saving svg{animation:spin .65s linear infinite}
+.dl-chip.saving .ic,.att-dl.saving .ic,.reply-dl.saving .ic,.att-file.saving .ic{animation:spin .65s linear infinite}
 .dl-chip.done,.att-dl.done,.reply-dl.done,.att-file.done{border-color:rgba(52,211,153,.75) !important;color:var(--ink);animation:dlPop .48s cubic-bezier(.2,1.5,.35,1)}
-.dl-chip.done svg,.att-dl.done svg,.reply-dl.done svg,.att-file.done svg{color:#34d399;animation:none}
+.dl-chip.done .ic,.att-dl.done .ic,.reply-dl.done .ic,.att-file.done .ic{color:#34d399;animation:none}
 .dl-chip.dl-fail,.att-dl.dl-fail,.reply-dl.dl-fail,.att-file.dl-fail{border-color:rgba(230,144,132,.8) !important;animation:dlShake .34s ease}
 @keyframes dlPop{0%{transform:scale(.92)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
 @keyframes dlShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
@@ -1236,7 +1249,7 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 }
 .att-dl:hover{background:rgba(10,14,24,.9);border-color:var(--accent);color:#fff;transform:translateY(-1px)}
 .att-dl:active{transform:scale(.94)}
-.att-dl svg{width:11px;height:11px;display:block}
+.att-dl .ic{width:11px;height:11px;display:block}
 .atts > .att-dl{position:static;align-self:center;color:var(--muted);background:transparent;box-shadow:none;border-color:var(--line2)}
 .atts > .att-dl:hover{color:var(--ink);background:var(--field-hover);border-color:var(--accent-border)}
 
@@ -1280,9 +1293,9 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
 .nav-row{transition:background .14s,color .14s,transform .16s cubic-bezier(.2,.7,.2,1)}
 .nav-row:hover{transform:translateX(2px)}
 .nav-row:active{transform:translateX(2px) scale(.985)}
-.nav-row svg{transition:transform .2s cubic-bezier(.2,.7,.2,1)}
-.nav-row:hover svg{transform:scale(1.12) rotate(-4deg)}
-.switch-row:hover svg{transform:none}
+.nav-row svg,.nav-row .ic{transition:transform .2s cubic-bezier(.2,.7,.2,1)}
+.nav-row:hover svg,.nav-row:hover .ic{transform:scale(1.12) rotate(-4deg)}
+.switch-row:hover svg,.switch-row:hover .ic{transform:none}
 .icon-btn,.mini-btn,.ibtn,.attach{transition:background .12s,color .12s,opacity .12s,transform .16s cubic-bezier(.2,.7,.2,1)}
 .icon-btn:hover,.mini-btn:hover,.ibtn:hover,.attach:hover:not(:disabled){transform:scale(1.08)}
 .icon-btn:active,.mini-btn:active,.ibtn:active,.attach:active{transform:scale(.94)}
@@ -1294,8 +1307,8 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
 }
 .newchat:hover:not(:disabled){transform:translateX(1px)}
 .newchat:hover:not(:disabled)::after{transform:translateX(360%) skewX(-18deg)}
-.newchat svg{transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
-.newchat:hover:not(:disabled) svg{transform:rotate(90deg)}
+.newchat .ic{transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+.newchat:hover:not(:disabled) .ic{transform:rotate(90deg)}
 .track::after{transition:transform .24s cubic-bezier(.3,1.5,.45,1),background .16s}
 .switch-row input:checked + .track{animation:trackPop .3s cubic-bezier(.3,1.4,.5,1)}
 
@@ -1352,8 +1365,8 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
 .sugg{transition:background .14s,color .14s,border-color .14s,transform .18s cubic-bezier(.2,.7,.2,1),box-shadow .18s}
 .sugg:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.22)}
 .sugg:active{transform:scale(.97)}
-.sugg svg{transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
-.sugg:hover svg{transform:scale(1.12) rotate(-6deg)}
+.sugg .ic{transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.sugg:hover .ic{transform:scale(1.12) rotate(-6deg)}
 .plan-pill{transition:background .12s,color .12s,transform .16s}
 .plan-pill:hover{transform:translateY(-1px)}
 .plan-pill:active{transform:scale(.98)}
@@ -1458,7 +1471,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
   background:var(--paper-solid);border:1px solid var(--accent-border);
   box-shadow:0 8px 20px -10px rgba(var(--accent-rgb),.65), inset 0 1px 0 rgba(255,255,255,.4);
 }
-.set-badge svg{width:20px;height:20px;display:block}
+.set-badge .ic{width:20px;height:20px;display:block}
 .set-head-txt{flex:1;min-width:0}
 .set-head h3{margin:1px 0 3px;font-size:19px;letter-spacing:-.015em}
 .set-head .sub{margin:0;font-size:12.5px;line-height:1.5;max-width:440px}
@@ -1466,7 +1479,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
   width:30px;height:30px;flex:none;border-radius:9px;border:1px solid var(--line);background:var(--field);
   display:grid;place-items:center;color:var(--muted);transition:background .14s,color .14s,transform .16s,border-color .14s;
 }
-.set-close svg{width:14px;height:14px;display:block}
+.set-close .ic{width:14px;height:14px;display:block}
 .set-close:hover{background:rgba(var(--ov),.08);color:var(--ink);border-color:var(--line2);transform:rotate(90deg)}
 .settings-modal .section-title{
   display:flex;align-items:center;gap:8px;margin:15px 22px 8px;padding-top:12px;
@@ -1477,7 +1490,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
   width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;
   background:var(--accent-soft);color:var(--accent);
 }
-.st-ico svg{width:13px;height:13px;display:block}
+.st-ico .ic{width:13px;height:13px;display:block}
 .settings-modal .swatches{gap:7px;margin-bottom:12px}
 .settings-modal .swatch{
   position:relative;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;
@@ -1573,7 +1586,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
   transition:border-color .14s,box-shadow .14s,background .14s;
 }
 .folder-box:focus-within{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft);background:var(--paper-solid)}
-.folder-ico{width:15px;height:15px;flex:none;color:var(--accent);opacity:.9}
+.folder-ico.ic{width:15px;height:15px;flex:none;color:var(--accent);opacity:.9;display:block}
 .folder-row .folder-box input{
   flex:1;min-width:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;
   font-family:var(--mono);font-size:11.5px;color:var(--ink);outline:0;box-shadow:none;
@@ -1715,7 +1728,7 @@ html.theme-glass .top-load{
   width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;
   background:var(--accent);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(var(--accent-rgb),.8);
 }
-.notice-ico svg{width:14px;height:14px;display:block}
+.notice-ico .ic{width:14px;height:14px;display:block}
 .notice-txt{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px}
 .notice-txt b{font-weight:650;color:var(--ink)}
 .notice-txt span{color:var(--muted);font-size:12px;opacity:.95}
@@ -1723,6 +1736,7 @@ html.theme-glass .top-load{
   width:24px;height:24px;flex:none;display:grid;place-items:center;border:0;border-radius:7px;
   background:transparent;color:var(--faint);font-size:15px;line-height:1;
 }
+.notice-x .ic{width:12px;height:12px;display:block}
 .notice-x:hover{background:rgba(var(--ov),.08);color:var(--ink)}
 .notice-rail.limit,.notice-rail.exhausted{
   border-color:rgba(223,177,115,.38);background:rgba(223,177,115,.11);
@@ -1741,7 +1755,7 @@ html.theme-glass .top-load{
   color:var(--red);background:rgba(230,144,132,.13);border:1px solid rgba(230,144,132,.32);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
 }
-.confirm-ico svg{width:19px;height:19px;display:block}
+.confirm-ico svg,.confirm-ico .ic{width:19px;height:19px;display:block}
 .confirm-modal.safe .confirm-ico{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-border)}
 .confirm-modal .sub{margin-bottom:6px}
 .confirm-modal .modal-actions{margin-top:18px}
@@ -1932,7 +1946,7 @@ html.theme-glass .top-load{
   box-shadow:0 6px 14px -10px rgba(var(--accent-rgb),.7), inset 0 1px 0 rgba(255,255,255,.35);
 }
 .conn-ico.cmd{font-family:var(--mono);font-size:14px}
-.conn-ico svg{width:17px;height:17px;display:block}
+.conn-ico svg,.conn-ico .ic{width:17px;height:17px;display:block}
 .conn-main{flex:1;min-width:0}
 .conn-top{display:flex;align-items:center;gap:8px;min-height:22px}
 .conn-name{font-size:13.5px;font-weight:650;color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1988,7 +2002,7 @@ html.theme-glass .top-load{
 .cbtn:hover:not(:disabled){background:var(--field-hover);color:var(--ink);transform:translateY(-1px)}
 .cbtn:active:not(:disabled){transform:scale(.97)}
 .cbtn:disabled{opacity:.5;cursor:default}
-.cbtn svg{width:12px;height:12px;display:block}
+.cbtn svg,.cbtn .ic{width:12px;height:12px;display:block}
 .cbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .cbtn.primary:hover:not(:disabled){background:var(--accent);color:var(--on-accent);filter:brightness(1.06)}
 .cbtn.danger{color:var(--red-text)}
@@ -2120,10 +2134,10 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <span class="brand-mark" id="brandMark" title="Claude Switcher" aria-hidden="true"></span>
       <span class="brand-name">Claude</span>
       <button class="icon-btn" id="accPickerBtn" type="button" title="Choose account" aria-label="Choose account" aria-haspopup="true">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="ic ic-choose-account" aria-hidden="true"></span>
       </button>
       <button class="icon-btn" id="settingsBtn" type="button" title="Appearance &amp; settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03Z"/></svg>
+        <span class="ic ic-settings" aria-hidden="true"></span>
         <span class="upd-dot" id="updateDot" hidden></span>
       </button>
     </div>
@@ -2132,60 +2146,60 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <div class="acc-pop-head">
         <span>Choose account</span>
         <button class="icon-btn" id="accPopClose" type="button" title="Close" aria-label="Close account picker">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          <span class="ic ic-close" aria-hidden="true"></span>
         </button>
       </div>
       <div class="acc-list" id="accList"></div>
       <div class="acc-pop-foot">
-        <button class="link-btn" id="addBtn" type="button">+ Add account</button>
+        <button class="link-btn" id="addBtn" type="button"><span class="ic ic-add-account" aria-hidden="true"></span>Add account</button>
         <span class="meta" id="accPopMeta"></span>
       </div>
     </div>
 
     <button class="newchat" id="newChatBtn" type="button" title="Start a fresh conversation (Ctrl+Shift+O)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="ic ic-new-chat" aria-hidden="true"></span>
       <span>New chat</span>
     </button>
 
     <nav class="side-nav" aria-label="App">
       <button class="nav-row" id="searchBtn" type="button" title="Search previous chats" aria-expanded="false" aria-controls="chatsSearch">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="ic ic-search-chats" aria-hidden="true"></span>
         <span class="nav-label">Search</span>
       </button>
       <div class="chats-search" id="chatsSearch" hidden>
-        <span class="cs-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+        <span class="cs-ico" aria-hidden="true"><span class="ic ic-search-chats" aria-hidden="true"></span></span>
         <input type="text" id="historySearch" placeholder="Search previous chats…" autocomplete="off" spellcheck="false" aria-label="Search previous chats">
         <button class="cs-clear" id="historySearchClear" type="button" title="Clear search" aria-label="Clear search" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          <span class="ic ic-clear-search" aria-hidden="true"></span>
         </button>
       </div>
       <button class="nav-row" id="navAccounts" type="button" title="Choose account" aria-haspopup="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="ic ic-account" aria-hidden="true"></span>
         <span class="nav-label">Accounts</span>
         <span class="nav-beta" id="navAccCount"></span>
       </button>
       <label class="nav-row switch-row" title="Automatically move to the next account when the active one runs out of usage">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>
+        <span class="ic ic-auto-switch" aria-hidden="true"></span>
         <span class="nav-label">Auto-switch</span>
         <span class="nav-state" id="autoState">On</span>
         <input type="checkbox" id="autoToggle">
         <span class="track"></span>
       </label>
       <button class="nav-row" id="navConnectors" type="button" title="Connectors &amp; plugins" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/></svg>
+        <span class="ic ic-connectors" aria-hidden="true"></span>
         <span class="nav-label">Connectors</span>
         <span class="nav-beta" id="navConnCount" hidden></span>
       </button>
       <button class="nav-row" id="navLog" type="button" title="Activity log">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+        <span class="ic ic-activity-log" aria-hidden="true"></span>
         <span class="nav-label">Activity</span>
       </button>
       <button class="nav-row" id="navLocal" type="button" title="Open the localhost web UI in your browser">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span class="ic ic-open-web-ui" aria-hidden="true"></span>
         <span class="nav-label">Localhost</span>
       </button>
       <button class="nav-row" id="navTerminal" type="button" title="Open the Claude Code-style terminal UI (cas)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+        <span class="ic ic-open-terminal-ui" aria-hidden="true"></span>
         <span class="nav-label">Terminal</span>
       </button>
     </nav>
@@ -2193,11 +2207,11 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="chats-head" id="chatsHead">
       <button class="chats-toggle" id="chatsToggle" type="button" aria-expanded="true" aria-controls="historyWrap" title="Collapse previous chats">
         <span>Chats and tasks</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        <span class="ic ic-collapse-chats" aria-hidden="true"></span>
       </button>
       <div class="chats-tools">
         <button class="mini-btn" id="sortBtn" type="button" title="Newest first — click to flip" aria-label="Toggle chat sort order" aria-controls="historyList">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 7h14M5 12h9M5 17h5"/></svg>
+          <span class="ic ic-sort-chats" aria-hidden="true"></span>
         </button>
       </div>
     </div>
@@ -2209,7 +2223,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="side-foot">
       <div id="activeChip" role="button" tabindex="0" title="Choose account" aria-haspopup="true"></div>
       <button class="icon-btn" id="logBtn" type="button" title="Activity log" aria-label="Activity log">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+        <span class="ic ic-activity-log" aria-hidden="true"></span>
       </button>
     </div>
   </aside>
@@ -2225,7 +2239,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       </div>
       <div class="top-right">
         <button class="icon-btn" id="logBtn2" type="button" title="Activity log" aria-label="Activity log">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+          <span class="ic ic-activity-log" aria-hidden="true"></span>
         </button>
       </div>
     </header>
@@ -2235,7 +2249,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="notice-rail" id="noticeRail" role="status" aria-live="polite" hidden>
       <span class="notice-ico" id="noticeIco" aria-hidden="true"></span>
       <div class="notice-txt"><b id="noticeTitle"></b><span id="noticeBody"></span></div>
-      <button class="notice-x" id="noticeClose" type="button" title="Dismiss notification" aria-label="Dismiss notification"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <button class="notice-x" id="noticeClose" type="button" title="Dismiss notification" aria-label="Dismiss notification"><span class="ic ic-dismiss-notification" aria-hidden="true"></span></button>
     </div>
 
     <section class="stage empty" id="stage">
@@ -2259,45 +2273,45 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
           <div class="pending" id="pending" hidden></div>
           <textarea id="input" rows="1" placeholder="How can I help you today?" spellcheck="false" autocomplete="off" aria-label="Message Claude"></textarea>
           <div class="compose-tools">
-            <button class="attach" id="attachBtn" type="button" title="Attach photos, videos or files" aria-label="Attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="attach" id="attachBtn" type="button" title="Attach photos, videos or files" aria-label="Attach files"><span class="ic ic-attach-files" aria-hidden="true"></span></button>
             <span class="tool-spacer"></span>
             <div class="model-control">
               <button type="button" id="modelBtn" class="model-btn" aria-expanded="false" aria-haspopup="dialog" title="Claude model and effort">
-                <span class="mb-spark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span>
+                <span class="mb-spark" aria-hidden="true"><span class="ic ic-prompt-starters" aria-hidden="true"></span></span>
                 <span class="mb-label" id="modelBtnLabel">Claude · Default</span>
-                <span class="mb-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                <span class="mb-chev" aria-hidden="true"><span class="ic ic-collapse-chats" aria-hidden="true"></span></span>
               </button>
               <div id="modelMenu" class="model-menu" hidden role="dialog" aria-label="Claude settings">
                 <div class="mm-head">
-                  <span class="mm-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/><path d="M18.6 13.4c.2 2.4 1.57 3.77 3.97 3.97-2.4.2-3.77 1.57-3.97 3.97-.2-2.4-1.57-3.77-3.97-3.97 2.4-.2 3.77-1.57 3.97-3.97Z" opacity=".55"/></svg></span>
+                  <span class="mm-orb" aria-hidden="true"><span class="ic ic-prompt-starters" aria-hidden="true"></span></span>
                   <div class="mm-head-txt"><strong>Claude settings</strong><span>Model and effort for new replies</span></div>
-                  <button class="mm-close" id="modelClose" type="button" aria-label="Close Claude settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                  <button class="mm-close" id="modelClose" type="button" aria-label="Close Claude settings"><span class="ic ic-close" aria-hidden="true"></span></button>
                 </div>
                 <div class="mm-field">
                   <span class="mm-label" id="modelLabel">Model</span>
                   <div class="cselect" id="modelSelect" data-value="default">
                    <button class="cs-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="modelLabel">
-                     <span class="cs-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span>
+                     <span class="cs-ico" aria-hidden="true"><span class="ic ic-prompt-starters" aria-hidden="true"></span></span>
                      <span class="cs-copy"><span class="cs-value">Claude default</span><span class="cs-sub">Let Claude choose</span></span>
-                     <span class="cs-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                     <span class="cs-caret" aria-hidden="true"><span class="ic ic-collapse-chats" aria-hidden="true"></span></span>
                     </button>
                     <div class="cs-list" role="listbox" aria-labelledby="modelLabel" hidden>
-                      <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4c.38 4.55 2.98 7.15 7.53 7.53-4.55.38-7.15 2.98-7.53 7.53-.38-4.55-2.98-7.15-7.53-7.53C9.02 9.55 11.62 6.95 12 2.4Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5.6" data-sub="Most efficient for simpler tasks" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5.6</span><span class="cs-opt-sub">Most efficient for simpler tasks</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Fable 5.2" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5.2</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 5.6" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5.6</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Haiku 5.5" data-sub="Fast and light" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 3.8c-8 .4-13.6 2.8-15.7 8.2-1.3 3.4 1 6.6 4.5 5.7 5.1-1.3 8.6-7.4 11.2-13.9Z"/><path d="M4.2 20.4c2.6-5.6 6.2-9.1 10.4-11.3"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Haiku 5.5</span><span class="cs-opt-sub">Fast and light</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Fable 5.1" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5.1</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Fable 5" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 5.5" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5.5</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 5" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.8" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.8</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.7" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.7</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.6" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.6</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.3" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.3</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Opus 3" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 3</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5.5" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5.5</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><span class="ic ic-prompt-starters" aria-hidden="true"></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5.6" data-sub="Most efficient for simpler tasks" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5.6</span><span class="cs-opt-sub">Most efficient for simpler tasks</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable 5.2" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5.2</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 5.6" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5.6</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Haiku 5.5" data-sub="Fast and light" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 3.8c-8 .4-13.6 2.8-15.7 8.2-1.3 3.4 1 6.6 4.5 5.7 5.1-1.3 8.6-7.4 11.2-13.9Z"/><path d="M4.2 20.4c2.6-5.6 6.2-9.1 10.4-11.3"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Haiku 5.5</span><span class="cs-opt-sub">Fast and light</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable 5.1" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5.1</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Fable 5" data-sub="Pro, Max, or Ultra" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6 14.4 8l5.9.6-4.4 4 1.3 5.8L12 15.5 6.8 18.4l1.3-5.8-4.4-4L9.6 8 12 2.6Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Fable 5</span><span class="cs-opt-sub">Pro, Max, or Ultra</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 5.5" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5.5</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 5" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 5</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.8" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.8</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.7" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.7</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.6" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.6</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 4.3" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 4.3</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Opus 3" data-sub="Pro" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 20 9l-8 12.2L4 9l8-6.2Z"/><path d="M4 9h16M12 2.8 8.5 9l3.5 12.2L15.5 9 12 2.8Z" opacity=".55"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Opus 3</span><span class="cs-opt-sub">Pro</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5.5" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5.5</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Sonnet 5" data-sub="Fast and precise" aria-selected="false"><span class="cs-opt-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 4.8 13.3h5.6L9.9 22l8.9-11.9h-5.9L13.2 2Z"/></svg></span><span class="cs-opt-copy"><span class="cs-opt-name">Sonnet 5</span><span class="cs-opt-sub">Fast and precise</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
                     </div>
                   </div>
                 </div>
@@ -2307,19 +2321,19 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
                    <button class="cs-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="effortLabel">
                      <span class="cs-ico" aria-hidden="true"><span class="cs-bars"><i></i><i></i><i></i><i></i><i></i></span></span>
                      <span class="cs-copy"><span class="cs-value">Claude default</span><span class="cs-sub">Let Claude choose</span></span>
-                     <span class="cs-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                     <span class="cs-caret" aria-hidden="true"><span class="ic ic-collapse-chats" aria-hidden="true"></span></span>
                     </button>
                     <div class="cs-list" role="listbox" aria-labelledby="effortLabel" hidden>
-                      <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><span class="cs-bars"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Low" data-sub="Quick answers" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l1"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Low</span><span class="cs-opt-sub">Quick answers</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Medium" data-sub="Balanced thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l2"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Medium</span><span class="cs-opt-sub">Balanced thinking</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="High" data-sub="Deeper work" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l3"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">High</span><span class="cs-opt-sub">Deeper work</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Extra" data-sub="Extra reasoning" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l4"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Extra <span class="cs-opt-tag">4x+ usage</span></span><span class="cs-opt-sub">Extra reasoning</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
-                      <button class="cs-opt" type="button" role="option" data-value="Max" data-sub="Longest thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l5"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Max <span class="cs-opt-tag">4x+ usage</span></span><span class="cs-opt-sub">Longest thinking</span></span><span class="cs-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span></button>
+                      <button class="cs-opt selected" type="button" role="option" data-value="default" data-sub="Let Claude choose" aria-selected="true"><span class="cs-opt-ico"><span class="cs-bars"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Claude default</span><span class="cs-opt-sub">Let Claude choose</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Low" data-sub="Quick answers" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l1"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Low</span><span class="cs-opt-sub">Quick answers</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Medium" data-sub="Balanced thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l2"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Medium</span><span class="cs-opt-sub">Balanced thinking</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="High" data-sub="Deeper work" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l3"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">High</span><span class="cs-opt-sub">Deeper work</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Extra" data-sub="Extra reasoning" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l4"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Extra <span class="cs-opt-tag">4x+ usage</span></span><span class="cs-opt-sub">Extra reasoning</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
+                      <button class="cs-opt" type="button" role="option" data-value="Max" data-sub="Longest thinking" aria-selected="false"><span class="cs-opt-ico"><span class="cs-bars l5"><i></i><i></i><i></i><i></i><i></i></span></span><span class="cs-opt-copy"><span class="cs-opt-name">Max <span class="cs-opt-tag">4x+ usage</span></span><span class="cs-opt-sub">Longest thinking</span></span><span class="cs-check"><span class="ic ic-confirm" aria-hidden="true"></span></span></button>
                     </div>
                   </div>
                 </div>
-                <div class="mm-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><span>Availability depends on your Claude plan and model.</span></div>
+                <div class="mm-note"><span class="ic ic-authentication" aria-hidden="true"></span><span>Availability depends on your Claude plan and model.</span></div>
               </div>
             </div>
             <button class="send" id="sendBtn" type="button" title="Send (Enter)" aria-label="Send"></button>
@@ -2338,13 +2352,13 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
           <div class="artifact-head-ico" id="artifactHeadIco" aria-hidden="true"></div>
           <div class="artifact-head-txt"><strong id="artifactTitle">Artifact</strong><span id="artifactMeta"></span></div>
           <button class="icon-btn" id="artifactExternal" type="button" title="Open in browser" aria-label="Open in browser" hidden>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.2A1.8 1.8 0 0 1 16.2 20H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H10"/></svg>
+            <span class="ic ic-open-artifact" aria-hidden="true"></span>
           </button>
           <button class="icon-btn" id="artifactSave" type="button" title="Save file" aria-label="Save file">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg>
+            <span class="ic ic-save-file" aria-hidden="true"></span>
           </button>
           <button class="icon-btn" id="artifactClose" type="button" title="Close preview" aria-label="Close preview">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            <span class="ic ic-close" aria-hidden="true"></span>
           </button>
         </div>
         <div class="artifact-body" id="artifactBody"></div>
@@ -2356,7 +2370,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
 <!-- drop files overlay -->
 <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
   <div class="drop-box">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    <span class="ic ic-attach-files" aria-hidden="true"></span>
     <b>Drop to attach</b>
     <span>Photos, videos, audio, PDFs or any other file</span>
   </div>
@@ -2365,7 +2379,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
 <!-- image lightbox -->
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
   <button class="lightbox-close" id="lightboxClose" type="button" title="Close (Esc)" aria-label="Close preview">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    <span class="ic ic-close" aria-hidden="true"></span>
   </button>
   <img id="lightboxImg" alt="">
 </div>
@@ -2376,7 +2390,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
   <div class="drawer-head">
     <h2 id="logTitle">Activity</h2>
     <button class="icon-btn" id="logClose" type="button" title="Close" aria-label="Close">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      <span class="ic ic-close" aria-hidden="true"></span>
     </button>
   </div>
   <div class="log-list" id="logList"></div>
@@ -2388,14 +2402,14 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
   <div class="modal conn-modal">
     <div class="set-head conn-head">
       <span class="set-badge" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/></svg>
+        <span class="ic ic-connectors" aria-hidden="true"></span>
       </span>
       <div class="set-head-txt">
         <h3 id="connTitle">Connectors &amp; plugins</h3>
         <p class="sub">Add remote MCP connectors so Claude can use outside tools, or save slash commands that expand into prompts.</p>
       </div>
       <button class="set-close" id="connClose" type="button" aria-label="Close connectors" title="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        <span class="ic ic-close" aria-hidden="true"></span>
       </button>
     </div>
     <div class="conn-tabs" role="tablist" aria-label="Connectors and plugins">
@@ -2405,7 +2419,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="conn-body">
       <div class="conn-pane" id="connPaneConnectors" role="tabpanel" aria-labelledby="connTabConnectors">
         <div class="conn-add-row">
-          <button class="cbtn primary" id="connAddBtn" type="button">+ Add connector</button>
+          <button class="cbtn primary" id="connAddBtn" type="button"><span class="ic ic-add-connector" aria-hidden="true"></span>Add connector</button>
           <span class="hint">Point at a remote MCP server (Streamable HTTP or SSE).</span>
         </div>
         <div class="conn-form" id="connForm" hidden>
@@ -2449,10 +2463,10 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
           </div>
           <div class="cf-err" id="connFormErr" role="alert"></div>
           <div class="cf-actions">
-            <button class="cbtn primary" id="connSaveBtn" type="button">Add connector</button>
-            <button class="cbtn" id="connCancelBtn" type="button">Cancel</button>
+            <button class="cbtn primary" id="connSaveBtn" type="button"><span class="ic ic-add-connector" aria-hidden="true"></span>Add connector</button>
+            <button class="cbtn" id="connCancelBtn" type="button"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button>
             <span class="cf-spacer"></span>
-            <button class="cbtn danger" id="connDeleteBtn" type="button" hidden>Delete connector</button>
+            <button class="cbtn danger" id="connDeleteBtn" type="button" hidden><span class="ic ic-delete-connector" aria-hidden="true"></span>Delete connector</button>
           </div>
         </div>
         <div class="conn-list" id="connList"></div>
@@ -2463,7 +2477,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       </div>
       <div class="conn-pane" id="connPanePlugins" role="tabpanel" aria-labelledby="connTabPlugins" hidden>
         <div class="conn-add-row">
-          <button class="cbtn primary" id="plugAddBtn" type="button">+ Add plugin</button>
+          <button class="cbtn primary" id="plugAddBtn" type="button"><span class="ic ic-add-plugin" aria-hidden="true"></span>Add plugin</button>
           <span class="hint">Type <code>/</code> in the message box to run one.</span>
         </div>
         <div class="conn-form" id="plugForm" hidden>
@@ -2489,10 +2503,10 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
           </div>
           <div class="cf-err" id="plugFormErr" role="alert"></div>
           <div class="cf-actions">
-            <button class="cbtn primary" id="plugSaveBtn" type="button">Add plugin</button>
-            <button class="cbtn" id="plugCancelBtn" type="button">Cancel</button>
+            <button class="cbtn primary" id="plugSaveBtn" type="button"><span class="ic ic-add-plugin" aria-hidden="true"></span>Add plugin</button>
+            <button class="cbtn" id="plugCancelBtn" type="button"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button>
             <span class="cf-spacer"></span>
-            <button class="cbtn danger" id="plugDeleteBtn" type="button" hidden>Delete plugin</button>
+            <button class="cbtn danger" id="plugDeleteBtn" type="button" hidden><span class="ic ic-delete-plugin" aria-hidden="true"></span>Delete plugin</button>
           </div>
         </div>
         <div class="conn-list" id="plugList"></div>
@@ -2522,16 +2536,16 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="field">
       <label>Sign-in type</label>
       <div class="type-opts">
-        <label class="type-opt"><input type="radio" name="mType" value="claude" checked><span><b class="c"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z"/></svg></b> Claude email</span></label>
+        <label class="type-opt"><input type="radio" name="mType" value="claude" checked><span><b class="c"><span class="ic ic-prompt-starters" aria-hidden="true"></span></b> Claude email</span></label>
         <label class="type-opt"><input type="radio" name="mType" value="google"><span><b class="g"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20 12h-8M20 12a8 8 0 1 1-2.4-5.7"/></svg></b> Google account</span></label>
       </div>
       <span class="hint" id="mHint"></span>
     </div>
     <div class="err" id="mErr" role="alert"></div>
     <div class="modal-actions">
-      <button class="btn ghost" id="mClearProfile" type="button" hidden>Clear browser data</button>
-      <button class="btn ghost" id="mCancel" type="button">Cancel</button>
-      <button class="btn primary" id="mSave" type="button">Add &amp; sign in</button>
+      <button class="btn ghost" id="mClearProfile" type="button" hidden><span class="ic ic-clear-browser-data" aria-hidden="true"></span>Clear browser data</button>
+      <button class="btn ghost" id="mCancel" type="button"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button>
+      <button class="btn primary" id="mSave" type="button"><span class="ic ic-sign-in" aria-hidden="true"></span>Add &amp; sign in</button>
     </div>
   </div>
 </div>
@@ -2541,17 +2555,17 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
   <div class="modal wide settings-modal">
     <div class="set-head">
       <span class="set-badge" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>
+        <span class="ic ic-settings" aria-hidden="true"></span>
       </span>
       <div class="set-head-txt">
         <h3 id="setTitle">Settings</h3>
         <p class="sub">Background, accent colour, what happens when the active account runs out of usage, and how much history is carried into the next account.</p>
       </div>
       <button class="set-close" id="setClose" type="button" aria-label="Close settings" title="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        <span class="ic ic-close" aria-hidden="true"></span>
       </button>
     </div>
-    <div class="section-title first"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 15.5l4.6-4.2 3.6 3.2 3.7-4.4 5.1 5.4"/><circle cx="9" cy="9.2" r="1.3"/></svg></span>Appearance</div>
+    <div class="section-title first"><span class="st-ico"><span class="ic ic-appearance-settings" aria-hidden="true"></span></span>Appearance</div>
     <div class="swatches" id="bgPresets" role="group" aria-label="Background presets"></div>
     <div class="bg-hint" id="bgPresetHint">Tip: pick <strong>Glass</strong> to see your desktop wallpaper through crisp, tinted glass panels.</div>
     <div class="row2">
@@ -2559,14 +2573,14 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
         <label for="bgColorBtn">Custom colour</label>
         <div class="color-row">
           <button type="button" class="cswatch" id="bgColorBtn" title="Open the colour picker"><span class="cswatch-dot" id="bgColorDot"></span><span class="cswatch-text"><span class="cswatch-kicker">Colour</span><span class="cswatch-hex" id="bgColorHex">#ffffff</span></span></button>
-          <button class="btn small primary-soft" id="bgColorApply" type="button">Use colour</button>
+          <button class="btn small primary-soft" id="bgColorApply" type="button"><span class="ic ic-apply-color" aria-hidden="true"></span>Use colour</button>
         </div>
       </div>
       <div class="field">
         <label for="bgImagePick">Your image</label>
         <div class="color-row">
-          <button class="btn small" id="bgImagePick" type="button">Choose image…</button>
-          <button class="btn small ghost" id="bgImageRemove" type="button">Remove</button>
+          <button class="btn small" id="bgImagePick" type="button"><span class="ic ic-background-image" aria-hidden="true"></span>Choose image…</button>
+          <button class="btn small ghost" id="bgImageRemove" type="button"><span class="ic ic-remove-image" aria-hidden="true"></span>Remove</button>
           <input type="file" id="bgImageInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden>
         </div>
         <span class="hint" id="bgImageHint">PNG, JPG, WebP, GIF or AVIF up to 12 MB.</span>
@@ -2628,11 +2642,11 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <label for="sDownloadDir">Save downloads to</label>
       <div class="folder-row">
         <span class="folder-box">
-          <svg class="folder-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+          <span class="ic ic-open-folder folder-ico" aria-hidden="true"></span>
           <input type="text" id="sDownloadDir" placeholder="Empty = your Downloads folder" spellcheck="false" autocomplete="off" aria-label="Save downloads to">
         </span>
         <button class="btn small" id="sDownloadDefault" type="button" title="Clear and use your Downloads folder">Default</button>
-        <button class="btn small" id="sDownloadOpen" type="button" title="Open the current download folder">Open</button>
+        <button class="btn small" id="sDownloadOpen" type="button" title="Open the current download folder"><span class="ic ic-open-folder" aria-hidden="true"></span>Open</button>
       </div>
       <span class="hint" id="sDownloadHint">Leave empty to use your Downloads folder.</span>
     </div>
@@ -2677,15 +2691,15 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="section-title">App &amp; data</div>
     <div class="srow">
       <div class="srow-txt"><strong>Connectors &amp; plugins</strong><span>Connect remote MCP servers for Claude to use, and manage your slash-command plugins.</span></div>
-      <button class="btn small" id="sOpenConnectors" type="button">Manage</button>
+      <button class="btn small" id="sOpenConnectors" type="button"><span class="ic ic-connectors" aria-hidden="true"></span>Manage</button>
     </div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.4.4</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
-      <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.4.5</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <button class="btn small" id="sUpdateCheck" type="button"><span class="ic ic-check-updates" aria-hidden="true"></span>Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
       <code id="sUpdateCmd"></code>
-      <button class="btn small" id="sUpdateCopy" type="button">Copy command</button>
+      <button class="btn small" id="sUpdateCopy" type="button"><span class="ic ic-copy-command" aria-hidden="true"></span>Copy command</button>
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Check for updates automatically</strong><span>Asks GitHub once when the app opens and shows a dot on the gear when a newer version is out.</span></div>
@@ -2693,20 +2707,20 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Data folder</strong><span>Settings, accounts, chat history and uploads live on this PC. Open the folder to back it up.</span></div>
-      <button class="btn small" id="sDataOpen" type="button">Open folder</button>
+      <button class="btn small" id="sDataOpen" type="button"><span class="ic ic-open-folder" aria-hidden="true"></span>Open folder</button>
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Settings backup</strong><span>Export your appearance, sound, switching and handoff settings to a JSON file, or restore them from one.</span></div>
       <div class="srow-actions">
-        <button class="btn small" id="sExportSettings" type="button">Export</button>
-        <button class="btn small" id="sImportSettings" type="button">Import</button>
+        <button class="btn small" id="sExportSettings" type="button"><span class="ic ic-export-settings" aria-hidden="true"></span>Export</button>
+        <button class="btn small" id="sImportSettings" type="button"><span class="ic ic-import-settings" aria-hidden="true"></span>Import</button>
         <input type="file" id="sImportInput" accept="application/json,.json" hidden>
       </div>
     </div>
     <div class="err" id="setErr" role="alert"></div>
     <div class="modal-actions">
-      <button class="btn ghost" id="setCancel" type="button">Close</button>
-      <button class="btn primary" id="saveSettings" type="button">Save settings</button>
+      <button class="btn ghost" id="setCancel" type="button"><span class="ic ic-close" aria-hidden="true"></span>Close</button>
+      <button class="btn primary" id="saveSettings" type="button"><span class="ic ic-save-settings" aria-hidden="true"></span>Save settings</button>
     </div>
   </div>
 </div>
@@ -2714,11 +2728,11 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
 <!-- chat row actions menu -->
 <div class="chat-menu" id="chatMenu" role="menu" aria-label="Chat actions" hidden>
   <button class="cm-item" id="cmRename" type="button" role="menuitem">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    <span class="ic ic-rename-chat" aria-hidden="true"></span>
     Rename
   </button>
   <button class="cm-item danger" id="cmDelete" type="button" role="menuitem">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+    <span class="ic ic-delete-chat" aria-hidden="true"></span>
     Delete
   </button>
 </div>
@@ -2734,8 +2748,8 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="err" id="renameErr" role="alert"></div>
     <div class="modal-actions">
-      <button class="btn ghost" id="renameCancel" type="button">Cancel</button>
-      <button class="btn primary" id="renameSave" type="button">Save name</button>
+      <button class="btn ghost" id="renameCancel" type="button"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button>
+      <button class="btn primary" id="renameSave" type="button"><span class="ic ic-save-file" aria-hidden="true"></span>Save name</button>
     </div>
   </div>
 </div>
@@ -2755,13 +2769,13 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
 
 <!-- custom colour studio popover -->
 <div class="cstudio" id="colorStudio" role="dialog" aria-modal="true" aria-labelledby="csTitle" hidden>
-  <div class="cs-head"><strong id="csTitle">Pick a colour</strong><button type="button" class="icon-btn" id="csClose" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="cs-head"><strong id="csTitle">Pick a colour</strong><button type="button" class="icon-btn" id="csClose" title="Close" aria-label="Close"><span class="ic ic-close" aria-hidden="true"></span></button></div>
   <div class="cs-sv" id="csSv" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Saturation 0 percent, brightness 0 percent" aria-describedby="csSvHint"><div class="cs-cursor" id="csCursor"></div></div>
   <span class="sr-only" id="csSvHint">Use the arrow keys to adjust saturation and brightness.</span>
   <input type="range" id="csHue" class="cs-hue" min="0" max="360" step="1" value="0" aria-label="Hue">
   <div class="cs-row"><span class="cs-prev" id="csPrev"></span><input type="text" id="csHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex colour"><span class="cs-orig" id="csOrig" title="Original colour"></span></div>
   <div class="cs-palette" id="csPalette"></div>
-  <div class="cs-actions"><button type="button" class="btn small ghost" id="csCancel">Cancel</button><button type="button" class="btn small primary" id="csApply">Apply colour</button></div>
+  <div class="cs-actions"><button type="button" class="btn small ghost" id="csCancel"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button><button type="button" class="btn small primary" id="csApply"><span class="ic ic-apply-color" aria-hidden="true"></span>Apply colour</button></div>
 </div>
 
 <!-- custom confirm dialog -->
@@ -2771,7 +2785,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <h3 id="confirmTitle">Are you sure?</h3>
     <p class="sub" id="confirmSub"></p>
     <div class="modal-actions">
-      <button class="btn ghost" id="confirmCancel" type="button">Cancel</button>
+      <button class="btn ghost" id="confirmCancel" type="button"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button>
       <button class="btn danger" id="confirmOk" type="button">Confirm</button>
     </div>
   </div>
@@ -2812,18 +2826,19 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (name) => '<span class="ic ic-' + name + '" aria-hidden="true"></span>';
 
-const ICON_SEND = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+const ICON_SEND = ic('send');
 const ICON_STOP = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
-const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-const ICON_EDIT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-const ICON_TRASH = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
-const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L6 20"/></svg>';
+const ICON_X = ic('close');
+const ICON_EDIT = ic('edit-account');
+const ICON_TRASH = ic('remove-account');
+const ICON_IMAGE = ic('background-image');
 const ICON_VIDEO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="13.5" height="14" rx="2.5"/><path d="m16 10 5.5-3v10L16 14"/></svg>';
 const ICON_AUDIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
-const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 12a8.8 8.8 0 1 0 2.6-6.3L3 8.4"/><path d="M3 3.6v4.8h4.8M12 7.4v5l3.2 1.9"/></svg>';
-const ICON_DOTS = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+const ICON_CLOCK = ic('chat');
+const ICON_DOTS = ic('chat-actions');
 // Claude-style spark: eight rays around a bright core.
 const LOGO_SVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 1.9v20.2M1.9 12h20.2"/><path d="M5.35 5.35 18.65 18.65M18.65 5.35 5.35 18.65" opacity=".82"/></svg>';
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -3321,7 +3336,7 @@ function renderChrome() {
       const st = shortStatus(cur);
       chip.innerHTML = '<span class="chip-av-wrap"><span class="chip-av' + (cur.Type === 'google' ? ' google' : '') + '">' + esc(initialOf(cur)) + '</span><span class="chip-dot ' + st.cls + '"></span></span>' +
         '<span class="chip-name">' + esc(cur.Name) + '</span>' +
-        '<span class="chip-caret"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>';
+        '<span class="chip-caret">' + ic('collapse-chats') + '</span>';
       chip.title = cur.Name + ' · ' + st.label + ' — click to choose account';
     } else {
       chip.innerHTML = '<span class="chip-name">No account</span>';
@@ -3766,11 +3781,11 @@ function attFileEl(a) {
   return link;
 }
 
-const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10M7.5 10 12 14.5 16.5 10M5 19h14"/></svg>';
+const ICON_DOWNLOAD = ic('download');
 const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a.6.6 0 0 0 .92.5l10.2-6.5a.6.6 0 0 0 0-1L8.92 5A.6.6 0 0 0 8 5.5Z"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
-const ICON_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4Z" fill="currentColor" stroke="none"/><path d="M15.5 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6a8.5 8.5 0 0 1 0 12"/></svg>';
-const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4Z" fill="currentColor" stroke="none"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>';
+const ICON_VOL = ic('sound');
+const ICON_MUTE = ic('mute');
 const ICON_DISC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
 
 function fmtMediaTime(sec) {
@@ -4122,7 +4137,7 @@ function addDownloadBtn(rec, m) {
   b.type = 'button';
   b.className = 'reply-dl';
   b.title = 'Download this reply as a text file';
-  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>Download reply';
+  b.innerHTML = ic('download') + 'Download reply';
   b.title = 'Save this reply as a text file in your download folder';
   b.addEventListener('click', () => saveDownload({ text: String(m.text || ''), name: 'claude-reply.txt' }, b));
   rec.dlEl = b;
@@ -4137,7 +4152,7 @@ const LANG_EXT = {
   php: 'php', ruby: 'rb', sql: 'sql', yaml: 'yml', yml: 'yml', toml: 'toml', csv: 'csv', vue: 'vue', txt: 'txt',
 };
 const DL_EXT_RE = /\.(mp4|webm|mov|mkv|mp3|wav|ogg|flac|pdf|zip|rar|7z|png|jpe?g|gif|webp|svg|csv|json|txt|html?|css|js|docx?|xlsx?|pptx?|exe|apk|tar|gz)$/i;
-const DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>';
+const DL_ICON = ic('download');
 
 /** Pull fenced code blocks and downloadable file links out of a reply. */
 function extractDownloadables(text) {
@@ -4998,7 +5013,7 @@ function renderHistory() {
   const viewAll = $('#viewAllBtn');
   const overflow = !q && filtered.length > 8;
   viewAll.hidden = !overflow;
-  viewAll.textContent = histExpanded ? 'Show less' : 'View all (' + filtered.length + ')';
+  viewAll.innerHTML = ic('view-all') + (histExpanded ? 'Show less' : 'View all (' + filtered.length + ')');
 }
 
 $('#chatsToggle').addEventListener('click', async () => {
@@ -5266,11 +5281,11 @@ $('#banner').addEventListener('click', (ev) => {
 });
 
 const SUGGESTIONS = [
-  { label: 'Write', prompt: 'Draft a short, friendly message to ', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' },
-  { label: 'Explain', prompt: 'Explain how this works in simple terms:\n', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>' },
-  { label: 'Debug', prompt: 'Find and fix the bug in this code:\n', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>' },
-  { label: 'Summarize', prompt: 'Summarize the key points of this:\n', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/></svg>' },
-  { label: 'Plan', prompt: 'Make a step-by-step plan for ', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>' },
+  { label: 'Write', prompt: 'Draft a short, friendly message to ', icon: ic('rename') },
+  { label: 'Explain', prompt: 'Explain how this works in simple terms:\n', icon: ic('chat') },
+  { label: 'Debug', prompt: 'Find and fix the bug in this code:\n', icon: ic('copy-command') },
+  { label: 'Summarize', prompt: 'Summarize the key points of this:\n', icon: ic('view-all') },
+  { label: 'Plan', prompt: 'Make a step-by-step plan for ', icon: ic('auto-continue') },
 ];
 (function buildSuggestions() {
   const box = $('#suggestions');
@@ -5319,7 +5334,7 @@ function setTypeHint() {
 function openAccModal(acc) {
   editingId = acc ? acc.Id : null;
   $('#mTitle').textContent = acc ? 'Edit account' : 'Add account';
-  $('#mSave').textContent = acc ? 'Save' : 'Add & sign in';
+  $('#mSave').innerHTML = ic(acc ? 'save-file' : 'sign-in') + (acc ? 'Save' : 'Add & sign in');
   const clearBtn = $('#mClearProfile');
   if (clearBtn) clearBtn.hidden = !acc;
   $('#mSub').textContent = acc
@@ -6487,7 +6502,7 @@ function buildAccentRow() {
   auto.type = 'button';
   auto.className = 'acc-auto';
   auto.dataset.accent = 'auto';
-  auto.innerHTML = '<svg class="acc-auto-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1Z"/></svg><span>Auto</span>';
+  auto.innerHTML = '<span class="acc-auto-ico ic ic-prompt-starters" aria-hidden="true"></span><span>Auto</span>';
   auto.title = 'Derive the accent from the background';
   auto.setAttribute('aria-pressed', 'false');
   auto.addEventListener('click', () => setAccent('auto', 'Accent: auto'));
@@ -6580,7 +6595,7 @@ function connCardHtml(c) {
   if (c.lastChecked) meta.push('checked ' + esc(connClock(c.lastChecked)));
   const chips = tools.map((t) => '<span class="conn-chip" title="' + esc(t.description || t.name) + '">' + esc(t.name) + '</span>').join('');
   return '<div class="conn-card' + (c.enabled ? '' : ' off') + '" data-id="' + esc(c.id) + '">' +
-    '<span class="conn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/></svg></span>' +
+    '<span class="conn-ico" aria-hidden="true">' + ic('connectors') + '</span>' +
     '<div class="conn-main">' +
       '<div class="conn-top">' +
         '<span class="conn-name">' + esc(c.name) + '</span>' +
@@ -6592,8 +6607,8 @@ function connCardHtml(c) {
       (c.error && c.enabled ? '<div class="conn-err">' + esc(c.error) + '</div>' : '') +
       (tools.length ? '<details class="conn-tools"><summary>' + tools.length + ' tool' + (tools.length === 1 ? '' : 's') + '</summary><div class="conn-chips">' + chips + '</div></details>' : '') +
       '<div class="conn-actions">' +
-        '<button class="cbtn" type="button" data-act="refresh" data-id="' + esc(c.id) + '"' + (checking ? ' disabled' : '') + '>' + (checking ? 'Checking…' : 'Refresh') + '</button>' +
-        '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(c.id) + '">Edit</button>' +
+        '<button class="cbtn" type="button" data-act="refresh" data-id="' + esc(c.id) + '"' + (checking ? ' disabled' : '') + '>' + ic(checking ? 'check-updates' : 'refresh-connector') + (checking ? 'Checking…' : 'Refresh') + '</button>' +
+        '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(c.id) + '">' + ic('edit-connector') + 'Edit</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -6622,7 +6637,7 @@ function plugCardHtml(p) {
   const desc = p.description ? '<div class="conn-meta">' + esc(p.description) + '</div>' : '';
   const preview = snippet(String(p.prompt || '').replace(/\s+/g, ' '), 150);
   return '<div class="conn-card' + (p.enabled !== false ? '' : ' off') + '" data-id="' + esc(p.id) + '">' +
-    '<span class="conn-ico cmd" aria-hidden="true">/</span>' +
+    '<span class="conn-ico" aria-hidden="true">' + ic('plugins') + '</span>' +
     '<div class="conn-main">' +
       '<div class="conn-top">' +
         '<span class="conn-name">' + esc(p.name) + '</span>' +
@@ -6632,8 +6647,8 @@ function plugCardHtml(p) {
       desc +
       '<div class="conn-meta" style="opacity:.85">' + esc(preview) + '</div>' +
       '<div class="conn-actions">' +
-        '<button class="cbtn primary" type="button" data-act="run" data-id="' + esc(p.id) + '">Use in chat</button>' +
-        '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(p.id) + '">Edit</button>' +
+        '<button class="cbtn primary" type="button" data-act="run" data-id="' + esc(p.id) + '">' + ic('run-plugin') + 'Use in chat</button>' +
+        '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(p.id) + '">' + ic('edit-plugin') + 'Edit</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -6756,7 +6771,7 @@ function openConnForm(c) {
   CONN.editConn = c ? c.id : null;
   setConnErr('#connFormErr', '');
   $('#connFormTitle').textContent = c ? 'Edit connector' : 'Add custom connector';
-  $('#connSaveBtn').textContent = c ? 'Save changes' : 'Add connector';
+  $('#connSaveBtn').innerHTML = ic(c ? 'save-settings' : 'add-connector') + (c ? 'Save changes' : 'Add connector');
   $('#connDeleteBtn').hidden = !c;
   $('#connUrl').value = c ? c.url : '';
   $('#connName').value = c ? c.name : '';
@@ -6866,7 +6881,7 @@ function openPlugForm(p) {
   CONN.editPlug = p ? p.id : null;
   setConnErr('#plugFormErr', '');
   $('#plugFormTitle').textContent = p ? 'Edit plugin' : 'Add plugin';
-  $('#plugSaveBtn').textContent = p ? 'Save changes' : 'Add plugin';
+  $('#plugSaveBtn').innerHTML = ic(p ? 'save-settings' : 'add-plugin') + (p ? 'Save changes' : 'Add plugin');
   $('#plugDeleteBtn').hidden = !p;
   $('#plugCmd').value = p ? p.command : '';
   $('#plugName').value = p ? p.name : '';
@@ -7138,7 +7153,7 @@ function refreshUpdateUi() {
     else if (!auto) txt.textContent = 'Automatic update checks are off. Use Check now any time.';
     else txt.textContent = 'Checks GitHub for the newest release.';
   }
-  if (btn) { btn.disabled = UPDATE_STATE.busy; btn.textContent = UPDATE_STATE.busy ? 'Checking…' : (info && !info.ok ? 'Try again' : 'Check now'); }
+  if (btn) { btn.disabled = UPDATE_STATE.busy; btn.innerHTML = ic('check-updates') + (UPDATE_STATE.busy ? 'Checking…' : (info && !info.ok ? 'Try again' : 'Check now')); }
   const cmdText = (info && info.ok && info.updateAvailable && (info.installCommand || (state && state.installCommand))) || '';
   if (box && cmd) { box.hidden = !cmdText; if (cmdText) cmd.textContent = cmdText; }
   const hasNew = !!(info && info.ok && info.updateAvailable);
@@ -7856,11 +7871,11 @@ function playNoticeTone(kind) {
 // ---------------- notices: in-app rail + Windows desktop notifications
 
 const NOTICE_ICONS = {
-  done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
-  limit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.8 20h18.4L12 3z"/><path d="M12 9.5v4.5M12 17.2v.3"/></svg>',
-  exhausted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.8 20h18.4L12 3z"/><path d="M12 9.5v4.5M12 17.2v.3"/></svg>',
-  expired: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
-  switched: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',
+  done: ic('confirm'),
+  limit: ic('usage-limit'),
+  exhausted: ic('usage-limit'),
+  expired: ic('login-expired'),
+  switched: ic('auto-switch'),
 };
 
 let seenNoticeId = 0;
@@ -8179,8 +8194,8 @@ function uiConfirm(opts) {
     const danger = opts.danger !== false;
     $('#confirmTitle').textContent = opts.title || 'Are you sure?';
     $('#confirmSub').textContent = opts.body || '';
-    cancel.textContent = opts.cancelLabel || 'Cancel';
-    ok.textContent = opts.confirmLabel || 'Confirm';
+    cancel.innerHTML = ic('cancel') + esc(opts.cancelLabel || 'Cancel');
+    ok.innerHTML = ic(danger ? 'delete-chat' : 'confirm') + esc(opts.confirmLabel || 'Confirm');
     ok.className = 'btn ' + (danger ? 'danger' : 'primary');
     card.classList.toggle('safe', !danger);
     $('#confirmIco').innerHTML = opts.icon || ICON_TRASH;

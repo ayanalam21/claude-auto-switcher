@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude Switcher — Localhost</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="/ui-icons.css">
 <style>
 :root{
   --bg:#1c1b19;
@@ -139,6 +140,8 @@ header{
 .btn.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08);border-color:var(--accent);box-shadow:0 9px 26px rgba(var(--accent-rgb),.34)}
 .btn.small{padding:5px 11px;font-size:12px;border-radius:9px}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn .ic{width:13px;height:13px;display:block}
+.chat-item .ic{width:14px;height:14px;flex:none;display:block;opacity:.8}
 
 .hero{
   position:relative;overflow:hidden;
@@ -366,7 +369,7 @@ footer b{color:var(--muted);font-weight:600}
     </div>
     <div class="head-right">
       <span class="addr" id="addr">127.0.0.1</span>
-      <a class="btn primary" href="/">Open chat UI</a>
+      <a class="btn primary" href="/"><span class="ic ic-open-web-ui" aria-hidden="true"></span>Open chat UI</a>
     </div>
   </header>
 
@@ -380,8 +383,8 @@ footer b{color:var(--muted);font-weight:600}
       <p id="heroSub">This is the custom localhost page for your Claude Switcher. Chat, accounts and history stay in sync with the app window.</p>
     </div>
     <div class="hero-actions">
-      <button class="btn" id="focusApp" type="button">Focus app window</button>
-      <button class="btn" id="newChat" type="button">+ New chat</button>
+      <button class="btn" id="focusApp" type="button"><span class="ic ic-focus-window" aria-hidden="true"></span>Focus app window</button>
+      <button class="btn" id="newChat" type="button"><span class="ic ic-new-chat" aria-hidden="true"></span>New chat</button>
     </div>
   </section>
 
@@ -402,7 +405,7 @@ footer b{color:var(--muted);font-weight:600}
       <section class="card">
         <div class="card-head"><h2>Current chat</h2><span class="count" id="msgCount"></span></div>
         <div class="preview" id="chatPreview"></div>
-        <a class="btn small" href="/">Continue in chat UI</a>
+        <a class="btn small" href="/"><span class="ic ic-open-web-ui" aria-hidden="true"></span>Continue in chat UI</a>
       </section>
 
       <section class="card">
@@ -660,7 +663,7 @@ function renderChats(s) {
     seenChat.add(key);
     const delay = initial ? Math.min(i, 8) : 0;
     return '<button class="chat-item' + (isNew ? ' anim-in' : '') + '"' + (isNew ? ' style="--i:' + delay + '"' : '') + ' type="button" data-restore="' + esc(c.id) + '" title="Open ' + esc(c.title || 'Untitled chat') + ' in the chat UI">' +
-      '<span class="ci-title">' + esc(c.title || 'Untitled chat') + '</span>' +
+      '<span class="ic ic-chat" aria-hidden="true"></span><span class="ci-title">' + esc(c.title || 'Untitled chat') + '</span>' +
       '<span class="ci-when">' + esc(fmtWhen(c.updatedAt)) + '</span>' +
       '</button>';
   }).join('');
