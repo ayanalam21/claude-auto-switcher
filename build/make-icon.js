@@ -1,8 +1,11 @@
 'use strict';
 // Generates build/icon.ico (multi-resolution: 16-48 as 32-bit DIBs, 64-256 as
 // PNG) from the shared Claude Switcher mark: coral rounded tile with a cream
-// eight-ray starburst. Also writes src/favicon.js so the local server can
-// serve the exact same crisp icon to the app window / browser tabs.
+// twelve-ray starburst. The master is the 320 px tile in build/logo-sheet.png
+// (cropped at 40,48); the shell-sized frames are re-drawn from the measured
+// geometry so the tiny taskbar / Explorer marks stay crisp instead of turning
+// into a blurry dot. Also writes src/favicon.js so the local server can serve
+// the exact same icon to the app window and browser tabs.
 //
 // Single 256px frames look blurry on the taskbar at 100-200% DPI because the
 // shell rescales them; native frames for every shell size keep edges sharp.
@@ -13,34 +16,179 @@ const zlib = require('zlib');
 
 const OUT_ICO = path.join(__dirname, 'icon.ico');
 const OUT_FAVICON = path.join(__dirname, '..', 'src', 'favicon.js');
+const SHEET = path.join(__dirname, 'logo-sheet.png');
 
-// Mark geometry in 256-unit space.
-const TILE = { x0: 24, y0: 24, x1: 232, y1: 232, r: 52 };
-const CORAL_TOP = [228, 137, 107];
-const CORAL_BOTTOM = [201, 96, 65];
-const CREAM = [255, 247, 242];
-const RAYS = [
-  // cardinal: far, full weight
-  { cx: 0, cy: -1, len: 74, w: 11, a: 1 },
-  { cx: 1, cy: 0, len: 74, w: 11, a: 1 },
-  { cx: 0, cy: 1, len: 74, w: 11, a: 1 },
-  { cx: -1, cy: 0, len: 74, w: 11, a: 1 },
-  // diagonals: slightly shorter and lighter so the mark reads as a burst, not a plus
-  { cx: 0.70710678, cy: -0.70710678, len: 58, w: 9, a: 0.94 },
-  { cx: 0.70710678, cy: 0.70710678, len: 58, w: 9, a: 0.94 },
-  { cx: -0.70710678, cy: 0.70710678, len: 58, w: 9, a: 0.94 },
-  { cx: -0.70710678, cy: -0.70710678, len: 58, w: 9, a: 0.94 },
-];
+// Mark geometry in 320-unit master space.
+const MASTER = 320;
+const TILE_R = 76;
+const CENTER = 160;
+const RAY_LONG = 92.5;
+const RAY_SHORT = 80;
+const RAY_HALF = 7.25;
+const TILE_TL = [247, 159, 108];
+const TILE_BR = [200, 81, 51];
+const CREAM_TOP = [255, 242, 220];
+const CREAM_BOTTOM = [255, 232, 200];
+// Logo sheet: big tile occupies x 40..359, y 48..367 on a #1f2023 matte.
+const SHEET_CROP = { x: 40, y: 48, size: 320, bg: [31, 32, 35] };
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function lerp(a, b, t) { return a + (b - a) * t; }
 
+// ---- PNG decode (8-bit RGB/RGBA, non-interlaced) ---------------------------
+function decodePNG(buf) {
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  const depth = buf[24], ctype = buf[25];
+  if (depth !== 8 || (ctype !== 2 && ctype !== 6) || buf[28] !== 0) throw new Error('unsupported PNG layout');
+  const bpp = ctype === 6 ? 4 : 3;
+  const idat = [];
+  let o = 8;
+  while (o < buf.length) {
+    const len = buf.readUInt32BE(o);
+    if (buf.slice(o + 4, o + 8).toString('ascii') === 'IDAT') idat.push(buf.slice(o + 8, o + 8 + len));
+    o += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = w * bpp;
+  const out = Buffer.alloc(stride * h);
+  const paeth = (a, b, c) => {
+    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (let y = 0; y < h; y++) {
+    const ft = raw[y * (stride + 1)];
+    const src = y * (stride + 1) + 1;
+    const dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const v = raw[src + x];
+      const left = x >= bpp ? out[dst + x - bpp] : 0;
+      const up = y > 0 ? out[dst - stride + x] : 0;
+      const ul = x >= bpp && y > 0 ? out[dst - stride + x - bpp] : 0;
+      let val;
+      if (ft === 0) val = v;
+      else if (ft === 1) val = v + left;
+      else if (ft === 2) val = v + up;
+      else if (ft === 3) val = v + ((left + up) >> 1);
+      else val = v + paeth(left, up, ul);
+      out[dst + x] = val & 255;
+    }
+  }
+  return { w, h, bpp, px: out };
+}
+
 function insideRoundRect(x, y, x0, y0, x1, y1, r) {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
-  const cx = x < x0 + r ? x0 + r : x > x1 - r ? x1 - r : x;
-  const cy = y < y0 + r ? y0 + r : y > y1 - r ? y1 - r : y;
+  const cx = clamp(x, x0 + r, x1 - r);
+  const cy = clamp(y, y0 + r, y1 - r);
   const dx = x - cx, dy = y - cy;
   return dx * dx + dy * dy <= r * r;
+}
+
+// ---- Master extraction: crop the sheet tile, build clean alpha on the rim ----
+function loadMaster() {
+  const sheet = decodePNG(fs.readFileSync(SHEET));
+  const { x: ox, y: oy, size: S, bg } = SHEET_CROP;
+  const rgb = Buffer.alloc(S * S * 3);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const si = ((oy + y) * sheet.w + (ox + x)) * sheet.bpp;
+      const di = (y * S + x) * 3;
+      rgb[di] = sheet.px[si];
+      rgb[di + 1] = sheet.px[si + 1];
+      rgb[di + 2] = sheet.px[si + 2];
+    }
+  }
+  // Rounded-rect coverage at 4x4 samples per pixel.
+  const cover = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let c = 0;
+      for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
+        if (insideRoundRect(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4, 0, 0, S, S, TILE_R)) c++;
+      }
+      cover[y * S + x] = c / 16;
+    }
+  }
+  const master = Buffer.alloc(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const idx = y * S + x;
+      const c = cover[idx];
+      const si = idx * 3, di = idx * 4;
+      if (c <= 0) continue;
+      if (c >= 0.999) {
+        master[di] = rgb[si]; master[di + 1] = rgb[si + 1]; master[di + 2] = rgb[si + 2]; master[di + 3] = 255;
+        continue;
+      }
+      // Partial rim pixel: estimate its solid colour from the nearest fully
+      // covered neighbours, solve alpha against the sheet matte, then
+      // un-premultiply so the edge stays clean on light and dark taskbars.
+      let fr = 0, fg = 0, fb = 0, wsum = 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= S || ny >= S) continue;
+        const ni = ny * S + nx;
+        if (cover[ni] < 0.999) continue;
+        const w = 1 / (dx * dx + dy * dy);
+        const pi = ni * 3;
+        fr += rgb[pi] * w; fg += rgb[pi + 1] * w; fb += rgb[pi + 2] * w; wsum += w;
+      }
+      if (!wsum) continue;
+      fr /= wsum; fg /= wsum; fb /= wsum;
+      const vr = fr - bg[0], vg = fg - bg[1], vb = fb - bg[2];
+      const denom = vr * vr + vg * vg + vb * vb;
+      const a = denom > 0 ? clamp(((rgb[si] - bg[0]) * vr + (rgb[si + 1] - bg[1]) * vg + (rgb[si + 2] - bg[2]) * vb) / denom, 0, 1) : 0;
+      if (a < 0.02) continue; // fully matte corner
+      master[di] = clamp(Math.round((rgb[si] - (1 - a) * bg[0]) / a), 0, 255);
+      master[di + 1] = clamp(Math.round((rgb[si + 1] - (1 - a) * bg[1]) / a), 0, 255);
+      master[di + 2] = clamp(Math.round((rgb[si + 2] - (1 - a) * bg[2]) / a), 0, 255);
+      master[di + 3] = Math.round(a * 255);
+    }
+  }
+  return master;
+}
+
+// Area-average downsample of the master RGBA in premultiplied space.
+function downsample(master, outSize) {
+  const S = MASTER;
+  const K = outSize >= 128 ? 5 : 7;
+  const out = Buffer.alloc(outSize * outSize * 4);
+  const sample = (x, y, ch) => {
+    x = clamp(x, 0, S - 1); y = clamp(y, 0, S - 1);
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const x1 = Math.min(x0 + 1, S - 1), y1 = Math.min(y0 + 1, S - 1);
+    const fx = x - x0, fy = y - y0;
+    const a = master[(y0 * S + x0) * 4 + ch], b = master[(y0 * S + x1) * 4 + ch];
+    const c = master[(y1 * S + x0) * 4 + ch], d = master[(y1 * S + x1) * 4 + ch];
+    return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+  };
+  const inv = 1 / (K * K);
+  for (let py = 0; py < outSize; py++) {
+    for (let px = 0; px < outSize; px++) {
+      let pr = 0, pg = 0, pb = 0, pa = 0;
+      for (let sy = 0; sy < K; sy++) for (let sx = 0; sx < K; sx++) {
+        const x = (px + (sx + 0.5) / K) * S / outSize - 0.5;
+        const y = (py + (sy + 0.5) / K) * S / outSize - 0.5;
+        const x0 = clamp(Math.floor(x), 0, S - 1), y0 = clamp(Math.floor(y), 0, S - 1);
+        const x1 = Math.min(x0 + 1, S - 1), y1 = Math.min(y0 + 1, S - 1);
+        const fx = clamp(x - x0, 0, 1), fy = clamp(y - y0, 0, 1);
+        const get = (ch) => lerp(lerp(master[(y0 * S + x0) * 4 + ch], master[(y0 * S + x1) * 4 + ch], fx),
+                                 lerp(master[(y1 * S + x0) * 4 + ch], master[(y1 * S + x1) * 4 + ch], fx), fy);
+        const a = get(3) / 255;
+        pr += get(0) * a; pg += get(1) * a; pb += get(2) * a; pa += a;
+      }
+      const i = (py * outSize + px) * 4;
+      const a = pa * inv;
+      if (a > 0) {
+        out[i] = clamp(Math.round(pr * inv / a), 0, 255);
+        out[i + 1] = clamp(Math.round(pg * inv / a), 0, 255);
+        out[i + 2] = clamp(Math.round(pb * inv / a), 0, 255);
+        out[i + 3] = Math.round(a * 255);
+      }
+    }
+  }
+  return out;
 }
 
 function distToSegment(px, py, ax, ay, bx, by) {
@@ -52,110 +200,51 @@ function distToSegment(px, py, ax, ay, bx, by) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-/**
- * Sample the icon at 256-space point (x, y). Returns [r,g,b,alpha] with
- * straight (non-premultiplied) alpha in 0..1. Position of the mark is the same
- * for every output size, so small frames are drawn natively instead of scaled.
- */
-function sampleMark(x, y) {
-  if (!insideRoundRect(x, y, TILE.x0, TILE.y0, TILE.x1, TILE.y1, TILE.r)) return null;
-  const t = clamp(((x - TILE.x0) + (y - TILE.y0)) / ((TILE.x1 - TILE.x0) + (TILE.y1 - TILE.y0)), 0, 1);
-  let r = lerp(CORAL_TOP[0], CORAL_BOTTOM[0], t);
-  let g = lerp(CORAL_TOP[1], CORAL_BOTTOM[1], t);
-  let b = lerp(CORAL_TOP[2], CORAL_BOTTOM[2], t);
-  // Soft top sheen (the same tile highlight the old icon used, kept subtle).
-  const sheen = clamp(1 - (y - 40) / 150, 0, 1) * 0.10;
-  r = lerp(r, 255, sheen); g = lerp(g, 255, sheen); b = lerp(b, 255, sheen);
-  // Rays: capsules from the hub outward, blended cream over the coral.
-  let a = 0;
-  for (const ray of RAYS) {
-    const tx = 128 + ray.cx * ray.len, ty = 128 + ray.cy * ray.len;
-    // Slightly pull the start toward the hub so opposite rays meet as one mark.
-    if (distToSegment(x, y, 128, 128, tx, ty) <= ray.w) { a = Math.max(a, ray.a); }
-  }
-  if (a > 0) {
-    r = lerp(r, CREAM[0], a); g = lerp(g, CREAM[1], a); b = lerp(b, CREAM[2], a);
-  }
-  return [r, g, b, 1];
-}
-
-/**
- * Pixel-hinted renderer for the shell-sized frames (16–40 px).
- * Anti-aliased thin rays turn to grey mush once the taskbar displays them at
- * 24 px, so small frames snap to whole pixels: solid 2 px cardinal bars and
- * blocky diagonals on a near-full tile. That is what keeps Explorer, Alt-Tab
- * and the taskbar mark crisp instead of a smeared white blob.
- */
-function renderCrisp(S) {
-  const out = Buffer.alloc(S * S * 4);
-  const x0 = 1, x1 = S - 1;              // tile spans [1, S-1) → S-2 px wide
-  const r = Math.max(2, Math.floor(S * 0.18));
-  const arm = Math.round(S * 0.30);      // cardinal ray radius in px
-  const diagProj = arm * 0.80 + 0.35;    // diagonal reach along the 45° axis
-  const h = S / 2;
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      // Rounded-rect coverage: straight edges solid, corners 4×4 supersampled.
-      let cover = 0;
-      const inBand = x >= x0 && x < x1 && y >= x0 && y < x1;
-      if (inBand) {
-        const nearCorner = (x < x0 + r || x >= x1 - r) && (y < x0 + r || y >= x1 - r);
-        if (!nearCorner) cover = 1;
-        else {
-          for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
-            const qx = x + (sx + 0.5) / 4, qy = y + (sy + 0.5) / 4;
-            const mx = clamp(qx, x0 + r, x1 - r), my = clamp(qy, x0 + r, x1 - r);
-            if ((qx - mx) ** 2 + (qy - my) ** 2 <= r * r) cover++;
-          }
-          cover /= 16;
-        }
-      }
-      if (!cover) continue;
-      const t = (y - x0) / (x1 - x0 - 1);
-      let col = [
-        lerp(CORAL_TOP[0], CORAL_BOTTOM[0], t),
-        lerp(CORAL_TOP[1], CORAL_BOTTOM[1], t),
-        lerp(CORAL_TOP[2], CORAL_BOTTOM[2], t),
-      ];
-      const ux = x + 0.5 - h, uy = y + 0.5 - h;
-      const cardinal = (Math.abs(ux) < 1 && Math.abs(uy) <= arm + 1) || (Math.abs(uy) < 1 && Math.abs(ux) <= arm + 1);
-      const diff = Math.min(Math.abs(ux - uy), Math.abs(ux + uy));
-      const proj = (Math.abs(ux) + Math.abs(uy)) / Math.SQRT2;
-      const diagonal = diff <= 1 && proj <= diagProj;
-      if (cardinal || diagonal) col = CREAM;
-      const i = (y * S + x) * 4;
-      out[i] = Math.round(col[0]); out[i + 1] = Math.round(col[1]); out[i + 2] = Math.round(col[2]);
-      out[i + 3] = Math.round(255 * cover);
-    }
-  }
-  return out;
-}
-
-/** Render one native size to straight RGBA bytes (top-down). */
-function renderRGBA(S) {
-  const out = Buffer.alloc(S * S * 4);
-  const scale = 256 / S;
-  // Adaptive grid: 16px gets 8x8 samples to keep the tiny starburst crisp.
-  const K = S <= 24 ? 8 : S <= 64 ? 5 : 4;
+// Native render for shell-sized frames (16-48 px): 12 uniform rays, long axes
+// every 60 deg with shorter axes between; ray half-width floors at ~0.78 px so
+// the star survives at 16 px instead of dissolving into the tile.
+function renderSmall(S) {
+  const K = S <= 24 ? 10 : 8;
   const inv = 1 / (K * K);
+  const out = Buffer.alloc(S * S * 4);
+  const scale = MASTER / S;
+  const half = Math.max(RAY_HALF, 0.78 * scale);
+  const rays = [];
+  for (let k = 0; k < 12; k++) {
+    const ang = k * Math.PI / 6;
+    const outer = k % 2 === 1 ? RAY_LONG : RAY_SHORT;
+    const seg = outer - half;
+    rays.push({ ax: CENTER, ay: CENTER, bx: CENTER + Math.cos(ang) * seg, by: CENTER + Math.sin(ang) * seg });
+  }
   for (let py = 0; py < S; py++) {
     for (let px = 0; px < S; px++) {
       let r = 0, g = 0, b = 0, cover = 0;
-      for (let sy = 0; sy < K; sy++) {
-        for (let sx = 0; sx < K; sx++) {
-          const x = (px + (sx + 0.5) / K) * scale;
-          const y = (py + (sy + 0.5) / K) * scale;
-          const hit = sampleMark(x, y);
-          if (hit) { r += hit[0]; g += hit[1]; b += hit[2]; cover += 1; }
+      for (let sy = 0; sy < K; sy++) for (let sx = 0; sx < K; sx++) {
+        const x = (px + (sx + 0.5) / K) * scale;
+        const y = (py + (sy + 0.5) / K) * scale;
+        if (!insideRoundRect(x, y, 0, 0, MASTER, MASTER, TILE_R)) continue;
+        const t = clamp((x + y) / (2 * MASTER), 0, 1);
+        let cr = lerp(TILE_TL[0], TILE_BR[0], t);
+        let cg = lerp(TILE_TL[1], TILE_BR[1], t);
+        let cb = lerp(TILE_TL[2], TILE_BR[2], t);
+        let hit = false;
+        for (const ray of rays) {
+          if (distToSegment(x, y, ray.ax, ray.ay, ray.bx, ray.by) <= half) { hit = true; break; }
         }
+        if (hit) {
+          const ct = clamp(y / MASTER, 0, 1);
+          cr = lerp(CREAM_TOP[0], CREAM_BOTTOM[0], ct);
+          cg = lerp(CREAM_TOP[1], CREAM_BOTTOM[1], ct);
+          cb = lerp(CREAM_TOP[2], CREAM_BOTTOM[2], ct);
+        }
+        r += cr; g += cg; b += cb; cover++;
       }
-      const i = (py * S + px) * 4;
       if (cover > 0) {
-        const n = cover * inv;
+        const i = (py * S + px) * 4;
         out[i] = Math.round(r / cover);
         out[i + 1] = Math.round(g / cover);
         out[i + 2] = Math.round(b / cover);
-        out[i + 3] = Math.round(255 * n);
+        out[i + 3] = Math.round(255 * cover * inv);
       }
     }
   }
@@ -222,11 +311,12 @@ function encodeDIB(px, S) {
   return dib;
 }
 
+const master = loadMaster();
 const SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 const PNG_MIN = 64;
-const CRISP_MAX = 40;   // frames the taskbar / Alt-Tab display at 16–40 px
+const CRISP_MAX = 48;   // frames the taskbar / Alt-Tab / Explorer show small
 const entries = SIZES.map((S) => {
-  const rgba = S <= CRISP_MAX ? renderCrisp(S) : renderRGBA(S);
+  const rgba = S <= CRISP_MAX ? renderSmall(S) : downsample(master, S);
   const data = S >= PNG_MIN ? encodePNG(rgba, S) : encodeDIB(rgba, S);
   return { S, data };
 });

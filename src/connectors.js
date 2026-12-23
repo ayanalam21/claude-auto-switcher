@@ -18,7 +18,7 @@ const store = require('./store');
 
 const CONNECTORS_FILE = path.join(store.DATA_DIR, 'connectors.json');
 const MCP_PROTOCOL = '2025-06-18';
-const CLIENT_INFO = { name: 'claude-switcher', version: '2.4.5' };
+const CLIENT_INFO = { name: 'claude-switcher', version: '2.4.6' };
 const REQUEST_TIMEOUT_MS = 20000;
 const CALL_TIMEOUT_MS = 45000;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;

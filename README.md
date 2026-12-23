@@ -17,7 +17,7 @@ A replacement for the old one-click `Claude Switcher.exe`, rebuilt as its own ch
 - **Connectors & plugins.** Add remote MCP servers as connectors in the sidebar (**Connectors**): Streamable HTTP or legacy SSE, no auth / bearer token / one custom header, with a test-and-list step that shows the server's tools. Enabled connectors are bridged through the chat — Claude is told which tools exist and can request a call with a `cas-tool` block; Claude Switcher runs the call against the MCP server and sends the result back for up to 3 rounds, so it works on whichever account is active. **Plugins** are saved prompts behind a `/command` (with `{{args}}` substitution or appended text), picked from a slash menu above the composer. Tokens stay in `connectors.json` under your data folder and are never sent to the UI.
 - **Terminal interface (`cas`).** Full-screen chat right in Windows Terminal, PowerShell or cmd, styled like Claude Code: warm charcoal room, coral `#D97757` accent, cream ink, the block-glyph mascot in the sidebar and welcome panel, a `✻` star spinner, a `>` composer with a coral focus border, and "Tips for getting started" beside account status and `cwd`. Every window has a sidebar with chats and accounts, markdown replies with streaming, notice banners, a composer with history, `Ctrl+P` command palette, `Ctrl+O` chat picker, `Tab` sidebar focus and `Esc` to stop/close. `cas` starts the local server headlessly if it is not already running, so the terminal is the whole app; the desktop window is untouched. `cas --plain` is line mode for pipes and scripts (`/use`, `/new`, `/chats`, `/open`, `/auto`, `/app`), `cas --demo` runs offline with sample data. Installed to `%LOCALAPPDATA%\ClaudeSwitcher\app\cas.exe` and added to your user PATH by the installer.
 
-- **Crisp icon and one mark everywhere.** The app, `cas.exe`, the app window and the localhost page share a coral tile with a cream eight-ray starburst. The `.ico` carries native frames at 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px (32-bit DIBs up to 48, PNG above) so the taskbar, Alt-Tab and Explorer stay sharp at any DPI instead of rescaling one 256 px image; `/favicon.ico` serves the same file. In the terminal the mark is a block critter plus `✻` star glyphs.
+- **Crisp icon and one mark everywhere.** The app, `cas.exe`, the app window and the localhost page share a coral tile with a cream twelve-ray starburst, cut from the 320 px master in `build/logo-sheet.png`. The `.ico` carries native frames at 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px (32-bit DIBs up to 48, PNG above; the up-to-48 px frames are re-drawn from the master's geometry so the taskbar, Alt-Tab and Explorer stay sharp at any DPI instead of rescaling one image); `/favicon.ico` serves the same file. In the terminal the mark is a block critter plus `✻` star glyphs.
 - **One isolated Chrome profile per account.** Each account runs in a background (headless) Chrome process with its own profile, so sessions never mix. The same data folder as the old switcher is reused (`%LOCALAPPDATA%\ClaudeSwitcher`), so existing signed-in profiles are picked up.
 - **Claude email OR Google accounts.** Add an account, pick its type, and a normal Chrome window opens at claude.ai for the one-time sign-in (`Continue with Google` works because it is real, non-automated Chrome). It closes itself once signed in.
 - **Auto-switch on usage limit.** The active account's background page is checked every few seconds for usage-limit messages and expired logins. When one appears, the app marks that account as out of usage with its reset time (or a fallback cooldown), moves to the next usable account round-robin, opens a fresh chat there, and sends the conversation transcript plus the pending message as a handoff prompt. The reply streams back into the app's chat window.
@@ -43,7 +43,7 @@ On a fresh machine the first-run "Add account" dialog appears automatically. Exi
 
 ## Share it with other people
 
-Send them `Claude Switcher 2.4.5.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. For smaller uploads there is also `Claude Switcher 2.4.5-lite.zip`, which fetches the Node runtime on first launch. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
+Send them `Claude Switcher 2.4.6.zip` (about 37 MB) - it contains the exe, `cas.exe` for the terminal mode, and a plain-English `README.txt` quick start. Nothing else to install except Chrome or Edge. For smaller uploads there is also `Claude Switcher 2.4.6-lite.zip`, which fetches the Node runtime on first launch. Their data stays in their own `%LOCALAPPDATA%\ClaudeSwitcher`.
 
 Or send the one-command installer:
 
@@ -82,7 +82,7 @@ node test\connectors-check.js
 | `build/build.js` | esbuild bundle → Node single-executable blob → rcedit icon/version → postject inject → PE subsystem set to Windows GUI (no console window) → compile `cas.exe` → optional code signing → release zip. |
 | `build/build-lite.js` | Tiny launcher (downloads the Node runtime on first run) → compile `cas.exe` → optional code signing → lite zip. |
 | `build/sign.js` | Optional code signing hook (`CAS_SIGN_PFX` + `CAS_SIGN_PFX_PASSWORD` with signtool, or `CAS_SIGN_CMD` for Azure Trusted Signing / any provider). Skips with a note when nothing is configured. |
-| `build/make-icon.js` | Generates `build/icon.ico` (orange tile, two arrows). |
+| `build/make-icon.js` | Generates `build/icon.ico` (multi-resolution 16–256 px from `build/logo-sheet.png`) and `src/favicon.js`. |
 | `test/mock-test.js` | Offline smoke test against a fake Claude page in headless Chrome (send via Enter and via Send button, reply streaming, DOM scrape, limit detect + reset parsing, ready, login detect). |
 | `test/ui-check.js` | Dev-only visual/UI smoke check (spawns the server on a temp data dir and drives the UI in headless Chrome, saving screenshots). |
 
@@ -121,7 +121,7 @@ REST: `GET /api/connectors` (connectors + plugins), `POST /api/connectors`, `POS
 node build\build.js
 ```
 
-Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 2.4.5.zip` (plus `Claude Switcher 2.4.5-lite.zip` from `node build\build-lite.js`).
+Outputs `dist\Claude Switcher.exe`, `dist\cas.exe`, `dist\README.txt`, and `Downloads\Claude Switcher 2.4.6.zip` (plus `Claude Switcher 2.4.6-lite.zip` from `node build\build-lite.js`).
 
 Code signing is optional: set `CAS_SIGN_PFX` (path to a `.pfx`) and `CAS_SIGN_PFX_PASSWORD`, or set `CAS_SIGN_CMD` to any command template containing `{exe}` (for Azure Trusted Signing via `trusted-signing-cli`, etc.). Without either, the build prints `Code signing skipped` and continues.
 

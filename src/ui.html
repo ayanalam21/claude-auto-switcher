@@ -91,12 +91,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .side-brand{display:flex;align-items:center;gap:7px;padding:11px 8px 8px 12px;flex:none}
 .brand-mark{
-  width:28px;height:28px;display:grid;place-items:center;flex:none;padding:5px;border-radius:8px;
-  background:linear-gradient(150deg,rgba(255,255,255,.18),rgba(255,255,255,0) 55%),var(--logo-bg);
-  color:var(--logo-fg);
-  box-shadow:0 1px 2px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.28);
+  width:28px;height:28px;display:grid;place-items:center;flex:none;border-radius:23.75%;
+  background:linear-gradient(135deg,#f79f6c 0%,#e07048 50%,#c85133 100%);
+  color:#fff1d6;
+  box-shadow:0 1px 2px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.22);
 }
-.brand-mark svg{display:block;shape-rendering:geometricPrecision}
+.brand-mark svg{display:block;width:100%;height:100%;shape-rendering:geometricPrecision}
 .brand-name{flex:1;min-width:0;font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:-.015em;line-height:1;color:var(--ink);user-select:none}
 .icon-btn{
   position:relative;
@@ -436,8 +436,8 @@ html.theme-glass .banner.busy b{color:#fde4d8}
   display:flex;align-items:center;justify-content:center;gap:11px;
   margin:0 0 22px;max-width:100%;text-align:left;
 }
-.greet-logo{width:34px;height:34px;flex:none;color:var(--accent);display:grid;place-items:center}
-.greet-logo svg{display:block;shape-rendering:geometricPrecision}
+.greet-logo{width:34px;height:34px;flex:none;color:#fff1d6;display:grid;place-items:center;border-radius:23.75%;background:linear-gradient(135deg,#f79f6c 0%,#e07048 50%,#c85133 100%);box-shadow:0 2px 6px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.22)}
+.greet-logo svg{display:block;width:100%;height:100%;shape-rendering:geometricPrecision}
 .greeting h2{
   margin:0;font-family:var(--serif);font-size:31px;font-weight:500;line-height:1.18;
   letter-spacing:-.012em;color:var(--ink);overflow-wrap:anywhere;
@@ -466,8 +466,8 @@ html.theme-glass .banner.busy b{color:#fde4d8}
 .msg.system{align-self:center;max-width:94%;text-align:center}
 .sys{font-size:12px;color:var(--faint);line-height:1.55;padding:0 12px}
 .who{display:flex;align-items:center;gap:6px;margin:0 2px 7px;font-size:12px;color:var(--faint);line-height:1.3}
-.who-mark{width:14px;height:14px;flex:none;color:var(--accent);display:grid;place-items:center}
-.who-mark svg{display:block;shape-rendering:geometricPrecision}
+.who-mark{width:15px;height:15px;flex:none;color:#fff1d6;display:grid;place-items:center;border-radius:23.75%;background:linear-gradient(135deg,#f79f6c 0%,#e07048 50%,#c85133 100%)}
+.who-mark svg{display:block;width:100%;height:100%;shape-rendering:geometricPrecision}
 .who-name{font-weight:600;color:var(--muted)}
 .via{
   font-size:11px;color:var(--faint);padding:1px 7px;border-radius:999px;
@@ -1855,13 +1855,13 @@ html.theme-glass .top-load{
 .sv-orbit.o2{inset:22px;animation:spinRev 2.7s linear infinite}
 .sv-orbit.o2::before{top:auto;bottom:-2px;width:7px;height:7px;background:#f0abfc;box-shadow:0 0 14px 3px rgba(244,114,182,.9)}
 .sv-logo{
-  position:relative;width:80px;height:80px;border-radius:24px;display:grid;place-items:center;color:#fff7f2;
-  background:linear-gradient(150deg,#e8936f 0%,#d97757 46%,#c15a3b 100%);
-  border:1px solid rgba(255,247,242,.34);
-  box-shadow:0 20px 44px -14px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.34);
+  position:relative;width:80px;height:80px;border-radius:23.75%;display:grid;place-items:center;color:#fff1d6;
+  background:linear-gradient(135deg,#f79f6c 0%,#e07048 50%,#c85133 100%);
+  border:1px solid rgba(255,241,214,.3);
+  box-shadow:0 20px 44px -14px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.3);
   animation:svLogo 1.7s ease-in-out infinite;
 }
-.sv-logo svg{width:44px;height:44px;display:block;shape-rendering:geometricPrecision}
+.sv-logo svg{width:100%;height:100%;display:block;shape-rendering:geometricPrecision}
 @keyframes svLogo{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.05)}}
 .sv-beam{
   position:absolute;left:-26px;right:-26px;top:50%;height:2px;border-radius:99px;
@@ -2694,7 +2694,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <button class="btn small" id="sOpenConnectors" type="button"><span class="ic ic-connectors" aria-hidden="true"></span>Manage</button>
     </div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.4.5</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.4.6</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button"><span class="ic ic-check-updates" aria-hidden="true"></span>Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -2807,7 +2807,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <span class="sv-ring r1"></span><span class="sv-ring r2"></span><span class="sv-ring r3"></span>
       <span class="sv-pulse"></span><span class="sv-pulse p2"></span>
       <span class="sv-orbit"></span><span class="sv-orbit o2"></span>
-      <span class="sv-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 1.9v20.2M1.9 12h20.2"/><path d="M5.35 5.35 18.65 18.65M18.65 5.35 5.35 18.65" opacity=".82"/></svg></span>
+      <span class="sv-logo" id="svLogo"></span>
     </div>
     <div class="sv-kicker" id="svKicker">Switching account</div>
     <div class="sv-names"><b id="svFrom">Main</b><span class="sv-arrow"><i></i><i></i><i></i></span><b id="svTo">Next</b></div>
@@ -2839,8 +2839,10 @@ const ICON_AUDIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
 const ICON_CLOCK = ic('chat');
 const ICON_DOTS = ic('chat-actions');
-// Claude-style spark: eight rays around a bright core.
-const LOGO_SVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 1.9v20.2M1.9 12h20.2"/><path d="M5.35 5.35 18.65 18.65M18.65 5.35 5.35 18.65" opacity=".82"/></svg>';
+// Claude Switcher mark: twelve cream rays (six long, six short) sized to the
+// 320px master tile in build/logo-sheet.png; the tile itself is the CSS
+// gradient on the container so the ray SVG can spin without moving the tile.
+const LOGO_SVG = '<svg viewBox="0 0 320 320" width="100%" height="100%" fill="currentColor" aria-hidden="true"><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(0 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(30 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(60 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(90 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(120 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(150 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(180 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(210 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(240 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(270 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(300 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(330 160 160)"/></svg>';
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 let state = null;
@@ -8395,6 +8397,7 @@ function setupNumberSteppers() {
 setupNumberSteppers();
 $('#brandMark').innerHTML = LOGO_SVG;
 $('#greetLogo').innerHTML = LOGO_SVG;
+$('#svLogo').innerHTML = LOGO_SVG;
 fetch('/api/state').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) onState(j); }).catch(() => {});
 connect();
 $('#input').focus();

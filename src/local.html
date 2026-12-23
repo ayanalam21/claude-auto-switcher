@@ -94,16 +94,16 @@ header{
 }
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
 .mark{
-  position:relative;width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:9px;
-  color:#fff7f2;background:linear-gradient(150deg,#e8936f 0%,#d97757 48%,#c15a3b 100%);
-  box-shadow:0 6px 16px -6px rgba(193,90,59,.65),inset 0 1px 0 rgba(255,255,255,.3);
+  position:relative;width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:23.75%;
+  color:#fff1d6;background:linear-gradient(135deg,#f79f6c 0%,#e07048 50%,#c85133 100%);
+  box-shadow:0 6px 16px -6px rgba(200,81,51,.65),inset 0 1px 0 rgba(255,255,255,.22);
 }
 .mark::after{
   content:"";position:absolute;inset:-4px;border-radius:13px;z-index:0;
   background:radial-gradient(circle,rgba(var(--accent-rgb),.3),rgba(var(--accent-rgb),0) 70%);
   animation:corePulse 4.2s ease-in-out infinite;pointer-events:none;
 }
-.mark svg{position:relative;z-index:1;display:block;width:22px;height:22px;animation:markSpin 18s linear infinite;will-change:transform;shape-rendering:geometricPrecision}
+.mark svg{position:relative;z-index:1;display:block;width:100%;height:100%;animation:markSpin 18s linear infinite;will-change:transform;shape-rendering:geometricPrecision}
 .brand-name{font-family:var(--serif);font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
 .badge{
   display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
@@ -363,7 +363,7 @@ footer b{color:var(--muted);font-weight:600}
 <div class="wrap">
   <header>
     <div class="brand">
-      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 2.4v19.2M2.4 12h19.2"/><path d="M5.25 5.25 18.75 18.75M18.75 5.25 5.25 18.75" opacity=".82"/></svg></span>
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 320 320" width="100%" height="100%" fill="currentColor" aria-hidden="true"><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(0 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(30 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(60 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(90 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(120 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(150 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(180 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(210 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(240 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(270 160 160)"/><rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" transform="rotate(300 160 160)"/><rect x="152.75" y="80" width="14.5" height="80" rx="3" transform="rotate(330 160 160)"/></svg></span>
       <span class="brand-name">Claude Switcher</span>
       <span class="badge"><span class="dot"></span>Localhost</span>
     </div>
