@@ -26,8 +26,8 @@ const { FAVICON_ICO } = require('./favicon');
 const _rawPort = Number(process.env.SWITCHER_PORT);
 const APP_PORT = Number.isInteger(_rawPort) && _rawPort >= 1 && _rawPort <= 65535 ? _rawPort : 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.4.0';
-const APP_VERSION = 22;
+const APP_VERSION_NAME = '2.4.1';
+const APP_VERSION = 23;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -2180,6 +2180,35 @@ function openShell() {
   }
 }
 
+/** Locate cas.exe, the console launcher for the bundled terminal UI. */
+function findCasExe() {
+  const candidates = [
+    path.join(path.dirname(process.execPath), 'cas.exe'),
+    path.join(__dirname, '..', 'dist', 'cas.exe'),
+    path.join(process.env.LOCALAPPDATA || '', 'ClaudeSwitcher', 'app', 'cas.exe'),
+  ];
+  // Packaged exe: cas.exe sits beside the app; dev: `node src/main.js` + dist\cas.exe.
+  for (const c of candidates) { try { if (c && fs.existsSync(c)) return c; } catch { /* next */ } }
+  return null;
+}
+
+/** Open the Claude Code-styled terminal UI in a fresh console window. */
+function openTerminal() {
+  const cas = findCasExe();
+  if (!cas) { log('Could not open the terminal: cas.exe was not found beside the app.', 'error'); return false; }
+  try {
+    const args = [];
+    if (APP_PORT !== 8787) args.push('--port', String(APP_PORT));
+    const p = spawn(cas, args, { cwd: path.dirname(cas), detached: true, stdio: 'ignore', windowsHide: false });
+    p.on('error', (e) => log('Could not open the terminal: ' + e.message, 'error'));
+    p.unref();
+    return true;
+  } catch (e) {
+    log('Could not open the terminal: ' + e.message, 'error');
+    return false;
+  }
+}
+
 /** Open the dedicated localhost web UI in the user's normal browser. */
 function openLocalhost() {
   const url = `http://127.0.0.1:${APP_PORT}/local`;
@@ -2552,6 +2581,11 @@ async function handleApi(req, res, url) {
     const url = `http://127.0.0.1:${APP_PORT}/local`;
     const ok = NO_SHELL ? true : openLocalhost();
     return sendJson(res, 200, { ok, url });
+  }
+
+  if (method === 'POST' && url.pathname === '/api/terminal/open') {
+    const ok = openTerminal();
+    return sendJson(res, ok ? 200 : 500, ok ? { ok: true } : { error: 'Could not open the terminal (cas.exe not found).' });
   }
 
   // ---------------- accounts

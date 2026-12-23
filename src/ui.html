@@ -2184,6 +2184,10 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
         <span class="nav-label">Localhost</span>
       </button>
+      <button class="nav-row" id="navTerminal" type="button" title="Open the Claude Code-style terminal UI (cas)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+        <span class="nav-label">Terminal</span>
+      </button>
     </nav>
 
     <div class="chats-head" id="chatsHead">
@@ -2676,7 +2680,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <button class="btn small" id="sOpenConnectors" type="button">Manage</button>
     </div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.4.0</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.4.1</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -5474,6 +5478,12 @@ $('#navLocal').addEventListener('click', async () => {
   try {
     const j = await api('POST', '/api/localhost/open');
     toast('Opened localhost' + (j && j.url ? ' — ' + j.url : ''));
+  } catch (e) { toast(e.message, true); }
+});
+$('#navTerminal').addEventListener('click', async () => {
+  try {
+    await api('POST', '/api/terminal/open');
+    toast('Opened terminal — cas');
   } catch (e) { toast(e.message, true); }
 });
 $('#logClose').addEventListener('click', () => setDrawer(false));
