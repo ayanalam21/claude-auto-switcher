@@ -1,15 +1,39 @@
 'use strict';
-// Generates build/icon.ico (256x256 PNG-in-ICO): orange rounded tile with two white arrows.
+// Generates build/icon.ico (multi-resolution: 16-48 as 32-bit DIBs, 64-256 as
+// PNG) from the shared Claude Switcher mark: coral rounded tile with a cream
+// eight-ray starburst. Also writes src/favicon.js so the local server can
+// serve the exact same crisp icon to the app window / browser tabs.
+//
+// Single 256px frames look blurry on the taskbar at 100-200% DPI because the
+// shell rescales them; native frames for every shell size keep edges sharp.
 
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const S = 256;
-const px = Buffer.alloc(S * S * 4);
+const OUT_ICO = path.join(__dirname, 'icon.ico');
+const OUT_FAVICON = path.join(__dirname, '..', 'src', 'favicon.js');
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, t) => a + (b - a) * t;
+// Mark geometry in 256-unit space.
+const TILE = { x0: 24, y0: 24, x1: 232, y1: 232, r: 52 };
+const CORAL_TOP = [228, 137, 107];
+const CORAL_BOTTOM = [201, 96, 65];
+const CREAM = [255, 247, 242];
+const RAYS = [
+  // cardinal: far, full weight
+  { cx: 0, cy: -1, len: 74, w: 11, a: 1 },
+  { cx: 1, cy: 0, len: 74, w: 11, a: 1 },
+  { cx: 0, cy: 1, len: 74, w: 11, a: 1 },
+  { cx: -1, cy: 0, len: 74, w: 11, a: 1 },
+  // diagonals: slightly shorter and lighter so the mark reads as a burst, not a plus
+  { cx: 0.70710678, cy: -0.70710678, len: 58, w: 9, a: 0.94 },
+  { cx: 0.70710678, cy: 0.70710678, len: 58, w: 9, a: 0.94 },
+  { cx: -0.70710678, cy: 0.70710678, len: 58, w: 9, a: 0.94 },
+  { cx: -0.70710678, cy: -0.70710678, len: 58, w: 9, a: 0.94 },
+];
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
 
 function insideRoundRect(x, y, x0, y0, x1, y1, r) {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
@@ -19,98 +43,166 @@ function insideRoundRect(x, y, x0, y0, x1, y1, r) {
   return dx * dx + dy * dy <= r * r;
 }
 
-function tri(px0, py0, px1, py1, px2, py2, x, y) {
-  const d1 = (x - px1) * (py0 - py1) - (px0 - px1) * (y - py1);
-  const d2 = (x - px2) * (py1 - py2) - (px1 - px2) * (y - py2);
-  const d3 = (x - px0) * (py2 - py0) - (px2 - px0) * (y - py0);
-  const neg = d1 < 0 || d2 < 0 || d3 < 0;
-  const pos = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(neg && pos);
+function distToSegment(px, py, ax, ay, bx, by) {
+  const vx = bx - ax, vy = by - ay;
+  const l2 = vx * vx + vy * vy;
+  let t = l2 > 0 ? ((px - ax) * vx + (py - ay) * vy) / l2 : 0;
+  t = clamp(t, 0, 1);
+  const dx = px - (ax + vx * t), dy = py - (ay + vy * t);
+  return Math.sqrt(dx * dx + dy * dy);
 }
 
-// sample 3x3 for anti-aliasing
-const OFF = [-0.333, 0, 0.333];
-const ARROW1 = () => {
-  // top: shaft 62..172 y 86..106 ; head (172,64)-(210,96)-(172,128)
-  // bottom: shaft 84..194 y 150..170 ; head (84,128)-(46,160)-(84,192)
-};
-function arrowAlpha(x, y) {
-  // returns 0..1 coverage of the white arrow shapes at pixel center-ish
-  const inShaft1 = x >= 62 && x <= 174 && y >= 86 && y <= 106;
-  const inHead1 = tri(174, 62, 212, 96, 174, 130, x, y);
-  const inShaft2 = x >= 82 && x <= 194 && y >= 150 && y <= 170;
-  const inHead2 = tri(82, 126, 44, 160, 82, 194, x, y);
-  return inShaft1 || inHead1 || inShaft2 || inHead2 ? 1 : 0;
-}
-function tileAlpha(x, y) {
-  return insideRoundRect(x, y, 8, 8, 248, 248, 54) ? 1 : 0;
+/**
+ * Sample the icon at 256-space point (x, y). Returns [r,g,b,alpha] with
+ * straight (non-premultiplied) alpha in 0..1. Position of the mark is the same
+ * for every output size, so small frames are drawn natively instead of scaled.
+ */
+function sampleMark(x, y) {
+  if (!insideRoundRect(x, y, TILE.x0, TILE.y0, TILE.x1, TILE.y1, TILE.r)) return null;
+  const t = clamp(((x - TILE.x0) + (y - TILE.y0)) / ((TILE.x1 - TILE.x0) + (TILE.y1 - TILE.y0)), 0, 1);
+  let r = lerp(CORAL_TOP[0], CORAL_BOTTOM[0], t);
+  let g = lerp(CORAL_TOP[1], CORAL_BOTTOM[1], t);
+  let b = lerp(CORAL_TOP[2], CORAL_BOTTOM[2], t);
+  // Soft top sheen (the same tile highlight the old icon used, kept subtle).
+  const sheen = clamp(1 - (y - 40) / 150, 0, 1) * 0.10;
+  r = lerp(r, 255, sheen); g = lerp(g, 255, sheen); b = lerp(b, 255, sheen);
+  // Rays: capsules from the hub outward, blended cream over the coral.
+  let a = 0;
+  for (const ray of RAYS) {
+    const tx = 128 + ray.cx * ray.len, ty = 128 + ray.cy * ray.len;
+    // Slightly pull the start toward the hub so opposite rays meet as one mark.
+    if (distToSegment(x, y, 128, 128, tx, ty) <= ray.w) { a = Math.max(a, ray.a); }
+  }
+  if (a > 0) {
+    r = lerp(r, CREAM[0], a); g = lerp(g, CREAM[1], a); b = lerp(b, CREAM[2], a);
+  }
+  return [r, g, b, 1];
 }
 
-for (let y = 0; y < S; y++) {
-  for (let x = 0; x < S; x++) {
-    let r = 0, g = 0, b = 0, a = 0;
-    for (const oy of OFF) for (const ox of OFF) {
-      const sx = x + 0.5 + ox, sy = y + 0.5 + oy;
-      const ta = tileAlpha(sx, sy);
-      if (!ta) continue;
-      let cr, cg, cb;
-      const t = clamp((sx + sy) / (2 * S), 0, 1);
-      cr = lerp(231, 194, t); cg = lerp(144, 96, t); cb = lerp(114, 63, t);
-      // subtle top sheen
-      if (sy < 120) { const sh = (1 - sy / 120) * 0.08; cr += 255 * sh; cg += 255 * sh; cb += 255 * sh; }
-      if (arrowAlpha(sx, sy)) { cr = 255; cg = 247; cb = 242; }
-      r += cr; g += cg; b += cb; a += ta;
-    }
-    const n = OFF.length * OFF.length;
-    const i = (y * S + x) * 4;
-    if (a > 0) {
-      px[i] = clamp(Math.round(r / a), 0, 255);
-      px[i + 1] = clamp(Math.round(g / a), 0, 255);
-      px[i + 2] = clamp(Math.round(b / a), 0, 255);
-      px[i + 3] = clamp(Math.round((a / n) * 255), 0, 255);
+/** Render one native size to straight RGBA bytes (top-down). */
+function renderRGBA(S) {
+  const out = Buffer.alloc(S * S * 4);
+  const scale = 256 / S;
+  // Adaptive grid: 16px gets 8x8 samples to keep the tiny starburst crisp.
+  const K = S <= 24 ? 8 : S <= 64 ? 5 : 4;
+  const inv = 1 / (K * K);
+  for (let py = 0; py < S; py++) {
+    for (let px = 0; px < S; px++) {
+      let r = 0, g = 0, b = 0, cover = 0;
+      for (let sy = 0; sy < K; sy++) {
+        for (let sx = 0; sx < K; sx++) {
+          const x = (px + (sx + 0.5) / K) * scale;
+          const y = (py + (sy + 0.5) / K) * scale;
+          const hit = sampleMark(x, y);
+          if (hit) { r += hit[0]; g += hit[1]; b += hit[2]; cover += 1; }
+        }
+      }
+      const i = (py * S + px) * 4;
+      if (cover > 0) {
+        const n = cover * inv;
+        out[i] = Math.round(r / cover);
+        out[i + 1] = Math.round(g / cover);
+        out[i + 2] = Math.round(b / cover);
+        out[i + 3] = Math.round(255 * n);
+      }
     }
   }
+  return out;
 }
 
-// ---- PNG encode
-const crcTable = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
-  return t;
-})();
+// ---- PNG encoder -----------------------------------------------------------
 function crc32(buf) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
+  let c, crc = ~0;
+  for (let n = 0; n < buf.length; n++) {
+    c = (crc ^ buf[n]) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return ~crc >>> 0;
 }
-function chunk(type, data) {
+function pngChunk(type, data) {
   const len = Buffer.alloc(4); len.writeUInt32BE(data.length, 0);
-  const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td), 0);
-  return Buffer.concat([len, td, crc]);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body), 0);
+  return Buffer.concat([len, body, crc]);
 }
-const raw = Buffer.alloc(S * (S * 4 + 1));
-for (let y = 0; y < S; y++) {
-  raw[y * (S * 4 + 1)] = 0;
-  px.copy(raw, y * (S * 4 + 1) + 1, y * S * 4, (y + 1) * S * 4);
+function encodePNG(px, S) {
+  const raw = Buffer.alloc(S * (S * 4 + 1));
+  for (let y = 0; y < S; y++) {
+    raw[y * (S * 4 + 1)] = 0;
+    px.copy(raw, y * (S * 4 + 1) + 1, y * S * 4, (y + 1) * S * 4);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(S, 0); ihdr.writeUInt32BE(S, 4);
+  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
 }
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(S, 0); ihdr.writeUInt32BE(S, 4); ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-const png = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  chunk('IHDR', ihdr),
-  chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
-  chunk('IEND', Buffer.alloc(0)),
-]);
 
-// ---- ICO wrapper (single 256x256 PNG entry)
-const ico = Buffer.alloc(6 + 16);
-ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);
-ico[6] = 0; ico[7] = 0; ico[8] = 0; ico[9] = 0;
-ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12);
-ico.writeUInt32LE(png.length, 14);
-ico.writeUInt32LE(22, 18);
+// ---- DIB encoder (32-bit BGRA + 1-bit AND mask, bottom-up) -----------------
+function encodeDIB(px, S) {
+  const maskStride = ((S + 31) >> 5) * 4;
+  const pixelBytes = S * S * 4;
+  const maskBytes = maskStride * S;
+  const dib = Buffer.alloc(40 + pixelBytes + maskBytes);
+  dib.writeUInt32LE(40, 0);            // biSize
+  dib.writeInt32LE(S, 4);              // biWidth
+  dib.writeInt32LE(S * 2, 8);          // biHeight (XOR + AND masks)
+  dib.writeUInt16LE(1, 12);            // biPlanes
+  dib.writeUInt16LE(32, 14);           // biBitCount
+  dib.writeUInt32LE(0, 16);            // BI_RGB
+  dib.writeUInt32LE(pixelBytes + maskBytes, 20); // biSizeImage
+  let p = 40;
+  for (let y = S - 1; y >= 0; y--) {   // bottom-up
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4;
+      dib[p++] = px[i + 2]; // B
+      dib[p++] = px[i + 1]; // G
+      dib[p++] = px[i];     // R
+      dib[p++] = px[i + 3]; // A (straight alpha)
+    }
+  }
+  // AND mask rows stay zero: alpha carries transparency for 32-bit icons.
+  return dib;
+}
 
-const out = path.join(__dirname, 'icon.ico');
-fs.writeFileSync(out, Buffer.concat([ico, png]));
-console.log('Wrote', out, fs.statSync(out).size, 'bytes');
+const SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+const PNG_MIN = 64;
+const entries = SIZES.map((S) => {
+  const rgba = renderRGBA(S);
+  const data = S >= PNG_MIN ? encodePNG(rgba, S) : encodeDIB(rgba, S);
+  return { S, data };
+});
+
+// ---- ICO container ---------------------------------------------------------
+const header = Buffer.alloc(6);
+header.writeUInt16LE(0, 0);            // reserved
+header.writeUInt16LE(1, 2);            // type: icon
+header.writeUInt16LE(entries.length, 4);
+const dir = Buffer.alloc(16 * entries.length);
+let offset = 6 + dir.length;
+entries.forEach((e, i) => {
+  const o = i * 16;
+  dir[o] = e.S >= 256 ? 0 : e.S;       // width (0 = 256)
+  dir[o + 1] = e.S >= 256 ? 0 : e.S;   // height
+  dir[o + 2] = 0;                      // colour count
+  dir[o + 3] = 0;                      // reserved
+  dir.writeUInt16LE(1, o + 4);         // planes
+  dir.writeUInt16LE(32, o + 6);        // bpp
+  dir.writeUInt32LE(e.data.length, o + 8);
+  dir.writeUInt32LE(offset, o + 12);
+  offset += e.data.length;
+});
+const ico = Buffer.concat([header, dir, ...entries.map((e) => e.data)]);
+fs.writeFileSync(OUT_ICO, ico);
+console.log('Wrote', OUT_ICO, ico.length, 'bytes', '(' + SIZES.join(',') + ')');
+
+// Same bytes served at /favicon.ico so browser tabs and the app window show
+// the identical crisp icon, independent of accent recolouring.
+const faviconJs = `'use strict';\n// GENERATED by build/make-icon.js — do not hand-edit.\n// Base64 of build/icon.ico; served at /favicon.ico.\nconst FAVICON_ICO_B64 = ${JSON.stringify(ico.toString('base64'))};\nconst FAVICON_ICO = Buffer.from(FAVICON_ICO_B64, 'base64');\nmodule.exports = { FAVICON_ICO_B64, FAVICON_ICO };\n`;
+fs.writeFileSync(OUT_FAVICON, faviconJs);
+console.log('Wrote', OUT_FAVICON, faviconJs.length, 'chars');

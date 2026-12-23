@@ -21,12 +21,13 @@ const cdp = require('./cdp');
 const claude = require('./claude');
 const connectors = require('./connectors');
 const { parseReset, buildHandoff } = require('./handoff');
+const { FAVICON_ICO } = require('./favicon');
 
 const _rawPort = Number(process.env.SWITCHER_PORT);
 const APP_PORT = Number.isInteger(_rawPort) && _rawPort >= 1 && _rawPort <= 65535 ? _rawPort : 8787;
 const APP_NAME = 'claude-auto-switcher';
-const APP_VERSION_NAME = '2.3.0';
-const APP_VERSION = 21;
+const APP_VERSION_NAME = '2.4.0';
+const APP_VERSION = 22;
 const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
@@ -3378,6 +3379,13 @@ const server = http.createServer(async (req, res) => {
         'Referrer-Policy': 'no-referrer',
       });
       return res.end(UI_HTML());
+    }
+    if (req.method === 'GET' && url.pathname === '/favicon.ico') {
+      res.writeHead(200, {
+        'Content-Type': 'image/x-icon', 'Content-Length': FAVICON_ICO.length,
+        'Cache-Control': 'public, max-age=3600',
+      });
+      return res.end(FAVICON_ICO);
     }
     if (req.method === 'GET' && (url.pathname === '/local' || url.pathname === '/localhost')) {
       res.writeHead(200, {

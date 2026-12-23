@@ -15,27 +15,30 @@
 // Tests require() this file; keep the exported helpers pure.
 
 const http = require('http');
+const os = require('os');
 
 const APP_PORT = Number(process.env.SWITCHER_PORT) || 8787;
 // Kept in step with package.json by test/tui-check.js.
-const TUI_VERSION = '2.3.0';
-const TUI_VERSION_NUM = 21;
-// Braille dots look best in Windows Terminal and most modern terminals; set
+const TUI_VERSION = '2.4.0';
+const TUI_VERSION_NUM = 22;
+// The star cycle is the Claude Code-flavoured default; ASCII stays available.
 // CAS_ASCII=1 (or --ascii-spinner) for the classic | / - \ fallback.
-const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const SPIN = /^(1|true|yes)$/i.test(process.env.CAS_ASCII || '') ? ['|', '/', '-', '\\'] : ['·', '✢', '✳', '✶', '✻', '✽'];
 
 /* ════════════════════════════════════════════════════════════════════════════
  *  Palette
  * ════════════════════════════════════════════════════════════════════════════ */
+// Warm charcoal room, cream ink, Claude coral. Every colour pair keeps >= 4.5:1
+// on bg/panel so dim copy and status chips stay readable in Windows Terminal.
 const P = {
-  bg: '#0b0d12', panel: '#11141c', raised: '#171b25', well: '#0e1118',
-  border: '#262c3a', borderHi: '#3c465c',
-  text: '#e9ecf3', bright: '#ffffff', dim: '#9aa3b7', faint: '#687288',
-  accent: '#ff9d52', accent2: '#ffc66e', accentDim: '#a5683a',
-  green: '#5fd08a', amber: '#f2bf5e', red: '#ff7070', blue: '#7fbcff', code: '#8fe3c4',
-  onAccent: '#1b1206',
-  bannerDone: '#14231b', bannerInfo: '#1c1a15', bannerWarn: '#241d12', bannerErr: '#291619',
-  bubble: '#161b26', codeBg: '#181c27', selBg: '#212838',
+  bg: '#1a1714', panel: '#201c18', raised: '#27221d', well: '#14110f',
+  border: '#3a322b', borderHi: '#5a4c40',
+  text: '#e8e1d6', bright: '#fff8ee', dim: '#b5a898', faint: '#8f8272',
+  accent: '#d97757', accent2: '#f0b188', accentDim: '#a85c42',
+  green: '#7fcf8e', amber: '#e8b86a', red: '#f0806e', blue: '#7fb8e6', code: '#e6c19a',
+  onAccent: '#1b0f08',
+  bannerDone: '#1b2a1e', bannerInfo: '#262018', bannerWarn: '#302518', bannerErr: '#321c18',
+  bubble: '#241e19', codeBg: '#191512', selBg: '#342b22',
 };
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -399,7 +402,7 @@ function mdLines(text, width) {
     if (inCode) {
       const inner = width - 2;
       for (const piece of hardWrap(raw, inner)) {
-        const runs = [run('▎ ', { fg: P.accentDim, bg: P.codeBg }), run(piece, { fg: '#dfe6f3', bg: P.codeBg })];
+        const runs = [run('▎ ', { fg: P.accentDim, bg: P.codeBg }), run(piece, { fg: P.text, bg: P.codeBg })];
         const pad = inner - strWidth(piece);
         if (pad > 0) runs.push(run(' '.repeat(pad), { bg: P.codeBg }));
         out.push(runs);
@@ -485,7 +488,7 @@ function buildTranscript(state, width, ctx) {
     // assistant
     gap();
     const streaming = !!m.streaming;
-    const left = [run('✦ ', { fg: P.accent2, b: true }), run('CLAUDE', { fg: P.accent2, b: true })];
+    const left = [run('✻ ', { fg: P.accent, b: true }), run('CLAUDE', { fg: P.accent2, b: true })];
     if (m.accountName) left.push(run('  via ' + m.accountName, { fg: P.dim }));
     if (streaming) left.push(run('  ' + spinner(tick) + ' ' + phaseLabel(state), { fg: P.accent }));
     out.push(alignLR(left, [run(when, { fg: P.faint })], width));
@@ -533,48 +536,169 @@ function brandRuns(text, bold) {
   return out;
 }
 
-/** Centred empty-state / dashboard shown when there is nothing to talk about yet. */
+/** Working directory for the Claude Code-style `cwd` line, home collapsed. */
+function cwdLabel() {
+  let cwd = '';
+  try { cwd = process.cwd(); } catch { cwd = ''; }
+  try {
+    const home = os.homedir();
+    if (home && cwd.toLowerCase().startsWith(home.toLowerCase())) cwd = '~' + cwd.slice(home.length);
+  } catch { /* keep the absolute path */ }
+  return cwd || '~';
+}
+
+/** Three-row block critter from the Claude Code terminal family (10 cols). */
+const CRITTER_ROWS = [' ▐▛███▜▌ ', '▝▜█████▛▘ ', '  ▘▘ ▝▝   '];
+const CRITTER_W = 10;
+function critterRuns(i) {
+  const fg = i === 2 ? P.accentDim : P.accent;
+  return [run(CRITTER_ROWS[i], { fg, b: true })];
+}
+function centerLine(runs, W) {
+  const w = runsWidth(runs);
+  if (w >= W) return fitRuns(runs, W);
+  return fitRuns([run(' '.repeat(Math.floor((W - w) / 2)), null), ...runs], W);
+}
+
+/** Tips / what's-new columns for the welcome panel (runs per line, clipped to `w`). */
+function welcomeTips(w, hasAccounts) {
+  const rows = [];
+  const add = (runs) => rows.push(clipRuns(runs, w));
+  add([run('Tips for getting started', { fg: P.accent2, b: true })]);
+  const tips = hasAccounts
+    ? [['/add Work', 'add or sign in'], ['/use Work', 'switch account'], ['/auto on', 'auto-switch'], ['Ctrl+P', 'command palette']]
+    : [['/add Work', 'Claude or Google'], ['/add Personal', 'Google account'], ['/use Name', 'switch account']];
+  for (const [cmd, desc] of tips) add([run('• ', { fg: P.accent }), run(cmd, { fg: P.accent, b: true }), run(' — ' + desc, { fg: P.dim })]);
+  return rows;
+}
+function welcomeNews(w, ver) {
+  const rows = [];
+  const add = (runs) => rows.push(clipRuns(runs, w));
+  add([run("What's new" + (ver ? ' in ' + ver : ''), { fg: P.accent2, b: true })]);
+  add([run('• ', { fg: P.accent }), run('Terminal', { fg: P.accent, b: true }), run(' — Claude Code look', { fg: P.dim })]);
+  add([run('• ', { fg: P.accent }), run('Icons', { fg: P.accent, b: true }), run(' — crisp at every size', { fg: P.dim })]);
+  add([run('• ', { fg: P.accent }), run('Logos', { fg: P.accent, b: true }), run(' — app, terminal, web', { fg: P.dim })]);
+  return rows;
+}
+
+/**
+ * Empty-state welcome shown when there is nothing to talk about yet.
+ * Laid out like the Claude Code terminal welcome panel: a titled rounded box,
+ * the block critter + account status + cwd on the left, tips on the right.
+ */
 function welcomeLines(state, width, height, ctx) {
-  const W = width;
+  const W = Math.max(1, width);
+  const H = Math.max(1, height);
+  const now = (ctx && ctx.now) || Date.now();
   const accs = state.accounts || [];
-  const block = []; // runs per line; the widest line decides the centring
-  const push = (runs) => block.push(runs);
-  // little emblem: a diamond with breathing room
-  push(brandRuns('◆', true).map((r) => ({ t: r.t, s: { ...r.s, fg: P.accent } })));
-  push([]);
-  push(brandRuns('C L A U D E   A U T O   S W I T C H E R', true));
-  push([run('Your accounts. One conversation. One calm room.', { fg: P.dim })]);
-  push([]);
-  if (!accs.length) {
-    push([run('No accounts yet — add your first one to begin.', { fg: P.bright, b: true })]);
-    push([]);
-    const rows = [['/add Work', 'sign in with Claude email'], ['/add Personal google', 'sign in with Google']];
-    const cw = Math.max(...rows.map((r) => strWidth(r[0]))) + 3;
-    for (const [cmd, desc] of rows) push([run(cmd, { fg: P.accent, b: true }), run(' '.repeat(Math.max(2, cw - strWidth(cmd))), null), run(desc, { fg: P.dim })]);
-    push([]);
-    push([run('/help', { fg: P.faint, b: true }), run(' shows every command and shortcut', { fg: P.faint })]);
+  const cur = accs.find((a) => a.isCurrent);
+  const ver = state.versionName ? 'v' + state.versionName : '';
+  const brand = 'Claude Switcher';
+  const cwd = cwdLabel();
+  const st = cur ? statusOf(cur, now) : null;
+  const stRuns = cur
+    ? [run('● ', { fg: st.dot }), run(cur.Name, { fg: P.accent, b: true }), run(' · ' + shortStatus(cur, state, now), { fg: P.dim })]
+    : [run('○ ', { fg: P.amber }), run('No accounts yet', { fg: P.amber, b: true }), run(' — /add', { fg: P.dim })];
+  const cwdRuns = [run('cwd ', { fg: P.faint }), run(cwd, { fg: P.dim })];
+
+  // Tiny panes: flat centred lines instead of a box that would crush its own chrome.
+  if (W < 36 || H < 8) {
+    const lines = [];
+    const titleRuns = [run('✻ ', { fg: P.accent, b: true }), ...brandRuns(brand, true)];
+    const withVer = [...titleRuns, run(' ' + ver, { fg: P.faint })];
+    lines.push(centerLine(runsWidth(withVer) <= W ? withVer : titleRuns, W));
+    lines.push(centerLine(stRuns, W));
+    const sub = accs.length
+      ? [run('cwd ', { fg: P.faint }), run(cwd, { fg: P.dim })]
+      : [run('/add Work', { fg: P.accent, b: true }), run(' · ', { fg: P.borderHi }), run('/add Personal google', { fg: P.accent, b: true })];
+    lines.push(centerLine(sub, W));
+    lines.push(centerLine([run('Your accounts. One conversation.', { fg: P.dim })], W));
+    lines.push(centerLine([run('/help', { fg: P.accent, b: true }), run(' every command', { fg: P.faint }), run('  ·  ', { fg: P.borderHi }), run('Tab', { fg: P.accent, b: true }), run(' panes', { fg: P.faint })], W));
+    return lines.slice(0, H);
+  }
+
+  const panelTitle = '✻ ' + brand + (ver ? ' ' + ver : '');
+  const maxInner = Math.max(1, H - 2);
+
+  // Header block: critter + brand / status / cwd, shared by wide and stacked layouts.
+  const headRows = (colW) => {
+    const textW = Math.max(8, colW - CRITTER_W - 2);
+    // Long absolute paths keep whole trailing folders instead of chopping a name.
+    let shownCwd = cwd;
+    if (strWidth(shownCwd) > textW - 4) {
+      const parts = cwd.split(/[\\/]+/).filter(Boolean);
+      let tail = parts.length ? parts[parts.length - 1] : cwd;
+      for (let i = parts.length - 2; i >= 0; i--) {
+        const cand = parts[i] + '\\' + tail;
+        if (strWidth('…\\' + cand) > textW - 4) break;
+        tail = cand;
+      }
+      shownCwd = '…\\' + tail;
+      while (strWidth(shownCwd) > textW - 4 && shownCwd.length > 1) shownCwd = shownCwd.slice(1);
+    }
+    const text = [
+      clipRuns(brandRuns(brand, true), textW),
+      clipRuns(stRuns, textW),
+      [run('cwd ', { fg: P.faint }), run(shownCwd, { fg: P.dim })],
+    ];
+    const rows = [];
+    for (let i = 0; i < 3; i++) rows.push([...critterRuns(i), run('  ', null), ...fitRuns(text[i], textW)]);
+    return rows;
+  };
+  const introRows = (colW) => {
+    const rows = [];
+    if (accs.length) {
+      rows.push([run('Welcome back!', { fg: P.bright, b: true })]);
+      for (const l of wrapRuns([run('Your accounts. One conversation. One calm room.', { fg: P.dim })], colW)) rows.push(l);
+    } else {
+      rows.push([run('Welcome to Claude Switcher', { fg: P.bright, b: true })]);
+      for (const l of wrapRuns([run('Add your first account to start chatting.', { fg: P.dim })], colW)) rows.push(l);
+    }
+    return rows;
+  };
+  const helpRow = (colW) => clipRuns([run('/help', { fg: P.accent, b: true }), run(' every command', { fg: P.faint }), run('  ·  ', { fg: P.borderHi }), run('Tab', { fg: P.accent, b: true }), run(' panes', { fg: P.faint })], colW);
+  const compactNews = (colW) => clipRuns([run('New in ' + (ver || 'v2.4.0') + '  ', { fg: P.accent, b: true }), run('Claude Code look · crisp icons · logos', { fg: P.dim })], colW);
+
+  let content = [];
+  const wide = W >= 72 && H >= 10;
+  if (wide) {
+    const Wi = W - 4;
+    const gap = 2;
+    const rw = Math.max(34, Math.min(38, Math.floor(Wi * 0.46)));
+    const lw = Math.max(20, Wi - gap - rw);
+    const left = [...headRows(lw), []];
+    for (const r of introRows(lw)) left.push(r);
+    left.push([]);
+    left.push(helpRow(lw));
+
+    let right = welcomeTips(rw, accs.length > 0);
+    const news = welcomeNews(rw, ver);
+    if (maxInner >= right.length + 1 + news.length) right = right.concat([[]], news);
+    else if (maxInner >= right.length + 1 + 3) right = right.concat([[]], news.slice(0, 3));
+
+    const n = Math.min(maxInner, Math.max(left.length, right.length));
+    for (let i = 0; i < n; i++) {
+      content.push([...fitRuns(left[i] || [], lw), run(' '.repeat(gap), null), ...fitRuns(right[i] || [], rw)]);
+    }
   } else {
-    const cur = accs.find((a) => a.isCurrent);
-    push([run('Ready when you are — ', { fg: P.text }), run(cur ? cur.Name : accs[0].Name, { fg: P.accent, b: true }), run(' is the active account.', { fg: P.text })]);
-    push([]);
-    const cmdW = 12;
-    push([run('· ', { fg: P.accent }), run('Enter'.padEnd(cmdW), { fg: P.accent, b: true }), run('sends a message — the reply streams in right here', { fg: P.dim })]);
-    push([run('· ', { fg: P.accent }), run('/chats'.padEnd(cmdW), { fg: P.accent, b: true }), run('reopens past conversations', { fg: P.dim })]);
-    push([run('· ', { fg: P.accent }), run('/add'.padEnd(cmdW), { fg: P.accent, b: true }), run('adds another account', { fg: P.dim }), run('   ·   ', { fg: P.faint }), run('/help', { fg: P.accent, b: true }), run(' shows everything else', { fg: P.dim })]);
+    const Wi = W - 4;
+    const head = headRows(Wi);
+    const intro = introRows(Wi);
+    const tips = welcomeTips(Wi, accs.length > 0);
+    const news = welcomeNews(Wi, ver);
+    content = [...head];
+    // Keep the intro only when the full tips list still fits underneath it.
+    if (maxInner >= 3 + 2 + intro.length + tips.length) content.push([], ...intro, [], ...tips);
+    else content.push([], ...tips);
+    if (content.length + 1 + news.length <= maxInner) content.push([], ...news);
+    else if (content.length + 2 <= maxInner) content.push([], compactNews(Wi));
+    content = content.slice(0, maxInner);
   }
-  // Shrink the block on short terminals: drop blank lines, then trailing lines.
-  const room = Math.max(4, height - 2);
-  while (block.length > room) {
-    const i = block.findIndex((l, k) => k > 0 && l.length === 0);
-    if (i >= 0) block.splice(i - 1 >= 0 ? i : 0, 1); else block.pop();
-  }
-  const bw = Math.max(0, ...block.map((l) => runsWidth(l)));
-  const padL = Math.max(0, Math.floor((W - bw) / 2));
-  const lines = [];
-  const top = Math.max(0, Math.floor((height - block.length) / 2));
-  for (let i = 0; i < top; i++) lines.push(fitRuns([], W));
-  for (const l of block) lines.push(fitRuns([...(padL ? [run(' '.repeat(padL), null)] : []), ...l], W));
-  return lines;
+
+  const panelH = content.length + 2;
+  const panel = boxRows(W, panelH, { bg: P.bg, border: P.borderHi, title: panelTitle, titleFg: P.accent2, titleBg: P.bg }, content);
+  const topPad = H - panelH >= 4 ? 1 : 0;
+  return [...Array(topPad).fill([]), ...panel].slice(0, H);
 }
 /* ════════════════════════════════════════════════════════════════════════════
  *  Sidebar (left pane)
@@ -620,10 +744,22 @@ function buildSidebar(state, width, height, ui, ctx) {
   }
 
   add([]);
-  // Brand
+  // Brand — Claude Code-style critter lockup, with a one-line fallback on
+  // narrow sidebars / short terminals. The footer needs its rows, so only
+  // spend the extra two rows when there is real height underneath.
   const vText = state.versionName ? 'v' + state.versionName : '';
-  const brand = [run('◆ ', { fg: P.accent, b: true }), ...brandRuns('CLAUDE', true)];
-  add(alignLR(brand, vText && W >= 22 ? [run(vText, { fg: P.faint })] : [], W));
+  const lockup = width >= 20 && height >= 16;
+  if (lockup) {
+    const word = [brandRuns('CLAUDE', true), brandRuns('SWITCHER', true), vText ? [run(vText, { fg: P.faint })] : []];
+    for (let i = 0; i < 3; i++) {
+      const tail = word[i] || [];
+      add(fitRuns([...critterRuns(i), run('  ', null), ...tail], W));
+    }
+  } else {
+    const brand = [run('✻ ', { fg: P.accent, b: true }), ...brandRuns('CLAUDE', true)];
+    add(alignLR(brand, vText && W >= 22 ? [run(vText, { fg: P.faint })] : [], W));
+    if (vText && W < 22) add([run('  ' + vText, { fg: P.faint })]);
+  }
 
   // ---- chats
   add([]);
@@ -758,7 +894,7 @@ function buildHeader(state, width, ui, ctx) {
     short = [run('○ ', { fg: P.amber }), run('no account', { fg: P.amber })];
   }
   if (runsWidth(short) > runsWidth(full)) short = full;
-  const brand = [run('◆ ', { fg: P.accent, b: true }), ...brandRuns('Claude Switcher', true)];
+  const brand = [run('✻ ', { fg: P.accent, b: true }), ...brandRuns('Claude Switcher', true)];
   const sep = [run('  /  ', { fg: P.faint })];
   const both = [];
   // 1. Brand / full title … full chip
@@ -824,12 +960,28 @@ function buildBanner(spec, width, tick) {
   return fitRuns(head, width);
 }
 
-/** Composer box content: input lines, a spacer, then the toolbar row. */
+/** Composer box content: `>` prompt lines, a spacer, then the toolbar row. */
 function buildComposerContent(state, ui, width, ctx) {
   const text = ui.input || '';
   const focused = ui.focus === 'composer' && !ui.overlay;
-  const contentW = Math.max(8, width - 2); // leave the caret cell room
+  const gutter = 2; // `> ` prompt column, Claude Code style
+  // Leave the caret cell room after wrapping, same as before.
+  const contentW = Math.max(8, width - gutter - 1);
   const all = [];
+  const marker = focused ? P.accent : P.accentDim;
+  const partRuns = (p, i, curLine, curCol) => {
+    const runs = [];
+    if (i === curLine && focused) {
+      // split the cursor line into before / caret / after
+      const pre = p.slice(0, curCol), post = p.slice(curCol);
+      if (pre) runs.push(run(pre, { fg: P.text }));
+      runs.push(run('\u00a0', { bg: P.accent, fg: P.onAccent }));
+      if (post) runs.push(run(post, { fg: P.text }));
+    } else {
+      runs.push(run(p, { fg: P.text }));
+    }
+    return runs;
+  };
   const parts = text.split('\n');
   let curLine = 0, curCol = 0;
   {
@@ -837,26 +989,21 @@ function buildComposerContent(state, ui, width, ctx) {
     curLine = before.split('\n').length - 1;
     curCol = before.length - before.lastIndexOf('\n') - 1;
   }
+  const pushWrapped = (runs, line) => {
+    const wrapped = wrapRuns(runs, contentW);
+    wrapped.forEach((w, wi) => {
+      // First visual line carries the coral `>`; continuations keep the gutter.
+      const pre = all.length === 0 ? [run('> ', { fg: marker, b: true })] : [run('  ', null)];
+      all.push({ runs: [...pre, ...w], line, first: wi === 0, last: wi === wrapped.length - 1 });
+    });
+  };
   // The caret is a no-break space so wrapping never trims it as trailing whitespace.
   if (!text) {
-    if (focused) all.push({ runs: [run('\u00a0', { bg: P.accent, fg: P.onAccent }), run(' Message Claude…', { fg: P.faint, i: true })], line: 0, last: true });
-    else all.push({ runs: [run('Message Claude…', { fg: P.faint, i: true })], line: 0, last: true });
+    const pre = [run('> ', { fg: marker, b: true })];
+    if (focused) all.push({ runs: [...pre, run('\u00a0', { bg: P.accent, fg: P.onAccent }), run('\u00a0Message Claude…', { fg: P.faint, i: true })], line: 0, last: true });
+    else all.push({ runs: [...pre, run('Message Claude…', { fg: P.faint, i: true })], line: 0, last: true });
   } else {
-    parts.forEach((p, i) => {
-      const runs = [];
-      if (i === curLine && focused) {
-        // split the cursor line into before / caret / after
-        const pre = p.slice(0, curCol), post = p.slice(curCol);
-        if (pre) runs.push(run(pre, { fg: P.text }));
-        runs.push(run('\u00a0', { bg: P.accent, fg: P.onAccent }));
-        if (post) runs.push(run(post, { fg: P.text }));
-      } else {
-        runs.push(run(p, { fg: P.text }));
-      }
-      // wrap this logical line, keeping the caret attached to its char
-      const wrapped = wrapRuns(runs, contentW);
-      wrapped.forEach((w, wi) => all.push({ runs: w, line: i, first: wi === 0, last: wi === wrapped.length - 1 }));
-    });
+    parts.forEach((p, i) => pushWrapped(partRuns(p, i, curLine, curCol), i));
   }
   // Show at most 6 wrapped lines, always including the cursor line at the bottom.
   let vis = all;
@@ -942,7 +1089,7 @@ function boxRows(w, h, opt, content) {
 
 function shadowBlock(w, h) {
   const rows = [];
-  const shade = { fg: '#151a24', bg: P.bg };
+  const shade = { fg: '#0d0b0a', bg: P.bg };
   for (let i = 0; i < h; i++) rows.push(withBase([run('░'.repeat(w), null)], shade));
   return rows;
 }
@@ -1280,7 +1427,7 @@ function renderFrame(state, ui, cols, rows, ctx) {
   // status row (a toast temporarily replaces it, so nothing is ever covered)
   const toast = ui.toast && ui.toast.msg ? ui.toast : null;
   if (toast) {
-    const tone = toast.tone === 'error' ? ['#3a1c20', P.red] : toast.tone === 'ok' ? ['#16281d', P.green] : toast.tone === 'info' ? ['#18202c', P.blue] : ['#2a2214', P.amber];
+    const tone = toast.tone === 'error' ? ['#3a1e1a', P.red] : toast.tone === 'ok' ? ['#1b2a1e', P.green] : toast.tone === 'info' ? ['#2d2019', P.accent2] : ['#30251a', P.amber];
     const glyph = toast.tone === 'error' ? '✗ ' : toast.tone === 'ok' ? '✓ ' : toast.tone === 'info' ? '● ' : '● ';
     const msg = clipRuns([run(glyph + String(toast.msg), { fg: tone[1], b: true })], Math.max(8, cols - 8));
     const w = Math.min(cols, runsWidth(msg) + 6);
@@ -1452,14 +1599,14 @@ async function runPlain(port, opts) {
   const pending = new Map(); // streaming assistant id -> last text
   let lastNoticeId = null, sawNotice = false, lastBusy = false, lastInputAt = Date.now();
 
-  say(c('◆ Claude Switcher', { fg: P.accent, b: true }) + c('  ·  terminal mode  ·  /help for commands', { fg: P.dim }));
+  say(c('✻ Claude Switcher', { fg: P.accent, b: true }) + c('  ·  terminal mode  ·  /help for commands', { fg: P.dim }));
 
   const flushAssistant = (m) => {
     if (printed.has(m.id)) return;
     printed.add(m.id);
     pending.delete(m.id);
     say('');
-    say(c('✦ Claude', { fg: P.accent2, b: true }) + (m.accountName ? c('  via ' + m.accountName, { fg: P.dim }) : '') + (m.ts ? c('  ' + fmtClock(m.ts), { fg: P.faint }) : ''));
+    say(c('✻ Claude', { fg: P.accent2, b: true }) + (m.accountName ? c('  via ' + m.accountName, { fg: P.dim }) : '') + (m.ts ? c('  ' + fmtClock(m.ts), { fg: P.faint }) : ''));
     const body = mdLines(String(m.text || ''), W() - 2);
     for (const l of body) say('  ' + l.map((r) => c(r.t, r.s)).join(''));
     say('');
