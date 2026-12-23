@@ -1,0 +1,7 @@
+preview/
+render.log
+assets/shots-server.log
+audio/test/
+audio/*.mp3
+audio/*.wav
+!audio/final-mix.wav

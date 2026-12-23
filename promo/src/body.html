@@ -1,0 +1,154 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f79f6c"/><stop offset=".5" stop-color="#e07048"/><stop offset="1" stop-color="#c85133"/></linearGradient>
+    <g id="rays">
+      <rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" fill="#fff1d6"/>
+      <rect x="152.75" y="80" width="14.5" height="80" rx="3" fill="#fff1d6" transform="rotate(30 160 160)"/>
+      <rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" fill="#fff1d6" transform="rotate(60 160 160)"/>
+      <rect x="152.75" y="80" width="14.5" height="80" rx="3" fill="#fff1d6" transform="rotate(90 160 160)"/>
+      <rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" fill="#fff1d6" transform="rotate(120 160 160)"/>
+      <rect x="152.75" y="80" width="14.5" height="80" rx="3" fill="#fff1d6" transform="rotate(150 160 160)"/>
+      <rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" fill="#fff1d6" transform="rotate(180 160 160)"/>
+      <rect x="152.75" y="80" width="14.5" height="80" rx="3" fill="#fff1d6" transform="rotate(210 160 160)"/>
+      <rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" fill="#fff1d6" transform="rotate(240 160 160)"/>
+      <rect x="152.75" y="80" width="14.5" height="80" rx="3" fill="#fff1d6" transform="rotate(270 160 160)"/>
+      <rect x="152.75" y="67.5" width="14.5" height="92.5" rx="3" fill="#fff1d6" transform="rotate(300 160 160)"/>
+      <rect x="152.75" y="80" width="14.5" height="80" rx="3" fill="#fff1d6" transform="rotate(330 160 160)"/>
+    </g>
+    <g id="star4"><path d="M12 0.8l2.5 7.1 6.8-3.2-3.2 6.8 7.1 2.5-7.1 2.5 3.2 6.8-6.8-3.2L12 27.2l-2.5-7.1-6.8 3.2 3.2-6.8L0.8 14l7.1-2.5-3.2-6.8 6.8 3.2z" fill="currentColor"/></g>
+    <g id="check"><path d="M5 13l7 7 13-15" fill="none" stroke="#0b2a16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g id="checkW"><path d="M5 13l7 7 13-15" fill="none" stroke="#7CE3AC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </defs>
+</svg>
+
+<div id="stage">
+  <div id="amb">
+    <div class="blob b1" id="blob1"></div>
+    <div class="blob b2" id="blob2"></div>
+    <div class="blob b3" id="blob3"></div>
+    <div id="grid"></div>
+  </div>
+
+  <div id="world">
+    <div id="tileGlow"></div>
+    <div id="tileWrap"><div id="tileFloat"><svg id="tileSvg" viewBox="0 0 320 320"><use href="#rays"/></svg></div></div>
+
+    <div id="cap">
+      <div class="line" id="l0"><span></span></div>
+      <div class="line" id="l1"><span></span></div>
+    </div>
+
+    <div id="limitCard">
+      <div class="row1"><span class="dot" id="limitDot"></span><span class="k">Usage limit · Main account</span></div>
+      <h2>Main is out of usage.</h2>
+      <p>Usage limit reached mid-reply.</p>
+      <div class="bar"><i id="limitBar"></i></div>
+      <div class="timer"><span>5-hour window</span><b>resets in 03:24:18</b></div>
+      <div class="bubble"><span class="sp">✻</span><span>Claude via Main —</span> <span id="limitType"></span><span class="cur" id="limitCur"></span></div>
+    </div>
+
+    <div id="wordmark">
+      <div class="wm" id="wmText">Claude <b>Switcher</b></div>
+      <div class="chips" id="wchips">
+        <span class="chip hot">Free</span>
+        <span class="chip">Open source</span>
+        <span class="chip"><i class="d"></i>Windows</span>
+      </div>
+    </div>
+
+    <div class="win" id="winChat">
+      <img class="shot" id="imgChat" src="assets/chat.png" alt="">
+      <div class="hl" id="hlNotice"></div>
+      <div class="hl" id="hlCard"></div>
+      <div class="glare"></div>
+    </div>
+
+    <div class="win" id="winPop">
+      <img class="shot" id="imgPop" src="assets/popover.png" alt="">
+      <div class="hl" id="hlMain"></div>
+      <div class="glare"></div>
+    </div>
+
+    <img class="veil" id="veilS" src="assets/veil-switching.png" alt="">
+    <img class="veil" id="veilD" src="assets/veil-done.png" alt="">
+
+    <div class="win" id="winArt">
+      <img class="shot" id="imgArt" src="assets/artifact.png" alt="">
+      <div class="hl" id="hlOpen" style="left:auto"></div>
+      <div class="glare"></div>
+    </div>
+
+    <div class="win" id="winDock">
+      <img class="shot" id="imgDock" src="assets/artifact.png" alt="">
+      <div class="glare"></div>
+    </div>
+
+    <div id="savedToast"><svg viewBox="0 0 24 24"><use href="#check"/></svg><span>Saved to Downloads</span></div>
+
+    <div class="win" id="winTheme">
+      <img class="shot tshot" data-th="hall" src="assets/theme-hall.png" alt="">
+      <img class="shot tshot" data-th="rose" src="assets/theme-rose.png" alt="">
+      <img class="shot tshot" data-th="claude" src="assets/theme-claude.png" alt="">
+      <img class="shot tshot" data-th="paper" src="assets/theme-paper.png" alt="">
+      <img class="shot tshot" data-th="glass" src="assets/theme-glass.png" alt="">
+      <div id="glassSweep"></div>
+      <div class="glare"></div>
+    </div>
+
+    <div id="themeLabel">
+      <div class="pill"><span class="dot" id="themeDot"></span><span class="nm" id="themeName">Midnight hallway</span><span class="tg">THEME</span></div>
+    </div>
+
+    <div id="term">
+      <div class="tbar"><i class="tb"></i><i class="tb"></i><i class="tb"></i><span class="name">Windows Terminal — cas</span></div>
+      <div class="tbody">
+        <div class="tl" id="tP1"><span class="cy">PS C:\Users\you&gt;</span> <span id="tc0"></span><span class="cur" id="tcur"></span></div>
+        <div class="tl out" id="tl1"><span class="wh">✻ Claude Switcher</span><span class="dim">  ·  terminal mode  ·  /help</span></div>
+        <div class="tl out" id="tl2"></div>
+        <div class="tl out" id="tl3"></div>
+        <div class="tl out" id="tl4"></div>
+        <div class="tl out" id="tl5"></div>
+        <div class="tl out" id="tl6"></div>
+        <div class="tl out" id="tl7"><span class="dim">  switched to </span><span class="wh">Backup</span><span class="dim"> — conversation carries over.</span></div>
+        <div class="tl out" id="tl8"></div>
+        <div class="tl out" id="tl9"><span class="wn">›</span> <span id="tc1"></span><span class="cur" id="tcur2"></span></div>
+        <div class="tl out" id="tl10"><span class="cy">✻ Claude</span> <span class="dim">via Backup — on it.</span> <span class="wh">Context carried over.</span></div>
+        <div class="tl out" id="tl11"><span class="wn">›</span> <span id="tc2"></span><span class="cur" id="tcur3"></span></div>
+      </div>
+    </div>
+
+    <div id="sr"></div>
+
+    <div id="end">
+      <div id="endInner">
+        <div id="endRays"></div>
+        <div id="endGlow"></div>
+        <div id="sparks"></div>
+        <div id="endTile"><svg viewBox="0 0 320 320"><use href="#rays"/></svg></div>
+        <div id="endName">Claude <b>Switcher</b></div>
+        <div id="endMain1">Switch accounts.</div>
+        <div id="endMain2">Stay <em>coding.</em></div>
+        <div id="endSub">Free, open-source Claude chat for Windows.</div>
+        <div id="endUrlWrap"><div id="endUrl"><svg viewBox="0 0 24 24" fill="none" stroke="#FFB37A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span>github.com/<b>ayanalam21</b>/claude-auto-switcher</span></div></div>
+        <div id="endCtaWrap"><div id="endCta"><svg viewBox="0 0 24 24" fill="none" stroke="#2B1B16" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6.5 10.5L12 16l5.5-5.5"/><path d="M4 20h16"/></svg><span>Download free · Link in bio</span></div></div>
+        <div id="endNote">Free · Open source · Windows 10 &amp; 11 · Made for Claude</div>
+      </div>
+    </div>
+
+    <div id="bug"><span class="tile"><svg viewBox="0 0 320 320"><use href="#rays"/></svg></span><span class="txt">Claude Switcher</span></div>
+
+    <div id="burst"></div>
+    <svg id="cursor" width="58" height="58" viewBox="0 0 58 58">
+      <path d="M7 4 L7 44 L18 34 L25.5 51 L33 47.5 L25.5 31 L41 31 Z" fill="#FFF6EC" stroke="#1c0f0b" stroke-width="3.4" stroke-linejoin="round"/>
+    </svg>
+    <div id="ripple"></div>
+
+    <div id="scrimTop"></div>
+    <div id="scrimBot"></div>
+  </div>
+
+  <div id="noise"></div>
+  <div id="vig"></div>
+  <div id="flash"></div>
+  <div id="whip"></div>
+</div>

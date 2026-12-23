@@ -1,0 +1,4822 @@
+{
+ "chat": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "popover": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 1776,
+   "y": 147,
+   "w": 930,
+   "h": 1004,
+   "cx": 1776,
+   "cy": 147
+  },
+  "accPopOpen": true,
+  "accRows": [
+   {
+    "text": "M Main Out of usage · resets 9:13 PM killywilly@yahoo.com Reset limit",
+    "rect": {
+     "x": 1800,
+     "y": 270,
+     "w": 882,
+     "h": 245,
+     "cx": 1800,
+     "cy": 270
+    },
+    "pill": {
+     "x": 1935,
+     "y": 349,
+     "w": 498,
+     "h": 65,
+     "cx": 1935,
+     "cy": 349
+    },
+    "buttons": [
+     {
+      "text": "M\nMain\nOut of usage · re",
+      "rect": {
+       "x": 1815,
+       "y": 285,
+       "w": 852,
+       "h": 129,
+       "cx": 1815,
+       "cy": 285
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 1935,
+       "y": 423,
+       "w": 217,
+       "h": 74,
+       "cx": 1935,
+       "cy": 423
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 2511,
+       "y": 424,
+       "w": 72,
+       "h": 72,
+       "cx": 2511,
+       "cy": 424
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 2595,
+       "y": 424,
+       "w": 72,
+       "h": 72,
+       "cx": 2595,
+       "cy": 424
+      }
+     }
+    ]
+   },
+   {
+    "text": "B Backup Ready killywilly.alt@gmail.com Active",
+    "rect": {
+     "x": 1800,
+     "y": 518,
+     "w": 882,
+     "h": 243,
+     "cx": 1800,
+     "cy": 518
+    },
+    "pill": {
+     "x": 1935,
+     "y": 596,
+     "w": 171,
+     "h": 65,
+     "cx": 1935,
+     "cy": 596
+    },
+    "buttons": [
+     {
+      "text": "B\nBackup\nReady\nkillywill",
+      "rect": {
+       "x": 1815,
+       "y": 533,
+       "w": 852,
+       "h": 129,
+       "cx": 1815,
+       "cy": 533
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 2511,
+       "y": 671,
+       "w": 72,
+       "h": 72,
+       "cx": 2511,
+       "cy": 671
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 2595,
+       "y": 671,
+       "w": 72,
+       "h": 72,
+       "cx": 2595,
+       "cy": 671
+      }
+     }
+    ]
+   },
+   {
+    "text": "W Work Ready k.williams@studio.dev Use this account",
+    "rect": {
+     "x": 1800,
+     "y": 764,
+     "w": 882,
+     "h": 245,
+     "cx": 1800,
+     "cy": 764
+    },
+    "pill": {
+     "x": 1935,
+     "y": 842,
+     "w": 171,
+     "h": 65,
+     "cx": 1935,
+     "cy": 842
+    },
+    "buttons": [
+     {
+      "text": "W\nWork\nReady\nk.williams@",
+      "rect": {
+       "x": 1815,
+       "y": 779,
+       "w": 852,
+       "h": 129,
+       "cx": 1815,
+       "cy": 779
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 1935,
+       "y": 917,
+       "w": 306,
+       "h": 74,
+       "cx": 1935,
+       "cy": 917
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 2511,
+       "y": 917,
+       "w": 72,
+       "h": 72,
+       "cx": 2511,
+       "cy": 917
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 2595,
+       "y": 917,
+       "w": 72,
+       "h": 72,
+       "cx": 2595,
+       "cy": 917
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "settings": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": [
+   {
+    "id": "",
+    "cls": "modal wide settings-modal",
+    "rect": {
+     "x": 960,
+     "y": 129,
+     "w": 1800,
+     "h": 2322,
+     "cx": 960,
+     "cy": 129
+    }
+   }
+  ]
+ },
+ "artifact": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 1415,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 1415,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 1728,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 1728,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 732,
+   "y": 222,
+   "w": 1728,
+   "h": 1749,
+   "cx": 732,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 1728,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 804,
+   "y": 2179,
+   "w": 1584,
+   "h": 291,
+   "cx": 804,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 1728,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1121,
+     "y": 222,
+     "w": 1267,
+     "h": 216,
+     "cx": 1121,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 804,
+     "y": 498,
+     "w": 1584,
+     "h": 699,
+     "cx": 804,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 852,
+     "y": 1256,
+     "w": 1489,
+     "h": 112,
+     "cx": 852,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 804,
+     "y": 1428,
+     "w": 1584,
+     "h": 543,
+     "cx": 804,
+     "cy": 1428
+    }
+   }
+  ],
+  "sys": {
+   "x": 852,
+   "y": 1256,
+   "w": 1489,
+   "h": 112,
+   "cx": 852,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 804,
+   "y": 1498,
+   "w": 1560,
+   "h": 180,
+   "cx": 804,
+   "cy": 1498
+  },
+  "artOpenBtn": {
+   "x": 2001,
+   "y": 1543,
+   "w": 161,
+   "h": 90,
+   "cx": 2001,
+   "cy": 1543
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2001,
+     "y": 1543,
+     "w": 161,
+     "h": 90,
+     "cx": 2001,
+     "cy": 1543
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2180,
+     "y": 1543,
+     "w": 148,
+     "h": 90,
+     "cx": 2180,
+     "cy": 1543
+    }
+   }
+  ],
+  "artIco": {
+   "x": 840,
+   "y": 1531,
+   "w": 114,
+   "h": 114,
+   "cx": 840,
+   "cy": 1531
+  },
+  "artName": {
+   "x": 987,
+   "y": 1537,
+   "w": 981,
+   "h": 55,
+   "cx": 987,
+   "cy": 1537
+  },
+  "artDock": {
+   "x": 2460,
+   "y": 0,
+   "w": 1260,
+   "h": 2580,
+   "cx": 2460,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 2463,
+   "y": 0,
+   "w": 1257,
+   "h": 2580,
+   "cx": 2463,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 2463,
+   "y": 160,
+   "w": 1257,
+   "h": 2420,
+   "cx": 2463,
+   "cy": 160
+  },
+  "artFrame": {
+   "x": 2463,
+   "y": 160,
+   "w": 1257,
+   "h": 2420,
+   "cx": 2463,
+   "cy": 160
+  },
+  "artSave": {
+   "x": 3498,
+   "y": 36,
+   "w": 84,
+   "h": 84,
+   "cx": 3498,
+   "cy": 36
+  },
+  "artClose": {
+   "x": 3606,
+   "y": 36,
+   "w": 84,
+   "h": 84,
+   "cx": 3606,
+   "cy": 36
+  },
+  "artHead": {
+   "x": 2463,
+   "y": 0,
+   "w": 1257,
+   "h": 160,
+   "cx": 2463,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 2463,
+   "y": 0,
+   "w": 27,
+   "h": 2580,
+   "cx": 2463,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "theme-hall": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "theme-glass": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "theme-rose": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "theme-parking": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "theme-claude": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ },
+ "theme-paper": {
+  "dpr": 3,
+  "vw": 1240,
+  "vh": 860,
+  "topPill": {
+   "x": 2045,
+   "y": 33,
+   "w": 392,
+   "h": 90,
+   "cx": 2045,
+   "cy": 33
+  },
+  "topbar": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 156,
+   "cx": 732,
+   "cy": 0
+  },
+  "sidebar": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "chatCol": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "thread": {
+   "x": 1080,
+   "y": 222,
+   "w": 2292,
+   "h": 1694,
+   "cx": 1080,
+   "cy": 222
+  },
+  "messagesWrap": {
+   "x": 732,
+   "y": 156,
+   "w": 2988,
+   "h": 2005,
+   "cx": 732,
+   "cy": 156
+  },
+  "composerBox": {
+   "x": 1146,
+   "y": 2179,
+   "w": 2160,
+   "h": 291,
+   "cx": 1146,
+   "cy": 2179
+  },
+  "composerDock": {
+   "x": 732,
+   "y": 2161,
+   "w": 2988,
+   "h": 419,
+   "cx": 732,
+   "cy": 2161
+  },
+  "chatTitle": {
+   "x": 798,
+   "y": 48,
+   "w": 566,
+   "h": 61,
+   "cx": 798,
+   "cy": 48
+  },
+  "settingsBtn": {
+   "x": 621,
+   "y": 33,
+   "w": 84,
+   "h": 84,
+   "cx": 621,
+   "cy": 33
+  },
+  "accountsNav": {
+   "x": 24,
+   "y": 386,
+   "w": 681,
+   "h": 103,
+   "cx": 24,
+   "cy": 386
+  },
+  "msgs": [
+   {
+    "i": 0,
+    "cls": "msg user msg-in",
+    "text": "Make me a one-page site for my coffee shop — menu board, hours, and a button that opens di",
+    "rect": {
+     "x": 1582,
+     "y": 222,
+     "w": 1718,
+     "h": 216,
+     "cx": 1582,
+     "cy": 222
+    }
+   },
+   {
+    "i": 1,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Main Here’s the plan: A single index.html with no build step. Warm cream palett",
+    "rect": {
+     "x": 1152,
+     "y": 498,
+     "w": 2148,
+     "h": 699,
+     "cx": 1152,
+     "cy": 498
+    }
+   },
+   {
+    "i": 2,
+    "cls": "msg system msg-in",
+    "text": "Switched to Backup — Main hit its usage limit. The conversation carries over with your nex",
+    "rect": {
+     "x": 1390,
+     "y": 1256,
+     "w": 1671,
+     "h": 56,
+     "cx": 1390,
+     "cy": 1256
+    }
+   },
+   {
+    "i": 3,
+    "cls": "msg assistant msg-in",
+    "text": "Claude via Backup Northside Coffee northside-coffee.html · 2.7 KB Open Save Done — Northsi",
+    "rect": {
+     "x": 1152,
+     "y": 1372,
+     "w": 2148,
+     "h": 543,
+     "cx": 1152,
+     "cy": 1372
+    }
+   }
+  ],
+  "sys": {
+   "x": 1390,
+   "y": 1256,
+   "w": 1671,
+   "h": 56,
+   "cx": 1390,
+   "cy": 1256
+  },
+  "artCard": {
+   "x": 1152,
+   "y": 1442,
+   "w": 1560,
+   "h": 180,
+   "cx": 1152,
+   "cy": 1442
+  },
+  "artOpenBtn": {
+   "x": 2349,
+   "y": 1487,
+   "w": 161,
+   "h": 90,
+   "cx": 2349,
+   "cy": 1487
+  },
+  "artBtns": [
+   {
+    "text": "Open",
+    "rect": {
+     "x": 2349,
+     "y": 1487,
+     "w": 161,
+     "h": 90,
+     "cx": 2349,
+     "cy": 1487
+    }
+   },
+   {
+    "text": "Save",
+    "rect": {
+     "x": 2528,
+     "y": 1487,
+     "w": 148,
+     "h": 90,
+     "cx": 2528,
+     "cy": 1487
+    }
+   }
+  ],
+  "artIco": {
+   "x": 1188,
+   "y": 1475,
+   "w": 114,
+   "h": 114,
+   "cx": 1188,
+   "cy": 1475
+  },
+  "artName": {
+   "x": 1335,
+   "y": 1481,
+   "w": 981,
+   "h": 55,
+   "cx": 1335,
+   "cy": 1481
+  },
+  "artDock": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artPanel": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artBody": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artFrame": null,
+  "artSave": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artClose": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artHead": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "artResizer": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPop": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0,
+   "cx": 0,
+   "cy": 0
+  },
+  "accPopOpen": false,
+  "accRows": [
+   {
+    "text": "MMainOut of usage · resets 9:13 PMkillywilly@yahoo.comReset limit",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "MMainOut of usage · rese",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Reset limit",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "BBackupReadykillywilly.alt@gmail.comActive",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "BBackupReadykillywilly.a",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   },
+   {
+    "text": "WWorkReadyk.williams@studio.devUse this account",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "pill": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "cx": 0,
+     "cy": 0
+    },
+    "buttons": [
+     {
+      "text": "WWorkReadyk.williams@stu",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "Use this account",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     },
+     {
+      "text": "",
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0,
+       "cx": 0,
+       "cy": 0
+      }
+     }
+    ]
+   }
+  ],
+  "main": {
+   "x": 732,
+   "y": 0,
+   "w": 2988,
+   "h": 2580,
+   "cx": 732,
+   "cy": 0
+  },
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 3720,
+   "h": 2580,
+   "cx": 0,
+   "cy": 0
+  },
+  "modalEls": []
+ }
+}
