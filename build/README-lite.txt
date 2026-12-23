@@ -1,4 +1,4 @@
-Claude Switcher 2.4.3 - Lite
+Claude Switcher 2.4.4 - Lite
 ==================================
 
 This is the tiny version meant for sharing with friends (it fits in a Discord

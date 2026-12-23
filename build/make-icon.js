@@ -79,6 +79,58 @@ function sampleMark(x, y) {
   return [r, g, b, 1];
 }
 
+/**
+ * Pixel-hinted renderer for the shell-sized frames (16–40 px).
+ * Anti-aliased thin rays turn to grey mush once the taskbar displays them at
+ * 24 px, so small frames snap to whole pixels: solid 2 px cardinal bars and
+ * blocky diagonals on a near-full tile. That is what keeps Explorer, Alt-Tab
+ * and the taskbar mark crisp instead of a smeared white blob.
+ */
+function renderCrisp(S) {
+  const out = Buffer.alloc(S * S * 4);
+  const x0 = 1, x1 = S - 1;              // tile spans [1, S-1) → S-2 px wide
+  const r = Math.max(2, Math.floor(S * 0.18));
+  const arm = Math.round(S * 0.30);      // cardinal ray radius in px
+  const diagProj = arm * 0.80 + 0.35;    // diagonal reach along the 45° axis
+  const h = S / 2;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      // Rounded-rect coverage: straight edges solid, corners 4×4 supersampled.
+      let cover = 0;
+      const inBand = x >= x0 && x < x1 && y >= x0 && y < x1;
+      if (inBand) {
+        const nearCorner = (x < x0 + r || x >= x1 - r) && (y < x0 + r || y >= x1 - r);
+        if (!nearCorner) cover = 1;
+        else {
+          for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
+            const qx = x + (sx + 0.5) / 4, qy = y + (sy + 0.5) / 4;
+            const mx = clamp(qx, x0 + r, x1 - r), my = clamp(qy, x0 + r, x1 - r);
+            if ((qx - mx) ** 2 + (qy - my) ** 2 <= r * r) cover++;
+          }
+          cover /= 16;
+        }
+      }
+      if (!cover) continue;
+      const t = (y - x0) / (x1 - x0 - 1);
+      let col = [
+        lerp(CORAL_TOP[0], CORAL_BOTTOM[0], t),
+        lerp(CORAL_TOP[1], CORAL_BOTTOM[1], t),
+        lerp(CORAL_TOP[2], CORAL_BOTTOM[2], t),
+      ];
+      const ux = x + 0.5 - h, uy = y + 0.5 - h;
+      const cardinal = (Math.abs(ux) < 1 && Math.abs(uy) <= arm + 1) || (Math.abs(uy) < 1 && Math.abs(ux) <= arm + 1);
+      const diff = Math.min(Math.abs(ux - uy), Math.abs(ux + uy));
+      const proj = (Math.abs(ux) + Math.abs(uy)) / Math.SQRT2;
+      const diagonal = diff <= 1 && proj <= diagProj;
+      if (cardinal || diagonal) col = CREAM;
+      const i = (y * S + x) * 4;
+      out[i] = Math.round(col[0]); out[i + 1] = Math.round(col[1]); out[i + 2] = Math.round(col[2]);
+      out[i + 3] = Math.round(255 * cover);
+    }
+  }
+  return out;
+}
+
 /** Render one native size to straight RGBA bytes (top-down). */
 function renderRGBA(S) {
   const out = Buffer.alloc(S * S * 4);
@@ -172,8 +224,9 @@ function encodeDIB(px, S) {
 
 const SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 const PNG_MIN = 64;
+const CRISP_MAX = 40;   // frames the taskbar / Alt-Tab display at 16–40 px
 const entries = SIZES.map((S) => {
-  const rgba = renderRGBA(S);
+  const rgba = S <= CRISP_MAX ? renderCrisp(S) : renderRGBA(S);
   const data = S >= PNG_MIN ? encodePNG(rgba, S) : encodeDIB(rgba, S);
   return { S, data };
 });
