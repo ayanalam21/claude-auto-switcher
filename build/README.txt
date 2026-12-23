@@ -1,4 +1,4 @@
-Claude Switcher 2.2.1
+Claude Switcher 2.2.2
 ===========================
 
 Its own chat window for Claude, with several accounts behind it. Each account

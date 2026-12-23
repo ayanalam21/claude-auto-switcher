@@ -171,18 +171,34 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
       if (fs.existsSync(savedPath) && fs.readFileSync(savedPath, 'utf8') === ART_HTML) { savedArt = ART_HTML; break; }
     }
     if (savedArt !== ART_HTML) throw new Error('Save button did not write the artifact into the download folder');
+    const dockBefore = JSON.parse(await evalIn('JSON.stringify((() => { const d = document.querySelector("#artifactDock"); return { hidden: d.hidden, hasOverlay: !!document.querySelector("#artifactOverlay") }; })())'));
+    if (!dockBefore.hidden || dockBefore.hasOverlay) throw new Error('artifact sidebar should start closed and replace the old modal overlay');
     await evalIn('document.querySelector(".artifact-card button").click(); "opened"');
     await cdp.sleep(900);
-    const artOpen = JSON.parse(await evalIn('JSON.stringify((() => { const ov = document.querySelector("#artifactOverlay"); const fr = ov.querySelector("iframe"); return { open: ov.classList.contains("show"), title: document.querySelector("#artifactTitle").textContent, src: fr && fr.src, w: fr ? fr.getBoundingClientRect().width : 0, ext: !document.querySelector("#artifactExternal").hidden }; })())'));
-    console.log('artifact preview:', JSON.stringify(artOpen));
-    if (!artOpen.open || artOpen.title !== 'Artifact Test' || !artOpen.src || !artOpen.w || !artOpen.ext) throw new Error('artifact preview did not open in the custom viewer');
+    const artOpen = JSON.parse(await evalIn('JSON.stringify((() => { const d = document.querySelector("#artifactDock"); const c = document.querySelector("#chatCol"); const fr = d.querySelector("iframe"); const m = document.querySelector("main"); const dr = d.getBoundingClientRect(); const cr = c.getBoundingClientRect(); const mr = m.getBoundingClientRect(); const card = document.querySelector(".artifact-card"); return { open: !d.hidden, title: document.querySelector("#artifactTitle").textContent, src: fr && fr.src, w: fr ? fr.getBoundingClientRect().width : 0, h: fr ? fr.getBoundingClientRect().height : 0, ext: !document.querySelector("#artifactExternal").hidden, sideBySide: dr.left >= cr.right - 1, dockRight: Math.round(dr.right) <= Math.round(mr.right) + 1, dockH: Math.round(dr.height), mainH: Math.round(mr.height), chatW: Math.round(cr.width), chatStillVisible: !!document.querySelector(".msg.assistant") && document.querySelector(".msg.assistant").getBoundingClientRect().width > 100, activeCard: card.classList.contains("active") }; })())'));
+    console.log('artifact sidebar:', JSON.stringify(artOpen));
+    if (!artOpen.open || artOpen.title !== 'Artifact Test' || !artOpen.src || !artOpen.w || !artOpen.h || !artOpen.ext) throw new Error('artifact preview did not open in the sidebar');
+    if (!artOpen.sideBySide || !artOpen.dockRight || artOpen.dockH !== artOpen.mainH) throw new Error('artifact sidebar should dock beside the chat column at full height: ' + JSON.stringify(artOpen));
+    if (!artOpen.chatStillVisible || !artOpen.activeCard) throw new Error('chat should stay visible beside the dock and the active card marked');
     await shot('switcher-artifact.png');
+    const wBefore = await evalIn('document.querySelector("#artifactDock").getBoundingClientRect().width');
+    await evalIn('document.querySelector("#artifactResizer").focus(); "focused"');
+    await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+    await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+    await cdp.sleep(150);
+    const wAfter = await evalIn('document.querySelector("#artifactDock").getBoundingClientRect().width');
+    const dockSaved = await evalIn('Number(localStorage.getItem("cas.artifactDock.width"))');
+    console.log('dock resize:', JSON.stringify({ wBefore, wAfter, dockSaved }));
+    if (!(wAfter > wBefore) || !(dockSaved === Math.round(wAfter))) throw new Error('arrow key should resize the artifact sidebar and persist width');
+    await shot('switcher-artifact-resized.png');
+    await evalIn('document.querySelector("#artifactClose").focus(); "focused"');
     await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await cdp.sleep(400);
-    const artClosed = JSON.parse(await evalIn('JSON.stringify({ open: document.querySelector("#artifactOverlay").classList.contains("show"), focus: document.activeElement && document.activeElement.textContent })'));
+    const artClosed = JSON.parse(await evalIn('JSON.stringify({ open: !document.querySelector("#artifactDock").hidden, focus: document.activeElement && document.activeElement.textContent, chat: document.querySelectorAll(".msg").length })'));
     console.log('artifact closed:', JSON.stringify(artClosed));
-    if (artClosed.open || artClosed.focus !== 'Open') throw new Error('Escape should close the artifact preview and return focus');
+    if (artClosed.open || artClosed.focus !== 'Open' || artClosed.chat < 2) throw new Error('Escape should close the artifact sidebar, keep the chat, and return focus');
+    await evalIn('localStorage.removeItem("cas.artifactDock.width"); "cleared"');
     console.log('API attachment checks OK');
 
     // Composer: pick a real file through the hidden input (XHR upload -> pending chip).

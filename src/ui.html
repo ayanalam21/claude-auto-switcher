@@ -338,7 +338,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pill.login,.pill.idle{color:var(--muted);background:rgba(var(--ov),.07)}
 
 /* ============================== main / top bar ============================== */
-.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);position:relative}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:row;background:var(--bg);position:relative}
 .topbar{
   height:52px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center;gap:12px;padding:0 12px 0 22px;position:relative;z-index:5;
@@ -571,6 +571,8 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 }
 .artifact-card:hover{border-color:var(--line2);background:var(--paper-solid);box-shadow:0 10px 26px -18px rgba(0,0,0,.45);transform:translateY(-1px)}
 .artifact-card:active{transform:translateY(0)}
+.artifact-card.active{border-color:var(--accent-border);background:var(--paper-solid);box-shadow:0 0 0 1px var(--accent-border)}
+.artifact-card.active .artifact-ico{box-shadow:0 0 0 3px var(--accent-soft)}
 .artifact-ico{
   width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;
   color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);
@@ -589,29 +591,53 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
   .artifact-acts{margin-left:49px}
 }
 
-/* artifact preview */
-#artifactOverlay{z-index:72;padding:18px}
-.artifact-panel{
-  width:min(1200px,96vw);height:min(880px,92vh);display:flex;flex-direction:column;min-height:0;overflow:hidden;
-  background:var(--paper-solid);border:1px solid rgba(var(--ov),.12);border-radius:16px;box-shadow:var(--shadow);
-  transform:translateY(10px) scale(.985);opacity:0;
-  transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .16s ease;
+/* artifact sidebar: chat stays on the left, the live file docks on the right */
+.chat-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+.artifact-dock{
+  position:relative;flex:none;width:480px;min-width:0;min-height:0;display:flex;flex-direction:column;
+  background:var(--bg);border-left:1px solid var(--line);z-index:6;overflow:hidden;
 }
-#artifactOverlay.show .artifact-panel{transform:none;opacity:1}
-.artifact-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:none;min-width:0}
+.artifact-dock[hidden]{display:none}
+.artifact-dock.show .artifact-panel{animation:artDockIn .24s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes artDockIn{from{opacity:0;transform:translate3d(18px,0,0)}to{opacity:1;transform:none}}
+.artifact-panel{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.artifact-head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--line);flex:none;min-width:0;background:var(--paper-solid)}
 .artifact-head-ico{
-  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;
+  width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;
   color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);
 }
-.artifact-head-ico svg{width:17px;height:17px;display:block}
+.artifact-head-ico svg{width:16px;height:16px;display:block}
 .artifact-head-txt{display:flex;flex-direction:column;min-width:0;flex:1}
-.artifact-head-txt strong{font-size:14.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
-.artifact-head-txt span{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.artifact-head-txt strong{font-size:14px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.artifact-head-txt span{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.artifact-head .icon-btn.saving svg{animation:spin .65s linear infinite}
+.artifact-head .icon-btn.done{color:#0e8a62}
+.artifact-head .icon-btn.dl-fail{color:var(--red-text)}
 .artifact-body{flex:1;min-height:0;background:var(--sheet);position:relative;overflow:hidden}
 .artifact-frame{display:block;width:100%;height:100%;border:0;background:#fff}
 .artifact-code{margin:0;height:100%;overflow:auto;padding:16px 18px;white-space:pre;font:12.5px/1.65 var(--mono);color:var(--ink);tab-size:2}
 .artifact-loading,.artifact-error{height:100%;display:grid;place-items:center;padding:24px;color:var(--muted);font-size:13px;text-align:center}
 .artifact-error{color:var(--red-text)}
+.artifact-resizer{
+  position:absolute;left:0;top:0;bottom:0;width:9px;z-index:8;cursor:col-resize;touch-action:none;
+  display:flex;align-items:center;justify-content:center;outline:none;
+}
+.artifact-resizer::after{
+  content:"";width:4px;height:36px;border-radius:99px;background:rgba(var(--ov),.24);
+  opacity:0;transform:scaleY(.6);transition:opacity .14s,transform .16s cubic-bezier(.2,.7,.2,1),background .14s;
+}
+.artifact-resizer:hover::after,.artifact-resizer:focus-visible::after,.artifact-resizer.active::after{opacity:1;transform:none}
+.artifact-resizer:hover::after,.artifact-resizer.active::after{background:var(--accent)}
+body.art-resizing{cursor:col-resize;user-select:none}
+body.art-resizing .artifact-body iframe{pointer-events:none}
+html.theme-glass .artifact-dock{background:rgba(11,16,28,.38);border-left-color:rgba(255,255,255,.10);box-shadow:inset 1px 0 0 rgba(255,255,255,.045)}
+html.theme-glass .artifact-head{background:rgba(15,22,38,.46);border-bottom-color:rgba(255,255,255,.08)}
+html.theme-glass .artifact-head-txt strong{color:#fff}
+html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
+@media (max-width:820px){
+  .artifact-dock{position:absolute;top:0;right:0;bottom:0;width:min(100%,560px) !important;z-index:30;box-shadow:-18px 0 44px -24px rgba(0,0,0,.55)}
+  .artifact-resizer{display:none}
+}
 
 /* custom media players: no stock browser controls anywhere */
 .cmp{
@@ -2005,6 +2031,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
   </aside>
 
   <main class="main">
+    <div class="chat-col" id="chatCol">
     <header class="topbar">
       <div class="topbar-left">
         <div class="chat-title" id="chatTitle"></div>
@@ -2118,7 +2145,26 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
         <div class="comp-foot"><span id="compFoot"></span><span class="comp-model" id="compModel"></span></div>
       </div>
     </footer>
-
+    </div>
+    <div class="artifact-dock" id="artifactDock" role="complementary" aria-label="Artifact preview" hidden>
+      <div class="artifact-resizer" id="artifactResizer" role="separator" aria-orientation="vertical" aria-label="Resize artifact preview" aria-valuemin="340" aria-valuemax="760" aria-valuenow="480" tabindex="0"></div>
+      <div class="artifact-panel" id="artifactPanel">
+        <div class="artifact-head">
+          <div class="artifact-head-ico" id="artifactHeadIco" aria-hidden="true"></div>
+          <div class="artifact-head-txt"><strong id="artifactTitle">Artifact</strong><span id="artifactMeta"></span></div>
+          <button class="icon-btn" id="artifactExternal" type="button" title="Open in browser" aria-label="Open in browser" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.2A1.8 1.8 0 0 1 16.2 20H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H10"/></svg>
+          </button>
+          <button class="icon-btn" id="artifactSave" type="button" title="Save file" aria-label="Save file">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg>
+          </button>
+          <button class="icon-btn" id="artifactClose" type="button" title="Close preview" aria-label="Close preview">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="artifact-body" id="artifactBody"></div>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -2322,7 +2368,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     </div>
     <div class="section-title">App &amp; data</div>
     <div class="srow">
-      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.2.1</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
+      <div class="srow-txt"><strong>Updates <span class="upd-ver" id="sVersion">v2.2.2</span></strong><span id="sUpdateText">Checks GitHub for the newest release.</span></div>
       <button class="btn small" id="sUpdateCheck" type="button">Check now</button>
     </div>
     <div class="upd-box" id="sUpdateBox" hidden>
@@ -2416,21 +2462,6 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       <button class="btn ghost" id="confirmCancel" type="button">Cancel</button>
       <button class="btn danger" id="confirmOk" type="button">Confirm</button>
     </div>
-  </div>
-</div>
-<!-- artifact preview -->
-<div class="overlay" id="artifactOverlay" role="dialog" aria-modal="true" aria-labelledby="artifactTitle">
-  <div class="artifact-panel" id="artifactPanel">
-    <div class="artifact-head">
-      <div class="artifact-head-ico" id="artifactHeadIco" aria-hidden="true"></div>
-      <div class="artifact-head-txt"><strong id="artifactTitle">Artifact</strong><span id="artifactMeta"></span></div>
-      <button class="btn small ghost" id="artifactExternal" type="button" hidden>Open in browser</button>
-      <button class="btn small" id="artifactSave" type="button">Save file</button>
-      <button class="icon-btn" id="artifactClose" type="button" title="Close preview" aria-label="Close preview">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
-    <div class="artifact-body" id="artifactBody"></div>
   </div>
 </div>
 <!-- account switch portal -->
@@ -2912,7 +2943,11 @@ function renderChrome() {
     pulseClass($('#topPill'), 'swap', 520);
     pulseClass($('#activeChip'), 'swap', 520);
   }
-  if (chatChanged) pulseClass($('.main'), 'chat-swap', 460);
+  if (chatChanged) {
+    pulseClass($('.main'), 'chat-swap', 460);
+    // The dock shows a file from the previous chat; close it when the chat changes.
+    if (typeof closeArtifact === 'function') closeArtifact();
+  }
   const convo = state.conversation || [];
   const hasConv = convo.length > 0;
   const firstUser = convo.find((m) => m.role === 'user');
@@ -3869,7 +3904,8 @@ function updateDownloadExtras(rec, m) {
 const ART_ICON_HTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2.2"/><path d="M8 21h8M12 18v3M10 9.1l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/></svg>';
 const ART_ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.2"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="M4 17l5-4.6 4 3.6 2.4-2.2L20 17.6"/></svg>';
 const ART_ICON_TEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>';
-const artifactState = { current: null, data: null, opener: null, token: 0 };
+const artifactState = { current: null, data: null, opener: null, token: 0, width: 480 };
+const ART_DOCK_MIN = 340, ART_DOCK_MAX = 760, ART_DOCK_DEFAULT = 480, ART_DOCK_KEY = 'cas.artifactDock.width';
 
 function artifactIcon(kind) {
   return kind === 'html' ? ART_ICON_HTML : kind === 'image' ? ART_ICON_IMAGE : ART_ICON_TEXT;
@@ -3889,7 +3925,7 @@ function buildArtifactsEl(arts) {
     if (!a || !a.id) continue;
     const kind = a.kind === 'html' || a.kind === 'image' ? a.kind : 'text';
     const card = document.createElement('div');
-    card.className = 'artifact-card';
+    card.className = 'artifact-card' + (artifactState.current && artifactState.current.id === a.id ? ' active' : '');
     card.dataset.artifactId = a.id;
     const ico = document.createElement('span');
     ico.className = 'artifact-ico';
@@ -3915,6 +3951,7 @@ function buildArtifactsEl(arts) {
     open.textContent = kind === 'html' ? 'Open' : 'Preview';
     open.title = kind === 'html' ? 'Open the preview' : 'Preview this file';
     open.setAttribute('aria-label', (kind === 'html' ? 'Open ' : 'Preview ') + (a.title || a.name || 'artifact'));
+    open.dataset.artifactId = a.id;
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'btn small ghost';
@@ -3946,9 +3983,43 @@ async function saveArtifact(a, trigger) {
     toast((e && e.message) || 'Could not save this artifact.', true);
   }
 }
+function artifactDockBounds() {
+  const main = $('#chatCol').parentElement;
+  const total = main ? main.clientWidth : window.innerWidth;
+  // Leave at least 360px of readable chat to the left of the dock.
+  const max = Math.max(ART_DOCK_MIN, Math.min(ART_DOCK_MAX, total - 360));
+  return { min: ART_DOCK_MIN, max, total };
+}
+function applyArtifactWidth(w, save) {
+  const b = artifactDockBounds();
+  const width = Math.round(Math.max(b.min, Math.min(b.max, Number(w) || ART_DOCK_DEFAULT)));
+  artifactState.width = width;
+  $('#artifactDock').style.width = width + 'px';
+  const rz = $('#artifactResizer');
+  rz.setAttribute('aria-valuemin', String(b.min));
+  rz.setAttribute('aria-valuemax', String(b.max));
+  rz.setAttribute('aria-valuenow', String(width));
+  if (save) { try { localStorage.setItem(ART_DOCK_KEY, String(width)); } catch (e) { /* ignore */ } }
+  return width;
+}
+(function restoreArtifactWidth() {
+  try {
+    const saved = Number(localStorage.getItem(ART_DOCK_KEY));
+    if (saved >= ART_DOCK_MIN && saved <= ART_DOCK_MAX) artifactState.width = saved;
+  } catch (e) { /* ignore */ }
+  applyArtifactWidth(artifactState.width, false);
+})();
+function markActiveArtifactCard() {
+  const cur = artifactState.current;
+  document.querySelectorAll('.artifact-card').forEach((c) => {
+    c.classList.toggle('active', !!(cur && c.dataset.artifactId === cur.id));
+  });
+}
 async function openArtifact(a, opener) {
   if (!a || !a.id) return;
-  const overlay = $('#artifactOverlay');
+  const dock = $('#artifactDock');
+  const already = !dock.hidden && artifactState.current && artifactState.current.id === a.id && artifactState.data;
+  if (already) { markActiveArtifactCard(); return; }
   artifactState.current = a;
   artifactState.data = null;
   artifactState.opener = opener || null;
@@ -3965,8 +4036,12 @@ async function openArtifact(a, opener) {
   loading.className = 'artifact-loading';
   loading.textContent = 'Loading…';
   body.appendChild(loading);
-  overlay.classList.add('show');
-  setTimeout(() => { if (token === artifactState.token) { try { $('#artifactClose').focus(); } catch (e) {} } }, 40);
+  const wasHidden = dock.hidden;
+  dock.hidden = false;
+  applyArtifactWidth(artifactState.width, false);
+  if (wasHidden) { dock.classList.remove('show'); void dock.offsetWidth; dock.classList.add('show'); }
+  markActiveArtifactCard();
+  setTimeout(() => { if (token === artifactState.token) { try { $('#artifactClose').focus({ preventScroll: true }); } catch (e) {} } }, 40);
   try {
     const j = await api('GET', '/api/artifact?id=' + encodeURIComponent(a.id));
     if (token !== artifactState.token) return;
@@ -3999,20 +4074,64 @@ async function openArtifact(a, opener) {
   }
 }
 function closeArtifact() {
-  const overlay = $('#artifactOverlay');
-  if (!overlay.classList.contains('show')) return;
+  const dock = $('#artifactDock');
+  if (dock.hidden) return;
   artifactState.token++;
-  overlay.classList.remove('show');
+  dock.classList.remove('show');
+  dock.hidden = true;
   $('#artifactBody').innerHTML = '';
   const op = artifactState.opener;
   artifactState.current = null;
   artifactState.data = null;
   artifactState.opener = null;
-  if (op && document.contains(op)) { try { op.focus(); } catch (e) {} }
+  markActiveArtifactCard();
+  // Prefer the matching card's Open button if the original opener was re-rendered.
+  let target = op && document.contains(op) ? op : null;
+  if (!target && op && op.dataset && op.dataset.artifactId) target = document.querySelector('.artifact-card[data-artifact-id="' + op.dataset.artifactId + '"] button');
+  if (target) { try { target.focus({ preventScroll: true }); } catch (e) {} }
 }
 $('#artifactClose').addEventListener('click', closeArtifact);
-$('#artifactOverlay').addEventListener('click', (ev) => { if (ev.target === $('#artifactOverlay')) closeArtifact(); });
 $('#artifactSave').addEventListener('click', () => { if (artifactState.current) saveArtifact(artifactState.current, $('#artifactSave')); });
+
+// Drag the divider to resize the dock; double-click resets to the default width.
+(function artifactResizerInit() {
+  const rz = $('#artifactResizer');
+  let drag = null;
+  rz.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    drag = { startX: ev.clientX, startW: artifactState.width, id: ev.pointerId };
+    try { rz.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+    rz.classList.add('active');
+    document.body.classList.add('art-resizing');
+  });
+  rz.addEventListener('pointermove', (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    applyArtifactWidth(drag.startW - (ev.clientX - drag.startX), false);
+  });
+  const endDrag = (ev) => {
+    if (!drag || (ev && ev.pointerId !== drag.id)) return;
+    drag = null;
+    rz.classList.remove('active');
+    document.body.classList.remove('art-resizing');
+    applyArtifactWidth(artifactState.width, true);
+  };
+  rz.addEventListener('pointerup', endDrag);
+  rz.addEventListener('pointercancel', endDrag);
+  rz.addEventListener('dblclick', () => applyArtifactWidth(ART_DOCK_DEFAULT, true));
+  rz.addEventListener('keydown', (ev) => {
+    let next = null;
+    if (ev.key === 'ArrowLeft') next = artifactState.width + 24;
+    else if (ev.key === 'ArrowRight') next = artifactState.width - 24;
+    else if (ev.key === 'Home') next = ART_DOCK_MAX;
+    else if (ev.key === 'End') next = ART_DOCK_MIN;
+    if (next == null) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    applyArtifactWidth(next, true);
+  });
+  window.addEventListener('resize', () => { if (!$('#artifactDock').hidden) applyArtifactWidth(artifactState.width, false); });
+})();
 
 function buildMsgEl(m) {
   const wrap = document.createElement('div');
@@ -6738,7 +6857,6 @@ document.addEventListener('keydown', (ev) => {
   trapModalTab(ev);
   if (ev.key === 'Escape') {
     if (colorStudio.open) return;
-    if ($('#artifactOverlay').classList.contains('show')) return closeArtifact();
     if ($('#lightbox').classList.contains('show')) return closeLightbox();
     if (chatMenuFor) return closeChatMenu();
     if (renameChatId) return closeRenameModal();
@@ -6758,6 +6876,7 @@ document.addEventListener('keydown', (ev) => {
     if (setModalOpen) return closeSettings();
     if (drawerOpen) return setDrawer(false);
     if (!$('#chatsSearch').hidden) { closeSearch(); return; }
+    if (!$('#artifactDock').hidden) return closeArtifact();
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && (ev.key === 'O' || ev.key === 'o')) {
     ev.preventDefault();
