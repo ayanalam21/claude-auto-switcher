@@ -40,6 +40,9 @@ const P = {
   bannerDone: '#1b2a1e', bannerInfo: '#262018', bannerWarn: '#302518', bannerErr: '#321c18',
   bubble: '#241e19', codeBg: '#191512', selBg: '#342b22',
 };
+// Final fallback base for emitRow: every cell in a colour frame gets an explicit
+// background, so a bare RESET never exposes the terminal's default (black) fill.
+const BG_BASE = { bg: P.bg };
 
 /* ════════════════════════════════════════════════════════════════════════════
  *  Style engine — styled runs → ANSI. Runs are plain { t, s } objects; every
@@ -95,7 +98,10 @@ function emitRow(runs) {
   let out = '', curKey = '\u0000', curSgr = '';
   for (const r of runs) {
     if (!r.t) continue;
-    const s = r.s || null;
+    // Padding, clipped ellipses and blank rows arrive with s:null (or fg-only).
+    // Fill their background from the frame base so the terminal's own black
+    // never shows through between panels.
+    const s = !r.s ? BG_BASE : (r.s.bg ? r.s : { ...r.s, bg: P.bg });
     const key = styleKey(s);
     if (key !== curKey) { curSgr = sgr(s); out += curSgr; curKey = key; }
     out += r.t;
@@ -115,7 +121,12 @@ function run(t, s) { return { t: safeText(t), s: s || null }; }
 /** Apply a base style under runs (run-level properties win). */
 function withBase(runs, base) {
   if (!base) return runs;
-  return runs.map((r) => ({ t: r.t, s: r.s ? { ...base, ...r.s } : base }));
+  return runs.map((r) => {
+    const s = r.s ? { ...base, ...r.s } : base;
+    // A run that sets fg/attrs but no bg still belongs to the base surface.
+    if (base.bg && !s.bg) s.bg = base.bg;
+    return { t: r.t, s };
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -164,8 +175,10 @@ function clipRuns(runs, width, ellipsis) {
   }
   if (ellipsis !== false) {
     if (col < width) {
+      // The marker stays in the style of the content it replaces.
+      const es = out.length ? out[out.length - 1].s : null;
       const last = out[out.length - 1];
-      if (last && last.s === null && !last.t) last.t = '…'; else out.push({ t: '…', s: null });
+      if (last && last.s === es) last.t += '…'; else out.push({ t: '…', s: es });
     }
   }
   return out;
@@ -199,17 +212,26 @@ function sliceCols(runs, start, count) {
       const w = chWidth(ch);
       if (w === 0) { if (col > start && col <= end && out.length) out[out.length - 1].t += ch; continue; }
       if (col >= end) break outer;
-      if (col >= start && col + w <= end) {
-        const last = out[out.length - 1];
-        if (last && last.s === r.s) last.t += ch; else out.push({ t: ch, s: r.s });
-      } else if (col < end && col + w > end && col >= start - w + 1) {
-        out.push({ t: ' '.repeat(Math.max(0, end - Math.max(col, start))), s: r.s });
+      // A wide glyph straddling either edge is replaced by blank columns in its
+      // own style, so slicing never drops width or leaves an unpainted cell.
+      if (col < start) {
+        const cover = Math.max(0, Math.min(col + w, end) - start);
+        if (cover > 0) out.push({ t: ' '.repeat(cover), s: r.s });
+        col += w;
+        continue;
       }
+      if (col + w > end) {
+        out.push({ t: ' '.repeat(end - col), s: r.s });
+        col += w;
+        break outer;
+      }
+      const last = out[out.length - 1];
+      if (last && last.s === r.s) last.t += ch; else out.push({ t: ch, s: r.s });
       col += w;
     }
   }
   const w = runsWidth(out);
-  if (w < count) out.push({ t: ' '.repeat(count - w), s: null });
+  if (w < count) out.push({ t: ' '.repeat(count - w), s: out.length ? out[out.length - 1].s : null });
   return out;
 }
 
@@ -1027,11 +1049,12 @@ function buildComposerContent(state, ui, width, ctx) {
     hint = [run('Enter', { fg: P.dim, b: true }), run(' send', { fg: P.faint }), run('  ·  ', { fg: P.faint }), run('Shift+Enter', { fg: P.dim, b: true }), run(' new line', { fg: P.faint }), run('  ·  ', { fg: P.faint }), run('/', { fg: P.accent, b: true }), run(' commands', { fg: P.faint })];
   }
   let right;
+  const modelTag = prefLabel(state);
   if (cur) {
     const st = statusOf(cur, ctx.now);
-    right = [run(st.spin ? spinner(ctx.tick) : '●', { fg: st.dot }), run(' ' + cur.Name, { fg: P.text, b: true })];
+    right = [run(modelTag, { fg: P.accent2 }), run('  ·  ', { fg: P.faint }), run(st.spin ? spinner(ctx.tick) : '●', { fg: st.dot }), run(' ' + cur.Name, { fg: P.text, b: true })];
   } else {
-    right = [run('○ ', { fg: P.amber }), run('no active account — /add', { fg: P.amber })];
+    right = [run(modelTag, { fg: P.accent2 }), run('  ·  ', { fg: P.faint }), run('○ ', { fg: P.amber }), run('no active account — /add', { fg: P.amber })];
   }
   const hw = runsWidth(hint), rw = runsWidth(right);
   let bar;
@@ -1055,7 +1078,7 @@ function overlayRuns(row, start, runs) {
   const right = rightStart < w ? sliceCols(row, rightStart, w - rightStart) : [];
   let merged = [...left, ...runs.map((r) => ({ t: r.t, s: r.s })), ...right];
   const mw = runsWidth(merged);
-  if (mw < w) merged.push(run(' '.repeat(w - mw), null));
+  if (mw < w) merged.push({ t: ' '.repeat(w - mw), s: merged.length ? merged[merged.length - 1].s : null });
   else if (mw > w) merged = clipRuns(merged, w, false);
   return merged;
 }
@@ -1078,9 +1101,10 @@ function boxRows(w, h, opt, content) {
     top = overlayRuns(top, 2, tRuns);
   }
   if (rightRuns) top = overlayRuns(top, rightX, rightRuns);
-  rows.push(fitRuns(top, w));
+  rows.push(withBase(fitRuns(top, w), { bg }));
   for (let i = 0; i < innerH; i++) {
-    const c = fitRuns(withBase((content && content[i]) || [], { bg }), innerW);
+    // Base after fitRuns so the row's padding and clip ellipsis inherit the box bg.
+    const c = withBase(fitRuns((content && content[i]) || [], innerW), { bg });
     rows.push([run('│' + ' '.repeat(pad), side), ...c, run(' '.repeat(pad) + '│', side)]);
   }
   rows.push([run('╰' + '─'.repeat(Math.max(0, w - 2)) + '╯', side)]);
@@ -1088,9 +1112,12 @@ function boxRows(w, h, opt, content) {
 }
 
 function shadowBlock(w, h) {
+  // A solid, slightly darker rectangle behind the modal. Space cells with a
+  // background only — no stipple glyphs, which read as scattered black spots
+  // on Windows Terminal / conhost.
   const rows = [];
-  const shade = { fg: '#0d0b0a', bg: P.bg };
-  for (let i = 0; i < h; i++) rows.push(withBase([run('░'.repeat(w), null)], shade));
+  const shade = { bg: '#120f0d' };
+  for (let i = 0; i < h; i++) rows.push([run(' '.repeat(w), shade)]);
   return rows;
 }
 
@@ -1112,7 +1139,7 @@ function overlayBlock(grid, x, y, block) {
     const right = bx + bw < rowW ? sliceCols(row, bx + bw, rowW - bx - bw) : [];
     let merged = [...left, ...blk, ...right];
     const mw = runsWidth(merged);
-    if (mw < rowW) merged.push(run(' '.repeat(rowW - mw), null));
+    if (mw < rowW) merged.push({ t: ' '.repeat(rowW - mw), s: merged.length ? merged[merged.length - 1].s : null });
     else if (mw > rowW) merged = clipRuns(merged, rowW, false);
     grid[gy] = merged;
   }
@@ -1132,9 +1159,14 @@ function tooSmallRows(cols, rows) {
 }
 
 /* ── palette + modals ─────────────────────────────────────────────────────── */
+// Ceiling on how much queued text a single busy period will hold.
+const MAX_QUEUED_CHARS = 16000;
 const COMMANDS = [
+  { cmd: '/model [name]', desc: 'Pick the Claude model for new replies (no name → picker)' },
+  { cmd: '/effort [level]', desc: 'Pick thinking effort: low, medium, high, extra, max, default' },
   { cmd: '/new', desc: 'Start a fresh conversation' },
   { cmd: '/chats', desc: 'Reopen a past conversation' },
+  { cmd: '/open <number>', desc: 'Reopen a past conversation by number (see /chats)' },
   { cmd: '/accounts', desc: 'Switch to another account' },
   { cmd: '/add [name] [claude|google]', desc: 'Add an account and open its sign-in window' },
   { cmd: '/use <name>', desc: 'Make an account active' },
@@ -1150,18 +1182,57 @@ const COMMANDS = [
 const SHORTCUTS = [
   ['Enter', 'send (queues while Claude is answering)'],
   ['Shift+Enter', 'new line'],
-  ['Ctrl+P', 'command palette'],
+  ['/', 'command palette (or Ctrl+P)'],
   ['Ctrl+O', 'reopen a past conversation'],
   ['Ctrl+N', 'new conversation'],
-  ['Tab', 'move between chats and accounts'],
+  ['Tab', 'browse chats and accounts (← → switch)'],
   ['PgUp / PgDn', 'scroll the conversation'],
   ['Ctrl+C', 'stop the reply, or press twice to quit'],
 ];
+// Mirror store.js's option lists; the live /api/state also supplies
+// modelChoices/effortChoices so the picker stays in step with the app.
+const MODEL_CHOICES = [
+  'default',
+  'Sonnet 5.6', 'Fable 5.2', 'Opus 5.6', 'Haiku 5.5',
+  'Fable 5.1', 'Fable 5', 'Opus 5.5', 'Opus 5', 'Opus 4.8', 'Opus 4.7',
+  'Opus 4.6', 'Opus 4.3', 'Opus 3', 'Sonnet 5.5', 'Sonnet 5',
+];
+const EFFORT_CHOICES = ['default', 'Low', 'Medium', 'High', 'Extra', 'Max'];
+function modelChoices(state) {
+  const live = state && state.modelChoices;
+  return Array.isArray(live) && live.length ? live : MODEL_CHOICES;
+}
+function effortChoices(state) {
+  const live = state && state.effortChoices;
+  return Array.isArray(live) && live.length ? live : EFFORT_CHOICES;
+}
+function matchChoice(list, raw, aliasDefault) {
+  const q = String(raw || '').trim().toLowerCase();
+  if (!q) return null;
+  if (q === 'default' || (aliasDefault && (q === 'claude' || q === 'auto'))) return list.includes('default') ? 'default' : null;
+  const exact = list.find((c) => String(c).toLowerCase() === q);
+  if (exact) return exact;
+  const hits = list.filter((c) => String(c).toLowerCase().startsWith(q));
+  return hits.length ? hits[0] : null;
+}
+/** Compact model · effort label shown in the composer toolbar. */
+function prefLabel(state) {
+  const s = (state && state.settings) || {};
+  const m = s.modelPreference && s.modelPreference !== 'default' ? s.modelPreference : 'Claude';
+  const e = s.effortPreference && s.effortPreference !== 'default' ? s.effortPreference : '';
+  return m + (e ? ' · ' + e : '');
+}
 
 function paletteTitle(p) {
   if (p.type === 'chats') return 'Conversations';
-  if (p.type === 'accounts') return 'Accounts';
+  if (p.type === 'accounts') {
+    if (p.pick === 'login') return 'Sign in — pick an account';
+    if (p.pick === 'reset') return 'Reset limit — pick an account';
+    return 'Accounts';
+  }
   if (p.type === 'help') return 'Help';
+  if (p.type === 'models') return 'Model';
+  if (p.type === 'effort') return 'Effort';
   return 'Commands';
 }
 
@@ -1171,6 +1242,12 @@ function paletteItems(p, state, ctx) {
   const out = [];
   if (p.type === 'command') {
     for (const c of COMMANDS) if (!q || has(c.cmd) || has(c.desc)) out.push({ label: c.cmd, hint: c.desc, cmd: c.cmd });
+    // No catalog match: let the palette run whatever was typed as a raw slash
+    // command, so shorthand like "/use Main" or "/model opus" still lands.
+    if (q && !out.length) {
+      const raw = String(p.query || '').trim().replace(/^\/+/, '');
+      out.push({ label: '/' + raw, hint: 'run this command as typed', cmd: '/' + raw });
+    }
   } else if (p.type === 'chats') {
     for (const c of (state.chatHistory || [])) {
       const title = String(c.title || 'Untitled chat').replace(/\s+/g, ' ').trim() || 'Untitled chat';
@@ -1184,6 +1261,17 @@ function paletteItems(p, state, ctx) {
       out.push({ label: a.Name, hint: shortStatus(a, state, ctx.now) + (a.isCurrent ? ' · active' : ''), hintTone: statusOf(a, ctx.now).fg, accountId: a.Id });
     }
     if (!out.length && !q) out.push({ label: 'No accounts yet — try /add', hint: '', muted: true });
+  } else if (p.type === 'models' || p.type === 'effort') {
+    const isModel = p.type === 'models';
+    const list = isModel ? modelChoices(state) : effortChoices(state);
+    const settings = (state && state.settings) || {};
+    const cur = (isModel ? settings.modelPreference : settings.effortPreference) || 'default';
+    for (const c of list) {
+      const label = c === 'default' ? (isModel ? 'Claude default' : 'Default') : c;
+      const hint = c === cur ? 'current' : c === 'default' ? (isModel ? 'let Claude choose' : 'Claude decides') : '';
+      if (q && !has(label) && !has(c) && !has(hint)) continue;
+      out.push({ label, hint: hint || ' ', cmd: (isModel ? '/model ' : '/effort ') + c });
+    }
   } else if (p.type === 'help') {
     for (const c of COMMANDS) if (!q || has(c.cmd) || has(c.desc)) out.push({ label: c.cmd, hint: c.desc, cmd: c.cmd });
     if (!q) for (const [k, d] of SHORTCUTS) out.push({ label: k, hint: d, key: true });
@@ -1294,7 +1382,7 @@ function buildStatusRow(state, ui, width, ctx) {
   const pairs = [];
   if (busy) pairs.push(['Esc', 'stop']);
   if (!ui.overlay) {
-    pairs.push(['Tab', 'panes'], ['^P', 'commands'], ['^O', 'chats'], ['^N', 'new'], ['/', 'help']);
+    pairs.push(['Tab', 'panes'], ['←→', 'accounts'], ['^P', 'commands'], ['^O', 'chats'], ['^N', 'new'], ['/', 'help']);
   } else {
     pairs.push(['Esc', 'close']);
   }
@@ -1461,12 +1549,17 @@ function frameToString(frame, color) {
 /* ════════════════════════════════════════════════════════════════════════════
  *  Local server client
  * ════════════════════════════════════════════════════════════════════════════ */
+// Switching accounts, opening a sign-in window and resetting a chat all drive
+// a real browser under the hood and routinely take longer than the 8 s default
+// — a short timeout rejected the call before the app had finished the work.
+const API_TIMEOUT_MS = 8000;
+const API_SLOW_MS = 90000;
 function api(port, method, pathname, body, timeoutMs) {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
     const headers = { Origin: 'http://127.0.0.1:' + port, Accept: 'application/json' };
     if (payload) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = payload.length; }
-    const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers, timeout: timeoutMs || 8000 }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers, timeout: timeoutMs || API_TIMEOUT_MS }, (res) => {
       let buf = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { buf += c; });
@@ -1715,16 +1808,38 @@ async function runPlainCommand(text, port, state) {
       if (!accts.length) return printPlain('No accounts yet — use /add <name>.');
       accts.forEach((a) => printPlain((a.isCurrent ? '▸ ' : '  ') + a.Name + '  ·  ' + shortStatus(a, state, Date.now()) + (a.Email ? '  ·  ' + a.Email : '')));
       return;
-    case '/use': { const a = findAcc(arg); if (!a) return printPlain('No account matched. See /accounts.'); await api(port, 'POST', '/api/accounts/' + a.Id + '/use', {}); return printPlain('Switched to ' + a.Name + '.'); }
-    case '/login': { const a = findAcc(arg); if (!a) return printPlain('No account matched. See /accounts.'); await api(port, 'POST', '/api/accounts/' + a.Id + '/login', {}); return printPlain('Sign-in window opened for ' + a.Name + '.'); }
-    case '/reset': { const a = findAcc(arg); if (!a) return printPlain('No account matched. See /accounts.'); await api(port, 'POST', '/api/accounts/' + a.Id + '/reset', {}); return printPlain(a.Name + ': limit flag cleared.'); }
+    case '/use': {
+      const a = findAcc(arg);
+      if (!a) return printPlain('No account matched. See /accounts.');
+      const r = await api(port, 'POST', '/api/accounts/' + a.Id + '/use', {}, API_SLOW_MS);
+      if (r && r.login) return printPlain('Sign-in window opened for ' + a.Name + ' — finish in the browser, then /use ' + a.Name + '.');
+      return printPlain(r && r.already ? a.Name + ' is already active.' : 'Switched to ' + a.Name + '.');
+    }
+    case '/login': { const a = findAcc(arg); if (!a) return printPlain('No account matched. See /accounts.'); await api(port, 'POST', '/api/accounts/' + a.Id + '/login', {}, API_SLOW_MS); return printPlain('Sign-in window opened for ' + a.Name + '.'); }
+    case '/reset': { const a = findAcc(arg); if (!a) return printPlain('No account matched. See /accounts.'); await api(port, 'POST', '/api/accounts/' + a.Id + '/reset', {}, API_SLOW_MS); return printPlain(a.Name + ': limit flag cleared.'); }
     case '/add': {
       const parts = arg.split(/\s+/).filter(Boolean);
       let type = 'claude';
       if (parts.length > 1 && /^(claude|google)$/i.test(parts[parts.length - 1])) type = parts.pop().toLowerCase();
       const name = parts.join(' ') || ('Account ' + (accts.length + 1));
-      await api(port, 'POST', '/api/accounts', { Name: name, Type: type });
+      await api(port, 'POST', '/api/accounts', { Name: name, Type: type }, API_SLOW_MS);
       return printPlain('Added ' + name + ' — finish signing in in the browser window that just opened.');
+    }
+    case '/model': {
+      const raw = String(arg || '').trim();
+      if (!raw) { printPlain('Model: ' + (((state && state.settings) || {}).modelPreference || 'default')); printPlain('Choices: ' + modelChoices(state).join(', ')); return printPlain('Use: /model <name>'); }
+      const pick = matchChoice(modelChoices(state), raw, true);
+      if (!pick) throw new Error('Unknown model "' + raw + '". Choices: ' + modelChoices(state).join(', '));
+      await api(port, 'POST', '/api/settings', { modelPreference: pick });
+      return printPlain('Model set to ' + (pick === 'default' ? 'Claude default' : pick) + ' — applies to new replies.');
+    }
+    case '/effort': {
+      const raw = String(arg || '').trim();
+      if (!raw) { printPlain('Effort: ' + (((state && state.settings) || {}).effortPreference || 'default')); printPlain('Choices: ' + effortChoices(state).join(', ')); return printPlain('Use: /effort <level>'); }
+      const pick = matchChoice(effortChoices(state), raw, true);
+      if (!pick) throw new Error('Unknown effort "' + raw + '". Choices: ' + effortChoices(state).join(', '));
+      await api(port, 'POST', '/api/settings', { effortPreference: pick });
+      return printPlain('Effort set to ' + (pick === 'default' ? 'Claude default' : pick) + ' — applies to new replies.');
     }
     case '/auto': {
       const a = String(arg || '').trim().toLowerCase();
@@ -1782,6 +1897,7 @@ class TuiApp {
     this.spinTimer = null; this.slowTimer = null; this.toastTimer = null; this.noticeTimer = null;
     this.doneIds = new Set(); this.sawState = false; this.lastNoticeId = null;
     this.lastCtrlC = 0; this.stopped = false; this.sub = null;
+    this.queued = null;
     this.demoTimers = [];
     if (this.demo) this.installDemo(demoState(Date.now()));
   }
@@ -1837,7 +1953,18 @@ class TuiApp {
     else if (this.ui.chat.stick) this.ui.chat.scroll = 0;
     this.armNoticeTimer();
     this.syncTimers();
+    // A message queued while Claude was answering goes out as soon as the
+    // app reports idle again (and the account is usable).
+    this.flushQueue();
     this.scheduleRender();
+  }
+
+  /** Send the queued message once nothing is in flight. */
+  flushQueue() {
+    if (this.queued && !this.busy()) {
+      const q = this.queued; this.queued = null;
+      this.act(() => this.deliver(q));
+    }
   }
 
   setConn(status) {
@@ -1906,7 +2033,10 @@ class TuiApp {
     if (this.out.columns) this.cols = this.out.columns;
     if (this.out.rows) this.rows = this.out.rows;
     if (this.attachStreams) {
-      this.write('\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[2J\x1b[H');
+      // Paint the warm base under the erase too, so a fresh screen never flashes
+      // the terminal's default background between clears.
+      const _bg = rgb(P.bg);
+      this.write('\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[48;2;' + _bg[0] + ';' + _bg[1] + ';' + _bg[2] + 'm\x1b[2J\x1b[H');
       const inp = this.stdin;
       if (inp.isTTY) { try { inp.setRawMode(true); } catch { /* ignore */ } }
       inp.resume(); if (inp.setEncoding) inp.setEncoding('utf8');
@@ -2090,7 +2220,8 @@ class TuiApp {
     if (this.attachStreams) {
       let out = '';
       if (this.forceClear || this.lastAnsi === null || this.lastAnsi.length !== frame.rows.length) {
-        out += '\x1b[0m\x1b[2J';
+        const bg = rgb(P.bg);
+        out += '\x1b[0;48;2;' + bg[0] + ';' + bg[1] + ';' + bg[2] + 'm\x1b[2J';
         for (let r = 0; r < frame.rows.length; r++) out += '\x1b[' + (r + 1) + ';1H' + frame.rows[r];
       } else {
         for (let r = 0; r < frame.rows.length; r++) {
@@ -2182,8 +2313,10 @@ class TuiApp {
       const item = list[Math.max(0, side.sel | 0)];
       if (!item) return;
       this.ui.focus = 'composer';
-      if (side.kind === 'accounts') { if (!item.isCurrent) this.act(() => this.useAccount(item.Id)); else this.scheduleRender(); }
-      else { if (item.id !== this.state.currentChatId) this.act(() => this.restoreChat(item.id)); else this.scheduleRender(); }
+      if (side.kind === 'accounts') {
+        if (!item.isCurrent) this.act(() => this.useAccount(item.Id));
+        else { this.toast(item.Name + ' is already active.', 'info'); this.scheduleRender(); }
+      } else { if (item.id !== this.state.currentChatId) this.act(() => this.restoreChat(item.id)); else this.scheduleRender(); }
       return;
     }
     if (name === 'escape') { this.ui.focus = 'composer'; this.scheduleRender(); return; }
@@ -2287,6 +2420,10 @@ class TuiApp {
       const clean = str.replace(/\r\n?/g, '\n');
       // ignore stray control characters
       if (/^[\x00-\x1f]+$/.test(clean) && clean !== '\n') return;
+      // "/" on an empty composer opens the command palette, same as typing
+      // "/" in opencode's prompt. Typing a full command into the filter and
+      // pressing Enter runs it as typed.
+      if (clean === '/' && !input) { this.openPalette('command'); return; }
       this.insert(clean);
     }
   }
@@ -2331,10 +2468,26 @@ class TuiApp {
       await this.runSlash(trimmed);
       return;
     }
-    if (this.busy()) { this.toast('Claude is still answering — press Esc to stop, or wait a moment.'); return; }
-    if (!(this.state.accounts || []).length) { this.toast('No accounts yet — type /add to sign in first.'); return; }
+    if (this.busy()) {
+      // Enter while Claude is answering queues the message instead of dropping
+      // it; deliver() fires from onState once the reply/switch finishes.
+      const more = this.queued ? this.queued + '\n\n' + trimmed : trimmed;
+      this.queued = more.slice(-MAX_QUEUED_CHARS);
+      ui.hist.push(trimmed); ui.histIdx = -1; ui.draft = '';
+      ui.input = ''; ui.cursor = 0;
+      this.toast('Queued — sends when the current reply finishes.', 'info');
+      this.scheduleRender();
+      return;
+    }
     ui.hist.push(trimmed); ui.histIdx = -1; ui.draft = '';
     ui.input = ''; ui.cursor = 0;
+    await this.deliver(trimmed);
+  }
+
+  /** Send one user message to the app (or the demo channel). */
+  async deliver(trimmed) {
+    const ui = this.ui;
+    if (!(this.state.accounts || []).length) { this.toast('No accounts yet — type /add to sign in first.'); return; }
     ui.chat.scroll = 0; ui.chat.stick = true;
     this.scheduleRender();
     if (this.demo) return this.demoSend(trimmed);
@@ -2349,7 +2502,7 @@ class TuiApp {
   }
 
   async runSlash(text) {
-    if (this.demo && !/^\/(help|quit|exit|clear|new|chats|accounts|auto|stop)$/.test(text.split(/\s+/)[0])) {
+    if (this.demo && !/^\/(help|quit|exit|clear|new|chats|accounts|auto|stop|model|effort|use|login|reset)$/.test(text.split(/\s+/)[0])) {
       this.toast('Demo mode is offline — run `cas` to control the real app.', 'info');
       return;
     }
@@ -2357,13 +2510,22 @@ class TuiApp {
     const cmd = parts[0].toLowerCase(), arg = parts.slice(1).join(' ');
     switch (cmd) {
       case '/help': case '/?': this.openPalette('help'); return;
+      case '/model': await this.setModel(arg); return;
+      case '/effort': await this.setEffort(arg); return;
       case '/new': await this.newChat(); return;
       case '/chats': this.openPalette('chats'); return;
+      case '/open': case '/chat': {
+        const list = (this.state && this.state.chatHistory) || [];
+        const n = parseInt(arg, 10);
+        if (!(n >= 1 && n <= list.length)) return this.toast('Usage: /open <number> — see /chats.', 'info');
+        await this.restoreChat(list[n - 1].id);
+        return;
+      }
       case '/accounts': this.openPalette('accounts'); return;
       case '/add': await this.addAccount(arg); return;
       case '/use': if (!arg) { this.openPalette('accounts'); return; } await this.useAccountByName(arg); return;
-      case '/login': { if (!arg) { this.openPalette('accounts'); return; } const a = this.findAccount(arg); if (!a) return this.toast('No account matches "' + arg + '" — /accounts lists them.'); await this.loginAccount(a.Id); return; }
-      case '/reset': { if (!arg) { this.openPalette('accounts'); return; } const a = this.findAccount(arg); if (!a) return this.toast('No account matches "' + arg + '" — /accounts lists them.'); await this.resetAccount(a.Id); return; }
+      case '/login': { if (!arg) { this.openPalette('accounts', { pick: 'login' }); return; } const a = this.findAccount(arg); if (!a) return this.toast('No account matches "' + arg + '" — /accounts lists them.'); await this.loginAccount(a.Id); return; }
+      case '/reset': { if (!arg) { this.openPalette('accounts', { pick: 'reset' }); return; } const a = this.findAccount(arg); if (!a) return this.toast('No account matches "' + arg + '" — /accounts lists them.'); await this.resetAccount(a.Id); return; }
       case '/auto': await this.setAuto(arg); return;
       case '/stop': await this.stopReply(); return;
       case '/app': case '/window': await this.openApp(); return;
@@ -2385,7 +2547,7 @@ class TuiApp {
     if (this.busy()) return this.toast('Wait for the current reply to finish first.');
     if (this.state && !(this.state.conversation || []).length && !this.state.currentChatId) return;
     if (this.demo) { this.state.conversation = []; this.state.currentChatId = null; this.ui.chat.scroll = 0; this.ui.chat.stick = true; this.demoNotice('info', 'New chat', 'Started a fresh conversation.'); return; }
-    await api(this.port, 'POST', '/api/chat/new', {});
+    await api(this.port, 'POST', '/api/chat/new', {}, API_SLOW_MS);
     this.ui.chat.scroll = 0; this.ui.chat.stick = true;
     await this.refresh();
   }
@@ -2393,7 +2555,7 @@ class TuiApp {
   async restoreChat(id) {
     if (this.busy()) { this.toast('Wait for the current reply to finish first.'); return; }
     if (this.demo) { this.ui.chat.scroll = 0; this.ui.chat.stick = true; this.scheduleRender(); return; }
-    await api(this.port, 'POST', '/api/chat/restore', { id });
+    await api(this.port, 'POST', '/api/chat/restore', { id }, API_SLOW_MS);
     this.ui.chat.scroll = 0; this.ui.chat.stick = true;
     await this.refresh();
   }
@@ -2406,8 +2568,8 @@ class TuiApp {
   }
 
   async stopReply() {
-    if (this.demo) return;
-    if (!this.busy()) return;
+    if (!this.busy()) { this.toast('Nothing is running right now.', 'info'); return; }
+    if (this.demo) { this.state.generating = false; this.state.phase = ''; this.ui.toast = null; this.syncTimers(); this.scheduleRender(); return; }
     try { await api(this.port, 'POST', '/api/chat/stop', {}); this.toast('Stopping…', 'info'); } catch (e) { this.toast(e.message); }
   }
 
@@ -2417,11 +2579,19 @@ class TuiApp {
   }
 
   async useAccount(id) {
-    if (this.demo) return;
+    if (this.demo) return this.toast('Demo mode is offline — run `cas` to control the real app.', 'info');
     const a = (this.state.accounts || []).find((x) => x.Id === id);
-    this.toast('Switching to ' + (a ? a.Name : 'account') + '…', 'info');
-    try { await api(this.port, 'POST', '/api/accounts/' + encodeURIComponent(id) + '/use', {}); await this.refresh(); this.toast('Now using ' + (a ? a.Name : 'the account') + '.', 'ok'); }
-    catch (e) { this.toast(e.message, 'error'); }
+    const name = a ? a.Name : 'the account';
+    this.toast('Switching to ' + name + '…', 'info');
+    try {
+      const r = await api(this.port, 'POST', '/api/accounts/' + encodeURIComponent(id) + '/use', {}, API_SLOW_MS);
+      await this.refresh();
+      // The server opens a sign-in window instead of switching when the
+      // account needs a login; claiming "Now using …" there was a lie.
+      if (r && r.login) this.toast('Sign-in window opened for ' + name + ' — finish in the browser, then /use ' + name + '.', 'info');
+      else if (r && r.already) this.toast(name + ' is already active and live.', 'info');
+      else this.toast('Now using ' + name + '.', 'ok');
+    } catch (e) { this.toast(e.message, 'error'); }
   }
 
   async useAccountByName(arg) {
@@ -2432,28 +2602,73 @@ class TuiApp {
   }
 
   async loginAccount(id) {
-    if (this.demo) return;
+    if (this.demo) return this.toast('Demo mode is offline — run `cas` to control the real app.', 'info');
     const a = (this.state.accounts || []).find((x) => x.Id === id);
-    try { await api(this.port, 'POST', '/api/accounts/' + encodeURIComponent(id) + '/login', {}); await this.refresh(); this.toast('Sign-in window opened for ' + (a ? a.Name : 'the account') + ' — finish in the browser.', 'info'); }
+    try { await api(this.port, 'POST', '/api/accounts/' + encodeURIComponent(id) + '/login', {}, API_SLOW_MS); await this.refresh(); this.toast('Sign-in window opened for ' + (a ? a.Name : 'the account') + ' — finish in the browser.', 'info'); }
     catch (e) { this.toast(e.message, 'error'); }
   }
 
   async resetAccount(id) {
-    if (this.demo) return;
+    if (this.demo) return this.toast('Demo mode is offline — run `cas` to control the real app.', 'info');
     const a = (this.state.accounts || []).find((x) => x.Id === id);
-    try { await api(this.port, 'POST', '/api/accounts/' + encodeURIComponent(id) + '/reset', {}); await this.refresh(); this.toast((a ? a.Name : 'Account') + ': limit flag cleared — it will be checked again.', 'ok'); }
+    try { await api(this.port, 'POST', '/api/accounts/' + encodeURIComponent(id) + '/reset', {}, API_SLOW_MS); await this.refresh(); this.toast((a ? a.Name : 'Account') + ': limit flag cleared — it will be checked again.', 'ok'); }
     catch (e) { this.toast(e.message, 'error'); }
   }
 
+  /* ── model + effort preference ────────────────────────────────────────── */
+  async setModel(arg) {
+    const raw = String(arg || '').trim();
+    if (!raw) { this.openPalette('models'); return; }
+    const list = modelChoices(this.state);
+    const cur = ((this.state && this.state.settings) || {}).modelPreference || 'default';
+    const pick = matchChoice(list, raw, true);
+    if (!pick) { this.toast('Unknown model "' + raw + '" — type /model to pick from the list.'); return; }
+    const label = pick === 'default' ? 'Claude default' : pick;
+    if (pick === cur) { this.toast('Model is already ' + label + '.'); return; }
+    await this.savePreference('modelPreference', pick, 'Model set to ' + label);
+  }
+
+  async setEffort(arg) {
+    const raw = String(arg || '').trim();
+    if (!raw) { this.openPalette('effort'); return; }
+    const list = effortChoices(this.state);
+    const cur = ((this.state && this.state.settings) || {}).effortPreference || 'default';
+    const pick = matchChoice(list, raw, true);
+    if (!pick) { this.toast('Unknown effort "' + raw + '" — use low, medium, high, extra, max or default.'); return; }
+    const label = pick === 'default' ? 'Claude default' : pick;
+    if (pick === cur) { this.toast('Effort is already ' + label + '.'); return; }
+    await this.savePreference('effortPreference', pick, 'Effort set to ' + label);
+  }
+
+  async savePreference(key, value, msg) {
+    if (!this.state) this.state = {};
+    if (!this.state.settings) this.state.settings = {};
+    if (this.demo) { this.state.settings[key] = value; this.toast(msg + ' (demo).', 'ok'); return; }
+    // Optimistic local echo so the toolbar reflects the pick immediately; the
+    // next SSE state is the source of truth if the app rejects the value.
+    const prev = this.state.settings[key];
+    this.state.settings[key] = value;
+    this.scheduleRender();
+    try {
+      await api(this.port, 'POST', '/api/settings', { [key]: value });
+      await this.refresh();
+      this.toast(msg + ' — applies to new replies.', 'ok');
+    } catch (e) {
+      this.state.settings[key] = prev;
+      this.scheduleRender();
+      this.toast(e.message, 'error');
+    }
+  }
+
   async addAccount(arg) {
-    if (this.demo) return;
+    if (this.demo) { this.toast('Demo mode is offline.', 'info'); return; }
     const parts = String(arg || '').split(/\s+/).filter(Boolean);
     let type = 'claude';
     if (parts.length > 1 && /^(claude|google)$/i.test(parts[parts.length - 1])) type = parts.pop().toLowerCase();
     const name = parts.join(' ').slice(0, 80) || ('Account ' + ((this.state.accounts || []).length + 1));
     this.toast('Opening a sign-in window for ' + name + '…', 'info');
     try {
-      await api(this.port, 'POST', '/api/accounts', { Name: name, Type: type }, 20000);
+      await api(this.port, 'POST', '/api/accounts', { Name: name, Type: type }, API_SLOW_MS);
       await this.refresh();
       this.toast('Added ' + name + ' — finish signing in in the browser window.', 'ok');
     } catch (e) { this.toast(e.message, 'error'); }
@@ -2473,8 +2688,8 @@ class TuiApp {
   }
 
   /* ── overlay (palette / help / confirm) ───────────────────────────────── */
-  openPalette(type) {
-    this.ui.overlay = { type, query: '', sel: 0 };
+  openPalette(type, opts) {
+    this.ui.overlay = { type, query: '', sel: 0, ...(opts || {}) };
     this.ui.chat.scroll = this.ui.chat.scroll | 0;
     this.scheduleRender();
   }
@@ -2497,11 +2712,16 @@ class TuiApp {
     if (name === 'enter' || name === 'return') {
       const items = paletteItems(ov, this.state, { now: Date.now() });
       const it = items[Math.max(0, Math.min(items.length - 1, ov.sel | 0))];
-      if (!it || it.muted) { if (ov.type === 'help') this.closeOverlay(); return; }
-      if (ov.type === 'help') { this.closeOverlay(); return; }
+      if (!it || it.muted || it.key) { this.closeOverlay(); return; }
       this.closeOverlay();
       if (it.chatId) { this.act(() => this.restoreChat(it.chatId)); return; }
-      if (it.accountId) { this.act(() => this.useAccount(it.accountId)); return; }
+      if (it.accountId) {
+        const acc = ((this.state && this.state.accounts) || []).find((a) => a.Id === it.accountId);
+        if (ov.pick === 'login') { this.act(() => this.loginAccount(it.accountId)); return; }
+        if (ov.pick === 'reset') { this.act(() => this.resetAccount(it.accountId)); return; }
+        if (acc && acc.isCurrent) { this.toast(acc.Name + ' is already active.', 'info'); return; }
+        this.act(() => this.useAccount(it.accountId)); return;
+      }
       if (it.cmd) {
         if (/[\[<]/.test(it.cmd)) {
           const base = it.cmd.replace(/\s*[\[<].*$/, '');
@@ -2519,7 +2739,6 @@ class TuiApp {
     if (name === 'pageup') { ov.sel = Math.max(0, (ov.sel | 0) - 5); this.scheduleRender(); return; }
     if (name === 'pagedown') { ov.sel = Math.min(count - 1, (ov.sel | 0) + 5); this.scheduleRender(); return; }
     if (name === 'backspace') { ov.query = String(ov.query || '').slice(0, -1); ov.sel = 0; this.scheduleRender(); return; }
-    if (ov.type === 'help') return;
     if (str && !key.ctrl && !key.meta) {
       const clean = str.replace(/[\x00-\x1f]/g, '');
       if (!clean) return;
@@ -2564,6 +2783,7 @@ class TuiApp {
       this.doneIds.add(aid);
       this.demoNotice('done', 'Done - Backup finished answering', '');
       this.chime('done');
+      this.flushQueue();
       this.syncTimers(); this.renderNow();
     };
     this.demoTimers.push(setTimeout(step, 450));
@@ -2589,9 +2809,10 @@ Options:
                      state to draw for --snapshot
   --help, --version
 
-Inside the interface: /help lists every command, Ctrl+P opens the command
-palette, Ctrl+O reopens a past conversation, Tab browses chats and accounts,
-PgUp/PgDn scroll, Esc stops a reply or closes a dialog.
+Inside the interface: /help lists every command, "/" or Ctrl+P opens the
+command palette, /model and /effort pick the model and thinking effort,
+Ctrl+O reopens a past conversation, Tab browses chats and accounts, PgUp/PgDn
+scroll, Esc stops a reply or closes a dialog.
 `;
 
 function parseArgs(argv) {

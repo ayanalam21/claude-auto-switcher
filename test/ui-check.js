@@ -266,6 +266,48 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     await cdp.sleep(300);
     console.log('Attachment render checks OK');
 
+    // Images Claude shares while working: thumbnails render as progress and
+    // clicking opens the lightbox where a click toggles full-size zoom.
+    const CIMG_ID = '0123456789abcdef0123';
+    fs.mkdirSync(path.join(DATA, 'claude-images'), { recursive: true });
+    fs.writeFileSync(path.join(DATA, 'claude-images', CIMG_ID + '.png'), PNG);
+    const cimgRes = await fetch(`${base}/api/claude-images/${CIMG_ID}.png`);
+    if (cimgRes.status !== 200 || cimgRes.headers.get('content-type') !== 'image/png') throw new Error('claude image route failed: ' + cimgRes.status);
+    const st4 = JSON.parse(JSON.stringify(st2));
+    st4.conversation = [
+      { id: 'm_cimg_u', role: 'user', text: 'take a screenshot while you work', ts: Date.now() },
+      { id: 'm_cimg_a', role: 'assistant', text: '', ts: Date.now(), accountName: 'Main', streaming: true,
+        images: [{ id: CIMG_ID, name: 'progress.png', mime: 'image/png', size: PNG.length, kind: 'image', url: `/api/claude-images/${CIMG_ID}.png` }] },
+    ];
+    const inj4 = await call('Runtime.evaluate', { expression: `(function(){ window.__holdState = true; window.__origOnState(${JSON.stringify(st4)}); })()` });
+    if (inj4.exceptionDetails) throw new Error('claude image state injection failed');
+    await cdp.sleep(900);
+    const cimgUi = JSON.parse(await evalIn(`JSON.stringify({
+      thumbs: document.querySelectorAll('#thread .cimgs .cimg').length,
+      working: document.querySelectorAll('#thread .cimgs.working').length,
+      tag: (document.querySelector('#thread .cimgs-tag') || {}).textContent || '',
+      loaded: (document.querySelector('#thread .cimg-img') || {}).naturalWidth || 0,
+    })`));
+    if (cimgUi.thumbs !== 1 || cimgUi.working !== 1 || !/while working/.test(cimgUi.tag) || !cimgUi.loaded) throw new Error('claude progress images not rendered: ' + JSON.stringify(cimgUi));
+    await evalIn(`document.querySelector('#thread .cimg').click()`);
+    await cdp.sleep(350);
+    const lb1 = JSON.parse(await evalIn(`JSON.stringify({ show: document.querySelector('#lightbox').classList.contains('show'), zoomed: document.querySelector('#lightbox').classList.contains('zoomed'), src: document.querySelector('#lightboxImg').getAttribute('src') || '' })`));
+    if (!lb1.show || lb1.zoomed || !/claude-images/.test(lb1.src)) throw new Error('lightbox did not open fitted: ' + JSON.stringify(lb1));
+    await evalIn(`document.querySelector('#lightboxImg').click()`);
+    await cdp.sleep(200);
+    const lb2 = JSON.parse(await evalIn(`JSON.stringify({ zoomed: document.querySelector('#lightbox').classList.contains('zoomed'), imgZoomed: document.querySelector('#lightboxImg').classList.contains('zoomed'), w: document.querySelector('#lightboxImg').getBoundingClientRect().width })`));
+    if (!lb2.zoomed || !lb2.imgZoomed || !(lb2.w > 0)) throw new Error('lightbox did not zoom in: ' + JSON.stringify(lb2));
+    await evalIn(`document.querySelector('#lightboxImg').click()`);
+    await cdp.sleep(200);
+    if (await evalIn(`document.querySelector('#lightbox').classList.contains('zoomed')`)) throw new Error('lightbox did not shrink back');
+    await evalIn(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await cdp.sleep(250);
+    if (await evalIn(`document.querySelector('#lightbox').classList.contains('show')`)) throw new Error('Escape did not close lightbox');
+    await shot('switcher-claude-images.png');
+    await call('Runtime.evaluate', { expression: `window.__holdState = false; onState(${JSON.stringify(st2)})` });
+    await cdp.sleep(300);
+    console.log('Claude progress image checks OK');
+
     // Downloads: reply with code blocks, an HTML page, markdown file links and a
     // raw URL gets one-click chips plus a "Download reply" button, and clicking
     // them saves the real files into the configured download folder.
@@ -917,6 +959,282 @@ const config = { autoSwitch: true, checkIntervalMs: 2500, cooldownMinutes: 300, 
     if (!connFlow.esc.closed || connFlow.esc.focus !== 'navConnectors') throw new Error('Escape did not close the modal and return focus: ' + JSON.stringify(connFlow.esc));
     if (!connFlow.noMenuWithArgs) throw new Error('slash picker should close once arguments are typed');
     console.log('connectors + plugins UI OK');
+
+    // ---------------- plugins page: toolbar, Add menu, marketplace, workflows, upload
+    const mktSrv = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        name: 'UI Market',
+        owner: { name: 'UI' },
+        description: 'UI test marketplace',
+        plugins: [{
+          name: 'UI Pack',
+          description: 'UI test bundle',
+          version: '1.0.0',
+          category: 'Workflows',
+          commands: [{ name: 'UI plan', command: 'uiplan', description: 'Plan via UI', prompt: 'Plan this: {{args}}' }],
+        }],
+      }));
+    });
+    await new Promise((r) => mktSrv.listen(0, '127.0.0.1', r));
+    const mktPort = mktSrv.address().port;
+    const plugFlow = JSON.parse(await evalIn(`(async function(){
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const until = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { const v = fn(); if (v) return v; await wait(100); } return null; };
+      const out = {};
+      document.querySelector('#navConnectors').click();
+      await wait(180);
+      document.querySelector('#connTabPlugins').click();
+      await wait(150);
+      out.wide = document.querySelector('#connOverlay .conn-modal').classList.contains('wide');
+      out.focusOnOpen = document.activeElement && document.activeElement.id;
+      // Popular plugins catalog: cards render and installing one adds a slash plugin.
+      out.pop = {
+        visible: !document.querySelector('#plugSecPopular').hidden,
+        count: document.querySelectorAll('#popList .pop-card').length,
+        first: document.querySelector('#popList .pop-card .conn-chip.cmd') ? document.querySelector('#popList .pop-card .conn-chip.cmd').textContent : '',
+      };
+      const commitCard = document.querySelector('#popList .pop-card[data-pop="pp-commit"]');
+      if (commitCard) commitCard.querySelector('button[data-pact="install"]').click();
+      const commitDone = await until(() => { const c = document.querySelector('#popList .pop-card[data-pop="pp-commit"]'); return c && c.querySelector('.wf-done') ? c : null; }, 10000);
+      out.popInstall = {
+        done: commitDone ? commitDone.querySelector('.wf-done').textContent : '',
+        btn: commitDone ? commitDone.querySelector('button[data-pact="install"]').textContent : '',
+        disabled: !!(commitDone && commitDone.querySelector('button[data-pact="install"]').disabled),
+        pluginCard: !!Array.from(document.querySelectorAll('#plugList .conn-card')).find((c) => c.querySelector('.conn-chip.cmd') && c.querySelector('.conn-chip.cmd').textContent === '/commit'),
+      };
+      // Add menu opens, lists five actions, Escape closes only the menu.
+      document.querySelector('#plugAddMenuBtn').click();
+      await wait(70);
+      out.menu = {
+        open: !document.querySelector('#plugAddMenu').hidden,
+        expanded: document.querySelector('#plugAddMenuBtn').getAttribute('aria-expanded'),
+        items: Array.from(document.querySelectorAll('#plugAddMenu button[data-add]')).map((b) => b.dataset.add + ':' + b.querySelector('b').textContent),
+      };
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await wait(100);
+      out.menuEsc = {
+        menuHidden: document.querySelector('#plugAddMenu').hidden,
+        modalOpen: CONN.open,
+        focus: document.activeElement && document.activeElement.id,
+      };
+      // Add marketplace: bad URL shows an inline error, a direct URL loads the card.
+      document.querySelector('#plugAddMenuBtn').click();
+      await wait(60);
+      document.querySelector('#plugAddMenu button[data-add="marketplace"]').click();
+      await wait(90);
+      out.mktForm = { visible: !document.querySelector('#mktForm').hidden, menuHidden: document.querySelector('#plugAddMenu').hidden, focus: document.activeElement && document.activeElement.id };
+      document.querySelector('#mktRepo').value = 'not a repo';
+      document.querySelector('#mktSaveBtn').click();
+      await until(() => document.querySelector('#mktFormErr').textContent.length > 0, 5000);
+      out.mktErr = document.querySelector('#mktFormErr').textContent;
+      // The form takes GitHub repos; cancel it and register this local fixture
+      // through the direct-URL API variant instead (the GitHub path is covered
+      // by test/plugins-check.js).
+      document.querySelector('#mktCancelBtn').click();
+      await wait(80);
+      out.mktFormClosed = document.querySelector('#mktForm').hidden;
+      const addRes = await fetch('/api/marketplaces', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'http://127.0.0.1:${mktPort}/marketplace.json' }) });
+      out.mktApi = addRes.status;
+      const mktCard = await until(() => document.querySelector('#mktList .mkt-card'), 10000);
+      out.mktAdd = {
+        card: !!mktCard,
+        formClosed: document.querySelector('#mktForm').hidden,
+        name: mktCard ? mktCard.querySelector('.mkt-name').textContent : '',
+        plugins: mktCard ? mktCard.querySelectorAll('.mkt-plugin').length : 0,
+        installLabel: mktCard && mktCard.querySelector('button[data-mact="install"]') ? mktCard.querySelector('button[data-mact="install"]').textContent : '',
+      };
+      if (mktCard) mktCard.querySelector('button[data-mact="install"]').click();
+      const uiPlug = await until(() => Array.from(document.querySelectorAll('#plugList .conn-card')).find((c) => c.querySelector('.conn-chip.cmd') && c.querySelector('.conn-chip.cmd').textContent === '/uiplan'), 12000);
+      await wait(200);
+      const mktCard2 = document.querySelector('#mktList .mkt-card');
+      out.mktInstall = {
+        pluginCard: !!uiPlug,
+        pluginName: uiPlug ? uiPlug.querySelector('.conn-name').textContent : '',
+        chip: mktCard2 && mktCard2.querySelector('.mp-chip.on') ? mktCard2.querySelector('.mp-chip.on').textContent : '',
+        button: mktCard2 && mktCard2.querySelector('button[data-mact="install"]') ? mktCard2.querySelector('button[data-mact="install"]').textContent : '',
+        cmds: mktCard2 && mktCard2.querySelector('.mp-cmds') ? mktCard2.querySelector('.mp-cmds').textContent : '',
+      };
+      // Workflows filter: shows workflow cards; the release pack installs /changelog.
+      document.querySelector('#plugFilters button[data-filter="workflows"]').click();
+      await wait(110);
+      out.wfFilter = {
+        plugHidden: document.querySelector('#plugSecPlugins').hidden,
+        popHidden: document.querySelector('#plugSecPopular').hidden,
+        mktHidden: document.querySelector('#plugSecMarketplaces').hidden,
+        wfHidden: document.querySelector('#plugSecWorkflows').hidden,
+        cards: document.querySelectorAll('#wfList .wf-card').length,
+      };
+      const relCard = document.querySelector('#wfList .wf-card[data-wf="wf-release"]');
+      if (relCard) relCard.querySelector('button[data-wact="install"]').click();
+      const wfDone = await until(() => { const c = document.querySelector('#wfList .wf-card[data-wf="wf-release"]'); return c && c.querySelector('.wf-done') ? c : null; }, 10000);
+      out.wfAdd = {
+        done: wfDone ? wfDone.querySelector('.wf-done').textContent : '',
+        btn: wfDone ? wfDone.querySelector('button[data-wact="install"]').textContent : '',
+      };
+      // Back to All: /changelog is now a plugin card.
+      document.querySelector('#plugFilters button[data-filter="all"]').click();
+      await wait(110);
+      out.wfPlugin = !!Array.from(document.querySelectorAll('#plugList .conn-card')).find((c) => c.querySelector('.conn-chip.cmd') && c.querySelector('.conn-chip.cmd').textContent === '/changelog');
+      // Search with no hits shows the empty state; clearing restores cards.
+      const search = document.querySelector('#plugSearch');
+      search.value = 'zzzz-nothing';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(90);
+      out.searchMiss = { cards: document.querySelectorAll('#plugList .conn-card').length, noneShown: !document.querySelector('#plugNoResults').hidden, clearShown: !document.querySelector('#plugSearchClear').hidden };
+      document.querySelector('#plugSearchClear').click();
+      await wait(90);
+      out.searchClear = { cards: document.querySelectorAll('#plugList .conn-card').length, noneHidden: document.querySelector('#plugNoResults').hidden, value: search.value };
+      // Live directory search: fake the search endpoint, verify Directory cards
+      // appear for a miss in the local lists, empty local sections hide, and
+      // clearing brings them back.
+      const realFetch = window.fetch;
+      window.fetch = function (u, o) {
+        const s = String(u);
+        const jsonRes = (j) => Promise.resolve(new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        if (s.indexOf('/api/plugins/search?') === 0) {
+          const q = decodeURIComponent((s.split('q=')[1] || '')).toLowerCase();
+          if (q === 'google drive') return jsonRes({ ok: true, query: q, connectors: [{ name: 'Google Drive', description: 'Search, read, and upload files instantly', url: 'https://drivemcp.googleapis.com/mcp/v1', iconUrl: location.origin + '/favicon.ico', author: 'Google', verified: true, installed: false }], plugins: [] });
+          if (q === 'caveman') return jsonRes({ ok: true, query: q, connectors: [], plugins: [{ name: 'caveman', description: 'Talk like caveman', repo: 'JuliusBrussee/caveman', repoUrl: 'https://github.com/JuliusBrussee/caveman', verified: false, from: 'Community', installed: false }] });
+          return jsonRes({ ok: true, query: q, connectors: [], plugins: [] });
+        }
+        if (s === '/api/plugins/search/connectors/install' && o && o.body) {
+          const b = JSON.parse(o.body);
+          return jsonRes({ ok: true, alreadyInstalled: false, connector: { id: 'c_fake000000', name: b.name, tools: [] }, connectors: [] });
+        }
+        return realFetch.apply(this, arguments);
+      };
+      search.value = 'google drive';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(480);
+      const dirCard = document.querySelector('#dirConnList .dir-card');
+      out.dirSearch = {
+        shown: !document.querySelector('#plugSecDirectory').hidden,
+        connCards: document.querySelectorAll('#dirConnList .dir-card').length,
+        plugCards: document.querySelectorAll('#dirPlugList .dir-card').length,
+        name: dirCard ? dirCard.querySelector('.wf-name').textContent : '',
+        img: dirCard && dirCard.querySelector('.tile-img') ? dirCard.querySelector('.tile-img').getAttribute('src') : '',
+        sub: dirCard ? dirCard.querySelector('.dir-sub').textContent : '',
+        installBtn: dirCard ? dirCard.querySelector('button[data-iact="connector"]').textContent : '',
+        popHidden: document.querySelector('#plugSecPopular').hidden,
+        noneHidden: document.querySelector('#plugNoResults').hidden,
+      };
+      search.value = 'caveman';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(480);
+      const dirPlug = document.querySelector('#dirPlugList .dir-card');
+      out.dirPlugin = {
+        connCards: document.querySelectorAll('#dirConnList .dir-card').length,
+        plugCards: document.querySelectorAll('#dirPlugList .dir-card').length,
+        name: dirPlug ? dirPlug.querySelector('.wf-name').textContent : '',
+        badge: dirPlug ? dirPlug.querySelector('.dir-badge').textContent : '',
+        plugSecHidden: document.querySelector('#plugSecPlugins').hidden,
+        noneHidden: document.querySelector('#plugNoResults').hidden,
+      };
+      search.value = 'google drive';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(480);
+      const installDirBtn = document.querySelector('#dirConnList button[data-iact="connector"]');
+      if (installDirBtn) installDirBtn.click();
+      await wait(260);
+      out.dirInstall = { toast: document.querySelector('#toast').textContent, shown: document.querySelector('#toast').classList.contains('show') };
+      window.fetch = realFetch;
+      document.querySelector('#plugSearchClear').click();
+      await wait(100);
+      out.dirCleared = { hidden: document.querySelector('#plugSecDirectory').hidden, cards: document.querySelectorAll('#plugList .conn-card').length, popHidden: document.querySelector('#plugSecPopular').hidden };
+      out.dirArt = document.querySelectorAll('#plugList .media-tile.art svg').length;
+      out.popArt = document.querySelectorAll('#popList .media-tile.art svg').length;
+      // Category chip filters the plugin cards.
+      const catChip = document.querySelector('#plugCats button[data-cat="Workflows"]');
+      if (catChip) catChip.click();
+      await wait(90);
+      const catChipNow = document.querySelector('#plugCats button[data-cat="Workflows"]');
+      out.cat = {
+        chipOn: !!(catChipNow && catChipNow.classList.contains('on')),
+        cmds: Array.from(document.querySelectorAll('#plugList .conn-card .conn-chip.cmd')).map((c) => c.textContent),
+      };
+      const clearCat = document.querySelector('#plugCatClear');
+      if (clearCat && !clearCat.hidden) clearCat.click();
+      await wait(90);
+      // Add menu -> Add custom connector switches to the connector tab and opens the form.
+      document.querySelector('#plugAddMenuBtn').click();
+      await wait(60);
+      document.querySelector('#plugAddMenu button[data-add="connector"]').click();
+      await wait(120);
+      out.connItem = {
+        connPane: !document.querySelector('#connPaneConnectors').hidden,
+        formOpen: !document.querySelector('#connForm').hidden,
+        title: document.querySelector('#connFormTitle').textContent,
+      };
+      document.querySelector('#connCancelBtn').click();
+      document.querySelector('#connTabPlugins').click();
+      await wait(120);
+      // Upload plugin: a markdown file with front matter imports as a slash command.
+      const dt = new DataTransfer();
+      dt.items.add(new File(['---\\nname: Uploaded thing\\ndescription: Imported from disk\\n---\\nDo the thing: $ARGUMENTS'], 'uploaded-thing.md', { type: 'text/markdown' }));
+      const upInp = document.querySelector('#plugUploadInput');
+      upInp.files = dt.files;
+      upInp.dispatchEvent(new Event('change', { bubbles: true }));
+      const upCard = await until(() => Array.from(document.querySelectorAll('#plugList .conn-card')).find((c) => c.querySelector('.conn-chip.cmd') && c.querySelector('.conn-chip.cmd').textContent === '/uploaded-thing'), 10000);
+      out.upload = { card: !!upCard, name: upCard ? upCard.querySelector('.conn-name').textContent : '' };
+      // Remove the marketplace through the confirm dialog; its plugin stays.
+      const delBtn = document.querySelector('#mktList .mkt-card button[data-mact="delete"]');
+      if (delBtn) delBtn.click();
+      await wait(120);
+      out.mktConfirm = document.querySelector('#confirmOverlay').classList.contains('show');
+      const okBtn = document.querySelector('#confirmOk');
+      if (okBtn) okBtn.click();
+      await until(() => !document.querySelector('#mktList .mkt-card'), 10000);
+      await wait(180);
+      out.mktRemoved = {
+        cards: document.querySelectorAll('#mktList .mkt-card').length,
+        emptyHint: !document.querySelector('#mktEmpty').hidden,
+        pluginStill: !!Array.from(document.querySelectorAll('#plugList .conn-card')).find((c) => c.querySelector('.conn-chip.cmd') && c.querySelector('.conn-chip.cmd').textContent === '/uiplan'),
+      };
+      // Close the modal.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await wait(160);
+      out.closed = !document.querySelector('#connOverlay').classList.contains('show');
+      return JSON.stringify(out);
+    })()`));
+    console.log('plugins page UI:', JSON.stringify(plugFlow));
+    try { mktSrv.close(); } catch (e) { /* ignore */ }
+    if (!plugFlow.wide) throw new Error('plugins tab did not widen the modal: ' + JSON.stringify(plugFlow));
+    if (!plugFlow.pop.visible || plugFlow.pop.count < 6 || plugFlow.pop.first !== '/commit') throw new Error('popular plugins catalog did not render: ' + JSON.stringify(plugFlow.pop));
+    if (!/Added/.test(plugFlow.popInstall.done) || plugFlow.popInstall.btn !== 'Installed' || !plugFlow.popInstall.disabled || !plugFlow.popInstall.pluginCard) {
+      throw new Error('popular plugin install wrong: ' + JSON.stringify(plugFlow.popInstall));
+    }
+    if (!plugFlow.menu.open || plugFlow.menu.expanded !== 'true' || plugFlow.menu.items.join('|') !== 'upload:Upload plugin|connector:Add custom connector|claude:Create with Claude|marketplace:Add marketplace|new:New slash plugin') {
+      throw new Error('Add menu items wrong: ' + JSON.stringify(plugFlow.menu));
+    }
+    if (!plugFlow.menuEsc.menuHidden || !plugFlow.menuEsc.modalOpen || plugFlow.menuEsc.focus !== 'plugAddMenuBtn') throw new Error('Escape in Add menu should close only the menu: ' + JSON.stringify(plugFlow.menuEsc));
+    if (!plugFlow.mktForm.visible || !plugFlow.mktForm.menuHidden || plugFlow.mktForm.focus !== 'mktRepo') throw new Error('Add marketplace form did not open: ' + JSON.stringify(plugFlow.mktForm));
+    if (!/GitHub/.test(plugFlow.mktErr) || !plugFlow.mktFormClosed) throw new Error('bad marketplace URL did not show a GitHub hint: ' + JSON.stringify({ e: plugFlow.mktErr, closed: plugFlow.mktFormClosed }));
+    if (plugFlow.mktApi !== 200 || !plugFlow.mktAdd.card || !plugFlow.mktAdd.formClosed || !/UI Market/.test(plugFlow.mktAdd.name) || plugFlow.mktAdd.plugins !== 1 || plugFlow.mktAdd.installLabel !== 'Install') throw new Error('marketplace card wrong: ' + JSON.stringify(plugFlow.mktAdd));
+    if (!plugFlow.mktInstall.pluginCard || plugFlow.mktInstall.pluginName !== 'UI plan' || plugFlow.mktInstall.chip !== 'Installed' || plugFlow.mktInstall.button !== 'Reinstall' || !/\/uiplan/.test(plugFlow.mktInstall.cmds)) {
+      throw new Error('marketplace plugin install did not land in Your plugins: ' + JSON.stringify(plugFlow.mktInstall));
+    }
+    if (!plugFlow.wfFilter.plugHidden || !plugFlow.wfFilter.popHidden || !plugFlow.wfFilter.mktHidden || plugFlow.wfFilter.wfHidden || plugFlow.wfFilter.cards < 4) throw new Error('workflows filter wrong: ' + JSON.stringify(plugFlow.wfFilter));
+    if (!/Added/.test(plugFlow.wfAdd.done) || plugFlow.wfAdd.btn !== 'Installed' || !plugFlow.wfPlugin) throw new Error('workflow install did not add /changelog: ' + JSON.stringify(plugFlow.wfAdd));
+    if (plugFlow.searchMiss.cards !== 0 || !plugFlow.searchMiss.noneShown || !plugFlow.searchMiss.clearShown || plugFlow.searchClear.cards === 0 || !plugFlow.searchClear.noneHidden || plugFlow.searchClear.value !== '') {
+      throw new Error('plugin search empty state misbehaved: ' + JSON.stringify({ miss: plugFlow.searchMiss, clear: plugFlow.searchClear }));
+    }
+    if (!plugFlow.dirSearch.shown || plugFlow.dirSearch.connCards !== 1 || plugFlow.dirSearch.plugCards !== 0 || !/^Google Drive/.test(plugFlow.dirSearch.name) || !/Google/.test(plugFlow.dirSearch.sub) || plugFlow.dirSearch.installBtn !== 'Install' || !plugFlow.dirSearch.popHidden || !plugFlow.dirSearch.noneHidden) {
+      throw new Error('directory connector search render wrong: ' + JSON.stringify(plugFlow.dirSearch));
+    }
+    if (!/\/favicon\.ico$/.test(plugFlow.dirSearch.img || '')) throw new Error('directory connector card has no picture: ' + JSON.stringify(plugFlow.dirSearch));
+    if (plugFlow.dirPlugin.connCards !== 0 || plugFlow.dirPlugin.plugCards !== 1 || !/^caveman/.test(plugFlow.dirPlugin.name) || plugFlow.dirPlugin.badge !== 'Community' || !plugFlow.dirPlugin.plugSecHidden || !plugFlow.dirPlugin.noneHidden) {
+      throw new Error('directory plugin search render wrong: ' + JSON.stringify(plugFlow.dirPlugin));
+    }
+    if ((plugFlow.dirArt || 0) < 2 || (plugFlow.popArt || 0) < 6) throw new Error('plugin cards missing picture tiles: installed=' + plugFlow.dirArt + ' popular=' + plugFlow.popArt);
+    if (!/Google Drive added/.test(plugFlow.dirInstall.toast) || !plugFlow.dirInstall.shown) throw new Error('directory install toast wrong: ' + JSON.stringify(plugFlow.dirInstall));
+    if (!plugFlow.dirCleared.hidden || plugFlow.dirCleared.cards === 0 || plugFlow.dirCleared.popHidden) throw new Error('directory clear did not restore lists: ' + JSON.stringify(plugFlow.dirCleared));
+    if (!plugFlow.cat.chipOn || !plugFlow.cat.cmds.includes('/uiplan') || plugFlow.cat.cmds.includes('/review')) throw new Error('category filter wrong: ' + JSON.stringify(plugFlow.cat));
+    if (!plugFlow.connItem.connPane || !plugFlow.connItem.formOpen || plugFlow.connItem.title !== 'Add custom connector') throw new Error('Add custom connector item did not open the connector form: ' + JSON.stringify(plugFlow.connItem));
+    if (!plugFlow.upload.card || plugFlow.upload.name !== 'Uploaded thing') throw new Error('markdown upload did not import a plugin: ' + JSON.stringify(plugFlow.upload));
+    if (!plugFlow.mktConfirm || plugFlow.mktRemoved.cards !== 0 || !plugFlow.mktRemoved.emptyHint || !plugFlow.mktRemoved.pluginStill) throw new Error('marketplace removal wrong: ' + JSON.stringify({ c: plugFlow.mktConfirm, r: plugFlow.mktRemoved }));
+    if (!plugFlow.closed) throw new Error('modal did not close after the plugins flow');
+    console.log('plugins page UI OK');
 
     // ---------------- switch portal end
     ws.close();

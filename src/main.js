@@ -20,6 +20,7 @@ const store = require('./store');
 const cdp = require('./cdp');
 const claude = require('./claude');
 const connectors = require('./connectors');
+const presence = require('./presence');
 const { parseReset, buildHandoff } = require('./handoff');
 const { FAVICON_ICO } = require('./favicon');
 const { ICON_CSS } = require('./icon-masks');
@@ -33,6 +34,10 @@ const GITHUB_OWNER = process.env.SWITCHER_GH_OWNER || 'ayanalam21';
 const GITHUB_REPO = process.env.SWITCHER_GH_REPO || 'claude-auto-switcher';
 const UPDATE_URL = process.env.SWITCHER_UPDATE_URL || `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const INSTALL_COMMAND = 'irm https://raw.githubusercontent.com/' + GITHUB_OWNER + '/' + GITHUB_REPO + '/main/install.ps1 | iex';
+// Public download counts are cached briefly so opening Settings often does not
+// burn through GitHub's unauthenticated API allowance.
+let usageCacheDoc = null;
+let usageCacheAt = 0;
 // Terminal mode: `Claude Switcher.exe --tui` serves the same UI in the console
 // (started by cas.exe, which owns the console). `--tui-server` boots the local
 // server without opening the app window, used when cas.exe finds no running app.
@@ -49,6 +54,64 @@ catch (e) { accountsLoadFailed = true; accounts = []; }
 let settings = store.loadSettings();
 let currentId = settings.currentId || (accounts[0] && accounts[0].Id) || null;
 if (currentId && !accounts.some((a) => a && a.Id === currentId)) currentId = (accounts[0] && accounts[0].Id) || null;
+
+// ------------------------------------------------------------------ live presence
+// Every install with sharing on posts a tiny heartbeat to the relay from
+// src/presence.js; the owner's tools/usage-owner.js turns those into the
+// "who is using the app right now" list. Turning the setting off stops it.
+let presenceIdentity = null;
+let presenceTimer = null;
+let presenceLast = null;
+let presenceBusy = false;
+let presenceStarted = false;
+
+function presenceDisplayName() {
+  if (settings && settings.presenceName) return settings.presenceName;
+  try { return os.userInfo().username || os.hostname() || 'anonymous'; } catch { return os.hostname() || 'anonymous'; }
+}
+
+async function sendPresenceBeat() {
+  if (presenceBusy || !settings || settings.presenceShare === false) return presenceLast;
+  if (!presenceIdentity) presenceIdentity = presence.loadPresenceIdentity(store.DATA_DIR, fs, path, crypto);
+  presenceBusy = true;
+  try {
+    const r = await presence.publishPresence({
+      id: presenceIdentity.id, name: presenceDisplayName(), version: APP_VERSION_NAME,
+      os: process.platform, arch: process.arch,
+    });
+    presenceLast = { at: new Date().toISOString(), ok: !!r.ok, error: r.ok ? '' : (r.error || 'failed') };
+  } catch (e) {
+    presenceLast = { at: new Date().toISOString(), ok: false, error: String((e && e.message) || e) };
+  } finally {
+    presenceBusy = false;
+  }
+  return presenceLast;
+}
+
+function schedulePresence(ms) {
+  if (presenceTimer) clearTimeout(presenceTimer);
+  presenceTimer = setTimeout(async () => {
+    presenceTimer = null;
+    if (!settings || settings.presenceShare === false) return;
+    await sendPresenceBeat();
+    if (settings && settings.presenceShare !== false) schedulePresence(presence.PRESENCE_HEARTBEAT_MS);
+  }, ms);
+  if (presenceTimer.unref) presenceTimer.unref();
+}
+
+function syncPresence() {
+  if (!presenceStarted) return;
+  if (presenceTimer) { clearTimeout(presenceTimer); presenceTimer = null; }
+  if (!settings || settings.presenceShare === false) return;
+  schedulePresence(600);
+}
+
+function startPresence() {
+  if (presenceStarted) return;
+  presenceStarted = true;
+  presenceIdentity = presence.loadPresenceIdentity(store.DATA_DIR, fs, path, crypto);
+  syncPresence();
+}
 
 const CONV_FILE = path.join(store.DATA_DIR, 'conversation.json');
 const UPLOADS_DIR = path.join(store.DATA_DIR, 'uploads');
@@ -132,7 +195,7 @@ const runtime = {
   generating: false,
   phase: '',           // what the current reply is doing (uploading / sending / answering)
   abort: { aborted: false },
-  synced: { accountId: null, count: 0 }, // how much of the conversation the live Claude page knows
+  synced: { accountId: null, count: 0, files: 0 }, // how much of the conversation the live Claude page knows (files = attached in this chat, Claude caps a chat at 20)
   retryTurn: false,   // a user message is waiting for an account to become usable
   resetting: null,    // 'new' | 'restore' while the live Claude page is being moved to another chat
   currentChatId: conversation.currentChatId || null, // history entry open in the conversation
@@ -296,6 +359,57 @@ function removeUpload(id) {
   deleteUploadDir(id);
   saveUploads();
   return true;
+}
+
+// ------------------------------------------------------------------ Claude progress images
+// Pictures Claude drops into a reply while working (progress screenshots, tool
+// result images). The page hands them over as data URLs; they are stored on
+// disk under DATA_DIR/claude-images and referenced by a small metadata record
+// so the conversation JSON and the SSE stream stay light.
+
+const CLAUDE_IMAGES_DIR = path.join(store.DATA_DIR, 'claude-images');
+const CLAUDE_IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+const MAX_CLAUDE_IMAGE_BYTES = 8 * 1024 * 1024;
+
+function saveClaudeImage(img) {
+  if (!img || typeof img.data !== 'string') return null;
+  const m = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i.exec(img.data);
+  if (!m) return null;
+  const rawExt = m[1].toLowerCase();
+  const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+  const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+  if (!buf.length || buf.length > MAX_CLAUDE_IMAGE_BYTES) return null;
+  const id = crypto.createHash('sha1').update(img.data).digest('hex').slice(0, 20);
+  const file = id + '.' + ext;
+  const target = path.join(CLAUDE_IMAGES_DIR, file);
+  try {
+    fs.mkdirSync(CLAUDE_IMAGES_DIR, { recursive: true });
+    if (!fs.existsSync(target)) {
+      const tmp = target + '.part';
+      fs.writeFileSync(tmp, buf);
+      fs.renameSync(tmp, target);
+    }
+  } catch { return null; }
+  const alt = String(img.alt || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const name = alt && /\.[a-z0-9]{2,5}$/i.test(alt) ? alt : (alt ? alt + '.' + ext : 'claude-image.' + ext);
+  return { id, name, mime: CLAUDE_IMAGE_TYPES[ext] || rawExt, size: buf.length, kind: 'image', url: '/api/claude-images/' + file };
+}
+
+/** Merge newly seen page images into an assistant message. Returns true when the list changed. */
+function applyClaudeImages(asst, imgs) {
+  if (!asst || !Array.isArray(imgs) || !imgs.length) return false;
+  const list = Array.isArray(asst.images) ? asst.images : [];
+  const have = new Set(list.map((x) => x && x.id));
+  let added = false;
+  for (const img of imgs) {
+    const rec = saveClaudeImage(img);
+    if (!rec || have.has(rec.id)) continue;
+    have.add(rec.id);
+    list.push(rec);
+    added = true;
+  }
+  if (added) asst.images = list;
+  return added;
 }
 
 // ------------------------------------------------------------------ downloads folder
@@ -505,6 +619,20 @@ function loadConversation() {
           if (!m.artifacts.length) delete m.artifacts;
         } else delete m.artifacts;
         if (m.artifactsChecked === true) m.artifactsChecked = true; else delete m.artifactsChecked;
+        if (Array.isArray(m.images)) {
+          m.images = m.images
+            .filter((a) => a && typeof a.id === 'string' && /^[a-f0-9]{20}$/.test(a.id)
+              && typeof a.url === 'string' && /^\/api\/claude-images\/[a-f0-9]{20}\.(png|jpe?g|webp|gif)$/i.test(a.url))
+            .map((a) => ({
+              id: a.id,
+              name: typeof a.name === 'string' && a.name ? a.name : 'claude-image',
+              mime: a.mime || 'image/png',
+              size: Number(a.size) || 0,
+              kind: 'image',
+              url: a.url,
+            }));
+          if (!m.images.length) delete m.images;
+        } else delete m.images;
       }
       return { messages: clean, currentChatId: typeof raw.currentChatId === 'string' ? raw.currentChatId : '' };
     }
@@ -674,6 +802,8 @@ function publicState() {
     })),
     currentId,
     settings: publicSettings(),
+    modelChoices: store.MODEL_CHOICES,
+    effortChoices: store.EFFORT_CHOICES,
     switching: runtime.switching,
     notice: runtime.notice,
     lastTurn: runtime.lastTurn,
@@ -686,6 +816,9 @@ function publicState() {
     logs: runtime.logs,
     connectors: connectors.publicConnectors(),
     plugins: connectors.publicPlugins(),
+    marketplaces: connectors.publicMarketplaces(),
+    popularPlugins: connectors.listPopularPlugins(),
+    workflows: connectors.listWorkflows(),
     browser: cdp.findBrowser(),
     dataDir: store.DATA_DIR,
   };
@@ -931,7 +1064,7 @@ async function ensureChatPage(acc, opts = {}) {
   let launched = false;
   let adopted = false;
   let syncReset = false;
-  const resetSynced = () => { syncReset = true; runtime.synced = { accountId: acc.Id, count: 0 }; };
+  const resetSynced = () => { syncReset = true; runtime.synced = { accountId: acc.Id, count: 0, files: 0 }; };
 
   // A browser that is alive for this exact profile but unknown to this process was
   // left over by a previous app run. Adopt it as-is (don't kill it) and force a
@@ -1049,7 +1182,9 @@ function safeArtifactName(name) {
 function artifactKind(name, mime) {
   if (/^text\/html/i.test(mime) || /\.html?$/i.test(name)) return 'html';
   if (/^image\//i.test(mime) || /\.svg$/i.test(name)) return 'image';
-  return 'text';
+  if (/^text\//i.test(mime) || /^application\/(json|xml|javascript|x-javascript|x-python|x-sh|sql|x-yaml|toml)/i.test(mime)
+    || /\.(txt|md|markdown|json|csv|tsv|log|xml|ya?ml|toml|ini|cfg|js|mjs|cjs|ts|tsx|jsx|py|rb|go|rs|c|h|cpp|hpp|cs|java|kt|swift|php|sh|bat|ps1|sql|css|scss)$/i.test(name)) return 'text';
+  return 'binary';
 }
 function artifactIdFor(chatId, messageId, index, name) {
   return crypto.createHash('sha1').update([chatId || '', messageId || '', index, name].join('\u0000')).digest('hex').slice(0, 20);
@@ -1062,7 +1197,7 @@ function restoreArtifactEntries() {
   const lists = [...conversation.messages, ...history.flatMap((c) => c.messages || [])];
   for (const m of lists) {
     if (!m || !Array.isArray(m.artifacts)) continue;
-    for (const a of m.artifacts) if (a && a.id) artifactHost.entries.set(a.id, { mime: a.mime, name: a.name });
+    for (const a of m.artifacts) if (a && a.id) artifactHost.entries.set(a.id, { mime: a.mime, name: a.name, kind: artifactKind(a.name, a.mime) });
   }
 }
 function ensureArtifactHost() {
@@ -1082,16 +1217,18 @@ function ensureArtifactHost() {
         }
         const st = fs.statSync(gate);
         const kind = artifactKind(entry.name, entry.mime);
-        const type = kind === 'html' || kind === 'image' || /^text\//i.test(entry.mime || '')
-          ? entry.mime + '; charset=utf-8'
+        const type = kind === 'html' || kind === 'text'
+          ? (entry.mime || 'text/plain') + '; charset=utf-8'
           : (entry.mime || 'application/octet-stream');
-        res.writeHead(200, {
+        const headers = {
           'Content-Type': type,
           'Content-Length': st.size,
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'no-referrer',
-        });
+        };
+        if (kind === 'binary') headers['Content-Disposition'] = 'attachment; filename="' + entry.name.replace(/["\\]/g, '_') + '"';
+        res.writeHead(200, headers);
         if (req.method === 'HEAD') { res.end(); return; }
         fs.createReadStream(gate).pipe(res);
       } catch {
@@ -1112,43 +1249,61 @@ function ensureArtifactHost() {
   return artifactHost.starting;
 }
 
+/** Write an artifact body under ARTIFACTS_DIR/<id>/gate atomically when changed. */
+function storeArtifactBody(id, buf, i) {
+  const dir = path.join(ARTIFACTS_DIR, id);
+  const gate = path.join(dir, 'gate');
+  let st = null;
+  let same = false;
+  try {
+    st = fs.statSync(gate);
+    same = st.size === buf.length && fs.readFileSync(gate).equals(buf);
+  } catch { /* not stored yet */ }
+  if (same) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, '.gate-' + process.pid + '-' + Date.now() + '-' + i + '.part');
+  fs.writeFileSync(tmp, buf);
+  fs.renameSync(tmp, gate);
+}
+
 /** Save a group's file bodies to disk and attach their metadata to a message. */
-function attachArtifacts(msg, chatId, group) {
+async function attachArtifacts(msg, chatId, group, page) {
   if (!msg || !group || !Array.isArray(group.artifacts) || !group.artifacts.length) return false;
   const list = [];
-  group.artifacts.forEach((a, i) => {
-    if (!a || typeof a.text !== 'string' || !a.text.trim()) return;
+  for (let i = 0; i < group.artifacts.length; i++) {
+    const a = group.artifacts[i];
+    if (!a) continue;
     const name = safeArtifactName(a.name);
     const mime = typeof a.mime === 'string' && a.mime ? a.mime : mimeFromName(name);
-    const buf = Buffer.from(a.text, 'utf8');
-    if (!buf.length || buf.length > 20 * 1024 * 1024) return;
+    let buf = null;
+    if (a.delivery && a.delivery.orgId && a.delivery.fileUuid) {
+      // Delivered files (zips, docs, media) stream from Claude's files API.
+      if (!page || !page.port || !page.target) continue;
+      const res = await claude.fetchDelivery(page.port, page.target, a.delivery.orgId, a.delivery.fileUuid, 80 * 1024 * 1024);
+      if (!res || !res.ok || !res.buf || !res.buf.length) {
+        log('Could not download delivered file ' + name + (res && res.error ? ' (' + res.error + ')' : ''), 'warn');
+        continue;
+      }
+      buf = res.buf;
+    } else if (typeof a.text === 'string' && a.text.trim()) {
+      buf = Buffer.from(a.text, 'utf8');
+    }
+    if (!buf || !buf.length || buf.length > 80 * 1024 * 1024) continue;
     const id = artifactIdFor(chatId, msg.id, i, name);
     try {
-      const dir = path.join(ARTIFACTS_DIR, id);
-      const gate = path.join(dir, 'gate');
-      let st = null;
-      let same = false;
-      try {
-        st = fs.statSync(gate);
-        same = st.size === buf.length && fs.readFileSync(gate).equals(buf);
-      } catch { /* not stored yet */ }
-      if (!same) {
-        fs.mkdirSync(dir, { recursive: true });
-        const tmp = path.join(dir, '.gate-' + process.pid + '-' + Date.now() + '-' + i + '.part');
-        fs.writeFileSync(tmp, buf);
-        fs.renameSync(tmp, gate);
-      }
+      storeArtifactBody(id, buf, i);
     } catch (e) {
       log('Could not store artifact ' + name + ': ' + e.message, 'warn');
-      return;
+      continue;
     }
-    artifactHost.entries.set(id, { mime, name });
+    const kind = artifactKind(name, mime);
+    artifactHost.entries.set(id, { mime, name, kind });
     list.push({
       id, name,
       title: String(a.title || name.replace(/\.[^.]+$/, '')).slice(0, 120),
-      mime, size: buf.length, kind: artifactKind(name, mime),
+      mime, size: buf.length, kind,
     });
-  });
+  }
   if (!list.length) return false;
   const prev = JSON.stringify(msg.artifacts || []);
   if (prev === JSON.stringify(list)) return false;
@@ -1173,68 +1328,159 @@ const normalizeArtifactText = (s) => String(s || '')
  * order alone is not trusted; a text-prefix match wins. Live captures pass
  * `latest` so an artifact-only reply (no prose) lands on the reply just made.
  */
-function applyArtifactGroups(r, latest) {
+async function applyArtifactGroups(r, latest, page) {
   if (!r || !Array.isArray(r.groups) || !r.groups.length) return false;
   const msgs = conversation.messages.filter((m) => m.role === 'assistant');
   if (!msgs.length) return false;
   const latestMsg = latest ? (typeof latest === 'object' ? latest : msgs[msgs.length - 1]) : null;
   const findTarget = (g) => {
     const head = normalizeArtifactText(g.head).slice(0, 80);
-    if (!head) return latestMsg;
-    const exact = msgs.find((m) => normalizeArtifactText(m.text).startsWith(head));
-    if (exact) return exact;
-    // Scraped text can differ slightly at the edges (UI-injected links, line breaks).
-    const probe = normalizeArtifactText(g.head).slice(0, 40);
-    const loose = probe ? msgs.find((m) => normalizeArtifactText(m.text).includes(probe)) : null;
-    if (loose) return loose;
-    // The live reply just finished; if formatting drifted too far, its newest
-    // artifact group still belongs to the newest message.
-    return latest && g === r.groups[r.groups.length - 1] ? latestMsg : null;
+    if (head) {
+      const exact = msgs.find((m) => normalizeArtifactText(m.text).startsWith(head));
+      if (exact) return exact;
+      // Scraped text can differ slightly at the edges (UI-injected links, line breaks).
+      const probe = normalizeArtifactText(g.head).slice(0, 40);
+      const loose = probe ? msgs.find((m) => normalizeArtifactText(m.text).includes(probe)) : null;
+      if (loose) return loose;
+    }
+    // Only an artifact-only reply (no prose in the group) falls back to the
+    // reply that just finished on the live page.
+    if (latest && !head && g === r.groups[r.groups.length - 1] && latest === msgs[msgs.length - 1]) return latestMsg;
+    return null;
   };
   let changed = false;
   for (const g of r.groups) {
     const target = findTarget(g);
     if (!target) continue;
-    if (attachArtifacts(target, g.chatId || r.chatId, g)) changed = true;
+    if (await attachArtifacts(target, g.chatId || r.chatId, g, page)) changed = true;
   }
   return changed;
+}
+
+/**
+ * Final pass over the pictures of the just-finished reply: the chat API lists
+ * every image (tool-result previews + delivered image files) at preview size,
+ * which beats the 400px DOM thumbnails polled while streaming. Replaces the
+ * message's image list when the API has at least as many pictures.
+ */
+async function captureReplyImages(page, asst, opts = {}) {
+  if (!page || !page.port || !page.target || !asst) return false;
+  let media = null;
+  try {
+    media = await claude.fetchReplyMedia(page.port, page.target, { maxFiles: 0 });
+  } catch { return false; }
+  const imgs = media && Array.isArray(media.images) ? media.images.filter((i) => i && i.data) : [];
+  if (!imgs.length) return false;
+  const pickText = normalizeArtifactText(media.text || '');
+  const matches = (msg) => {
+    const t = normalizeArtifactText((msg && msg.text) || '');
+    if (!t || !pickText) return false;
+    const head80 = pickText.slice(0, 80), probe40 = pickText.slice(0, 40);
+    if (t.startsWith(head80)) return true;
+    if (probe40.length >= 24 && t.includes(probe40)) return true;
+    const tHead = t.slice(0, 80), tProbe = t.slice(0, 40);
+    if (tHead.length >= 24 && pickText.startsWith(tHead)) return true;
+    if (tProbe.length >= 24 && pickText.includes(tProbe)) return true;
+    return false;
+  };
+  let target = null;
+  if (pickText) {
+    if (matches(asst)) target = asst;
+    else if (opts.findAny) {
+      target = conversation.messages.slice().reverse().find((m) => m.role === 'assistant' && matches(m)) || null;
+    }
+    if (!target) return false;
+  } else {
+    // Media turn without prose cannot be matched by text; only the reply that
+    // just finished on the live page may take it.
+    if (!opts.live) return false;
+    target = asst;
+  }
+  const recs = [];
+  for (const img of imgs) {
+    const rec = saveClaudeImage(img);
+    if (rec && !recs.some((r) => r.id === rec.id)) recs.push(rec);
+  }
+  if (!recs.length) return false;
+  const cur = Array.isArray(target.images) ? target.images : [];
+  const prev = JSON.stringify(cur);
+  if (recs.length >= cur.length) target.images = recs;
+  else {
+    const have = new Set(cur.map((x) => x && x.id));
+    for (const r of recs) if (!have.has(r.id)) cur.push(r);
+    target.images = cur;
+  }
+  return JSON.stringify(target.images) !== prev;
 }
 
 /** Pull artifacts for the just-finished reply and store them on the message. */
 async function captureArtifacts(page, asst) {
   if (!page || !page.port || !page.target || !asst) return false;
+  let changed = false;
   let r = null;
   try {
     r = await claude.fetchArtifacts(page.port, page.target);
   } catch (e) {
     log('Could not read artifacts from Claude: ' + e.message, 'warn');
-    return false;
   }
-  if (!r || !String(r.chatId || '')) return false;
-  const changed = applyArtifactGroups(r, asst);
-  if (!asst.artifactsChecked) { asst.artifactsChecked = true; return true; }
+  if (r && String(r.chatId || '')) {
+    try { if (await applyArtifactGroups(r, asst, page)) changed = true; }
+    catch (e) { log('Artifact capture failed: ' + e.message, 'warn'); }
+  }
+  try { if (await captureReplyImages(page, asst, { live: true })) changed = true; } catch { /* ignore */ }
+  if (!asst.artifactsChecked) { asst.artifactsChecked = true; changed = true; }
   return changed;
 }
 
 let artifactBackfillBusy = false;
 let artifactBackfillAt = 0;
+// Chat/message pairs already re-checked this session when a saved reply had no
+// artifacts (older builds marked the reply checked before file delivery worked).
+const artifactRetried = new Set();
+const imageRetried = new Set();
 /** Older chats saved before artifacts were captured get one pass from the live page. */
 async function backfillArtifacts(port, target) {
   if (artifactBackfillBusy || Date.now() - artifactBackfillAt < 15000) return;
   if (runtime.generating || runtime.switching || runtime.resetting) return;
   const liveUrl = getChatIdFromUrl((target && target.url) || '');
-  if (!conversation.messages.some((m) => m.role === 'assistant' && !m.artifactsChecked)) return;
+  const lastAsst = conversation.messages.slice().reverse().find((m) => m.role === 'assistant');
+  const retryKey = liveUrl && lastAsst && !(Array.isArray(lastAsst.artifacts) && lastAsst.artifacts.length)
+    ? liveUrl + '|' + lastAsst.id : '';
+  const needsArtifacts = conversation.messages.some((m) => m.role === 'assistant' && !m.artifactsChecked)
+    || (!!retryKey && !artifactRetried.has(retryKey));
+  // Saved replies that never got their pictures get one API pass per chat.
+  const missingImageMsgs = liveUrl
+    ? conversation.messages.filter((m) => m.role === 'assistant' && !(Array.isArray(m.images) && m.images.length))
+    : [];
+  const imageRetryKeys = missingImageMsgs.map((m) => liveUrl + '|img|' + m.id).filter((k) => !imageRetried.has(k));
+  const needsImages = imageRetryKeys.length > 0;
+  if (!needsArtifacts && !needsImages) return;
+  if (retryKey) artifactRetried.add(retryKey);
+  for (const k of imageRetryKeys) imageRetried.add(k);
+  if (artifactRetried.size > 200) { for (const k of artifactRetried) { artifactRetried.delete(k); if (artifactRetried.size <= 100) break; } }
+  if (imageRetried.size > 300) { for (const k of imageRetried) { imageRetried.delete(k); if (imageRetried.size <= 150) break; } }
   artifactBackfillBusy = true;
   try {
-    const r = await claude.fetchArtifacts(port, target, { scanRecent: true });
-    // If the page was on a chat, the reply groups must come from that same
-    // chat; on /new the recent-chat scan still recovers saved replies.
-    if (!r || (liveUrl && String(r.chatId || '').toLowerCase() !== liveUrl)) return;
     artifactBackfillAt = Date.now();
-    let changed = applyArtifactGroups(r, null);
-    for (const m of conversation.messages) {
-      if (m.role === 'assistant' && !m.artifactsChecked) { m.artifactsChecked = true; changed = true; }
+    let changed = false;
+    if (needsArtifacts) {
+      const r = await claude.fetchArtifacts(port, target, { scanRecent: true });
+      // If the page was on a chat, the reply groups must come from that same
+      // chat; groups from other recent chats would otherwise land on the wrong
+      // reply (their heads do not exist in this conversation).
+      if (r && (!liveUrl || String(r.chatId || '').toLowerCase() === liveUrl)) {
+        const only = liveUrl
+          ? { ...r, groups: (r.groups || []).filter((g) => String(g.chatId || r.chatId || '').toLowerCase() === liveUrl) }
+          : r;
+        // Backfill maps every group by text; it never assumes the newest group
+        // belongs to the newest saved reply.
+        changed = await applyArtifactGroups(only, null, { port, target });
+      }
+      for (const m of conversation.messages) {
+        if (m.role === 'assistant' && !m.artifactsChecked) { m.artifactsChecked = true; changed = true; }
+      }
     }
+    if (needsImages && await captureReplyImages({ port, target }, lastAsst, { findAny: true })) changed = true;
     if (changed) {
       saveConversation();
       broadcast();
@@ -1422,7 +1668,7 @@ async function maybeRetryTurn() {
     if (!nxt) return;
     const prevName = cur ? cur.Name : 'previous account';
     setCurrent(nxt.Id);
-    runtime.synced = { accountId: null, count: 0 };
+    runtime.synced = { accountId: null, count: 0, files: 0 };
     addSystem(`Switched to ${nxt.Name} — ${prevName} isn't able to chat right now. The conversation carries over.`);
     log(`Switching to ${nxt.Name} to deliver the waiting message…`);
     cur = nxt;
@@ -1536,22 +1782,29 @@ async function primeConversation(accId, deadName, opts) {
     // so a timeout/disconnect cannot trigger a duplicate handoff later.
     const hoChatUrl = await refreshTargetUrl(page, (page.target && page.target.url) || '');
     const hoTargetId = (page.target && page.target.id) || '';
-    runtime.synced = { accountId: cur.Id, count: prior.length, chatUrl: hoChatUrl, targetId: hoTargetId };
+    runtime.synced = { accountId: cur.Id, count: prior.length, chatUrl: hoChatUrl, targetId: hoTargetId, files: filesToSend.length };
     addSystem(`Conversation carried over to ${cur.Name} in a fresh chat — keep going.`);
     const asst = { id: newMsgId('m'), role: 'assistant', text: '', ts: Date.now(), streaming: true, accountName: cur.Name };
     conversation.messages.push(asst);
     broadcast();
+    let imgChain = Promise.resolve();
+    const queueImages = (imgs) => {
+      imgChain = imgChain.then(() => { if (applyClaudeImages(asst, imgs)) broadcastThrottled(); }).catch(() => {});
+      return imgChain;
+    };
     const stream = await claude.streamReply(page.port, page.target, typed.before, {
       timeoutMs: 300000,
       headers: runtime.abort,
       onUpdate: (text) => { asst.text = text; broadcastThrottled(); },
+      onImages: (imgs) => { queueImages(imgs); },
     });
+    await queueImages(stream.images || []);
     if (stream.ok) {
       asst.text = stream.text;
       asst.streaming = false;
       const asstIdx = conversation.messages.indexOf(asst);
       const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
-      runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl: hoChatUrl, targetId: hoTargetId };
+      runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl: hoChatUrl, targetId: hoTargetId, files: filesToSend.length };
       if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
       try { await captureArtifacts(page, asst); } catch (e) { log('Artifact capture failed: ' + e.message, 'warn'); }
       markTurnDone(cur, stream.text);
@@ -1564,7 +1817,7 @@ async function primeConversation(accId, deadName, opts) {
       // The handoff prompt already went out on this page, so remember what the
       // page knows; otherwise the next message would carry the whole transcript
       // over a second time.
-      runtime.synced = { accountId: cur.Id, count: prior.length + (asst.text ? 1 : 0), chatUrl: hoChatUrl, targetId: hoTargetId };
+      runtime.synced = { accountId: cur.Id, count: prior.length + (asst.text ? 1 : 0), chatUrl: hoChatUrl, targetId: hoTargetId, files: filesToSend.length };
       broadcast();
       return;
     }
@@ -1590,7 +1843,7 @@ async function primeConversation(accId, deadName, opts) {
       await shutdownHiddenBrowser(cur);
       delete runtime.modes[cur.Id];
       cur.Port = null;
-      runtime.synced = { accountId: null, count: 0 };
+      runtime.synced = { accountId: null, count: 0, files: 0 };
       broadcast();
       scheduleAutoContinue(cur, deadName, { skipSave: true });
       return;
@@ -1614,7 +1867,7 @@ async function primeConversation(accId, deadName, opts) {
       try { await shutdownHiddenBrowser(cur); } catch { /* ignore */ }
       delete runtime.modes[cur.Id];
       cur.Port = null;
-      runtime.synced = { accountId: null, count: 0 };
+      runtime.synced = { accountId: null, count: 0, files: 0 };
       broadcast();
       scheduleAutoContinue(cur, deadName, { skipSave: true });
     } else {
@@ -1640,6 +1893,7 @@ async function runTurn() {
 
   try {
     let attempts = 0;
+    let fileLimitRetried = false;
     const maxAttempts = Math.max(2, accounts.length + 1);
 
     while (attempts < maxAttempts) {
@@ -1690,7 +1944,19 @@ async function runTurn() {
         .slice(0, uIdx)
         .filter((m) => m.role === 'user' || m.role === 'assistant').length;
       const syncedOk = runtime.synced.accountId === cur.Id && runtime.synced.count >= nonSystemBefore;
-      let needHandoff = !syncedOk;
+      // claude.ai caps a chat at 20 attached files for its whole lifetime. Once
+      // this chat's budget plus the new message's files would cross that, open a
+      // fresh chat with the usual handoff instead of letting Claude reject the upload.
+      const pendingFileIds = new Set();
+      for (const a of (Array.isArray(userMsg.attachments) ? userMsg.attachments : [])) {
+        const u = a && uploads[a.id];
+        if (u) pendingFileIds.add(u.id);
+      }
+      const pendingFileCount = pendingFileIds.size;
+      const syncedFiles = runtime.synced.accountId === cur.Id ? (runtime.synced.files || 0) : 0;
+      const fileBudgetHit = syncedOk && pendingFileCount > 0 && syncedFiles + pendingFileCount > MAX_ATTACHMENTS;
+      if (fileBudgetHit) log(`Chat is at ${syncedFiles}/${MAX_ATTACHMENTS} files — starting a fresh chat for the new attachment${pendingFileCount === 1 ? '' : 's'}.`);
+      let needHandoff = !syncedOk || fileBudgetHit;
       let page = await ensureChatPage(cur, needHandoff ? { fresh: true } : undefined);
       // ensureChatPage resets the sync count when it launches/adopts a browser or
       // lands on a blank tab. That page may not hold the transcript, so decide
@@ -1756,8 +2022,10 @@ async function runTurn() {
           saveHandoffCopy(runtime.lastDeadName || 'previous account', cur.Name, prior, h);
           // Re-upload the files those messages refer to on the new account too —
           // the pending message's files first, then the newest earlier ones.
+          // A handoff only opened because this chat ran out of file slots keeps
+          // just the pending files, so the fresh chat starts with room to spare.
           addAttachments(userMsg);
-          for (let i = priorMsgs.length - 1; i >= 0; i--) addAttachments(priorMsgs[i]);
+          if (!fileBudgetHit) for (let i = priorMsgs.length - 1; i >= 0; i--) addAttachments(priorMsgs[i]);
         }
       }
       if (!filesToSend.length) addAttachments(userMsg);
@@ -1801,6 +2069,16 @@ async function runTurn() {
           if (canEverBecomeUsable()) runtime.retryTurn = true;
           break;
         }
+        // Claude enforces 20 files per chat. If we miscounted (e.g. the chat was
+        // resumed in the browser), roll into a fresh chat once and retry with
+        // the conversation carried over.
+        if (typed.fileLimit && filesToSend.length && !isHandoff && !fileLimitRetried) {
+          fileLimitRetried = true;
+          log(`${cur.Name}: Claude refused the upload (file limit in this chat) — starting a fresh chat and retrying.`, 'warn');
+          addSystem('Claude hit its file limit in that chat — opening a fresh chat and carrying the conversation over.');
+          runtime.synced = { accountId: null, count: 0, files: 0 };
+          continue;
+        }
         if (det && det.state === 'ok' && runtime.modes[cur.Id] === 'hidden') {
           // Headless page went weird mid-flight — use a normal window for this account next time.
           runtime.forceHeaded[cur.Id] = true;
@@ -1815,7 +2093,8 @@ async function runTurn() {
       // or disconnect must not make the next message re-send the whole handoff.
       // Re-read the URL: a fresh chat moves from /new to /chat/<id> on submit.
       chatUrl = await refreshTargetUrl(page, chatUrl);
-      runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1, chatUrl, targetId };
+      const filesBeforeThisSend = isHandoff ? 0 : syncedFiles;
+      runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1, chatUrl, targetId, files: filesBeforeThisSend + filesToSend.length };
       const asst = {
         id: newMsgId('m'),
         role: 'assistant',
@@ -1826,6 +2105,11 @@ async function runTurn() {
       };
       conversation.messages.push(asst);
       broadcast();
+      let imgChain = Promise.resolve();
+      const queueImages = (imgs) => {
+        imgChain = imgChain.then(() => { if (applyClaudeImages(asst, imgs)) broadcastThrottled(); }).catch(() => {});
+        return imgChain;
+      };
 
       const maxToolRounds = 3;
       const rawByRound = [];
@@ -1850,7 +2134,9 @@ async function runTurn() {
             try { asst.text = renderedSoFar(round); } catch { asst.text = text; }
             broadcastThrottled();
           },
+          onImages: (imgs) => { queueImages(imgs); },
         });
+        await queueImages(stream.images || []);
         if (!stream.ok) break;
         rawByRound[round] = stream.text || '';
         const parsed = connectors.parseToolCalls(stream.text || '');
@@ -1910,7 +2196,7 @@ async function runTurn() {
         const knownCount = conversation.messages
           .slice(0, asstIdx + 1)
           .filter((m) => m.role === 'user' || m.role === 'assistant').length;
-        runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl, targetId };
+        runtime.synced = { accountId: cur.Id, count: knownCount, chatUrl, targetId, files: runtime.synced.files || 0 };
         if (cur.Status !== 'ready') { cur.Status = 'ready'; cur.LimitedUntil = null; cur.LastLimitDetail = ''; saveAccounts(); }
         if (!cur.Email) {
           claude.getAccountInfo(page.port, page.target).then((info) => {
@@ -1931,7 +2217,7 @@ async function runTurn() {
         if (!asst.text) conversation.messages.splice(conversation.messages.indexOf(asst), 1);
         // The prompt itself went out, so the page knows everything up to this user message
         // (plus the partial reply if there is one).
-        runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 + (asst.text ? 1 : 0), chatUrl, targetId };
+        runtime.synced = { accountId: cur.Id, count: nonSystemBefore + 1 + (asst.text ? 1 : 0), chatUrl, targetId, files: runtime.synced.files || 0 };
         saveConversation();
         touchCurrentChat();
         break;
@@ -1965,14 +2251,14 @@ async function runTurn() {
         } catch { /* ignore */ }
         delete runtime.modes[cur.Id];
         cur.Port = null;
-        runtime.synced = { accountId: null, count: 0 };
+        runtime.synced = { accountId: null, count: 0, files: 0 };
         broadcast();
         continue;
       }
       if (stream.reason === 'timeout') {
         // Leave the page idle instead of still generating, so the next send works.
         try { await claude.stopGenerating(page.port, page.target); } catch { /* ignore */ }
-        runtime.synced = { accountId: null, count: 0, chatUrl: '' };
+        runtime.synced = { accountId: null, count: 0, chatUrl: '', files: 0 };
         addSystem('Claude did not finish answering in time. Try sending again.');
       } else {
         addSystem(`Claude did not answer (${stream.reason || 'unknown error'}). Try again.`);
@@ -2478,11 +2764,15 @@ function receiveThemeImage(req, res, url) {
       }
       done = true;
       const old = settings.themeImage;
+      const wasImage = settings.themePreset === 'image' && !!old;
       const name = safeUploadName(url.searchParams.get('name') || ('background.' + ext));
       settings.themeImage = filename;
       settings.themeImageName = name;
       settings.themeImageMime = THEME_EXT_MIME[ext];
       settings.themePreset = 'image';
+      // Blur belongs to the Glass look; a fresh photo starts sharp so it reads
+      // as a photo instead of a frosted smear carried over from Glass.
+      if (!wasImage) { settings.themeBlur = 0; settings.themeDim = 0; }
       saveSettings();
       if (old && old !== filename) deleteThemeImageFile(old);
       log(`Background image changed (${name}).`);
@@ -2525,20 +2815,126 @@ async function handleApi(req, res, url) {
   }
 
   if (method === 'GET' && url.pathname === '/api/ping') return sendJson(res, 200, { app: APP_NAME, v: APP_VERSION, versionName: APP_VERSION_NAME, pid: process.pid });
+  if (method === 'GET' && url.pathname === '/api/usage') {
+    // Public download counts, straight from the public Releases API (the same
+    // numbers the GitHub Pages usage page shows). Owner-only activity stays in
+    // tools/usage-owner.js, which needs your token and never touches the app.
+    const pageUrl = `https://${String(GITHUB_OWNER).toLowerCase()}.github.io/${GITHUB_REPO}/usage.html`;
+    if (usageCacheDoc && Date.now() - usageCacheAt < 5 * 60 * 1000) return sendJson(res, 200, usageCacheDoc);
+    try {
+      let doc = null;
+      let generatedAt = '';
+      try {
+        const r = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=100`, {
+          headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'claude-switcher-app', 'X-GitHub-Api-Version': '2022-11-28' },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (r.ok) {
+          const list = await r.json();
+          const rows = [];
+          let total = 0, totalFull = 0, totalLite = 0;
+          for (const rel of Array.isArray(list) ? list : []) {
+            if (!rel || rel.draft) continue;
+            const assets = [];
+            let relTotal = 0;
+            for (const a of rel.assets || []) {
+              const n = String(a.name || '').toLowerCase();
+              const kind = n.endsWith('.zip') ? (n.includes('-lite') ? 'lite' : 'full') : n.endsWith('.sha256') ? 'checksum' : 'other';
+              const d = Number(a.download_count) || 0;
+              assets.push({ name: a.name, kind, downloads: d, size: Number(a.size) || 0 });
+              if (kind === 'checksum') continue;
+              relTotal += d; total += d;
+              if (kind === 'full') totalFull += d;
+              if (kind === 'lite') totalLite += d;
+            }
+            rows.push({ tag: rel.tag_name || '', name: rel.name || rel.tag_name || '', publishedAt: rel.published_at || rel.created_at || '', downloads: relTotal, assets });
+          }
+          rows.sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+          doc = { repo: GITHUB_OWNER + '/' + GITHUB_REPO, totalDownloads: total, totalFull, totalLite, releases: rows };
+        }
+      } catch { doc = null; }
+      if (!doc) {
+        // Fallback: the snapshot the Pages workflow commits when the API is
+        // rate-limited or unreachable.
+        const r = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/docs/usage.json`, { signal: AbortSignal.timeout(4000) });
+        if (r.ok) { doc = await r.json(); generatedAt = (doc && doc.generatedAt) || ''; }
+      }
+      if (!doc) return sendJson(res, 200, { ok: false, error: 'Could not load download stats from GitHub.', page: pageUrl });
+      const out = {
+        ok: true,
+        repo: doc.repo || (GITHUB_OWNER + '/' + GITHUB_REPO),
+        generatedAt,
+        totalDownloads: Number(doc.totalDownloads) || 0,
+        totalFull: Number(doc.totalFull) || 0,
+        totalLite: Number(doc.totalLite) || 0,
+        releases: Array.isArray(doc.releases) ? doc.releases.map((x) => ({
+          tag: x.tag || '', name: x.name || '', publishedAt: x.publishedAt || '', downloads: Number(x.downloads) || 0,
+          assets: Array.isArray(x.assets) ? x.assets.filter((a) => a && a.kind !== 'checksum').map((a) => ({ name: a.name, kind: a.kind, downloads: Number(a.downloads) || 0 })) : [],
+        })) : [],
+        page: pageUrl,
+      };
+      usageCacheDoc = out;
+      usageCacheAt = Date.now();
+      return sendJson(res, 200, out);
+    } catch (e) {
+      return sendJson(res, 200, { ok: false, error: 'Could not reach GitHub for usage stats.', page: pageUrl });
+    }
+  }
   if (method === 'GET' && url.pathname === '/api/artifact') {
     const id = String(url.searchParams.get('id') || '');
     const a = /^[a-f0-9]{20}$/.test(id) ? artifactHost.entries.get(id) : null;
-    let text = null;
-    if (a) {
-      try { text = fs.readFileSync(path.join(ARTIFACTS_DIR, id, 'gate'), 'utf8'); } catch { text = null; }
-    }
-    if (text == null) return sendJson(res, 404, { error: 'That artifact is no longer available.' });
-    let port = 0;
+    let st = null;
+    if (a) { try { st = fs.statSync(path.join(ARTIFACTS_DIR, id, 'gate')); } catch { st = null; } }
+    if (!a || !st || !st.isFile()) return sendJson(res, 404, { error: 'That artifact is no longer available.' });
     const ak = artifactKind(a.name, a.mime);
+    let text = null;
+    if (ak === 'html' || ak === 'text') {
+      try { text = fs.readFileSync(path.join(ARTIFACTS_DIR, id, 'gate'), 'utf8'); } catch { text = null; }
+      if (text == null) return sendJson(res, 404, { error: 'That artifact is no longer available.' });
+    }
+    let port = 0;
     if (ak === 'html' || ak === 'image') {
       try { port = await ensureArtifactHost(); } catch { port = 0; }
     }
-    return sendJson(res, 200, { ok: true, id, name: a.name, mime: a.mime, size: Buffer.byteLength(text, 'utf8'), text, previewUrl: port ? `http://127.0.0.1:${port}/a/${id}/` : '' });
+    return sendJson(res, 200, {
+      ok: true, id, name: a.name, mime: a.mime, kind: ak, size: st.size,
+      text: text == null ? '' : text,
+      previewUrl: port ? `http://127.0.0.1:${port}/a/${id}/` : '',
+      downloadUrl: ak === 'binary' ? `/api/artifact/file?id=${id}` : '',
+    });
+  }
+  if ((method === 'GET' || method === 'HEAD') && url.pathname === '/api/artifact/file') {
+    const id = String(url.searchParams.get('id') || '');
+    const a = /^[a-f0-9]{20}$/.test(id) ? artifactHost.entries.get(id) : null;
+    const fp = a ? path.join(ARTIFACTS_DIR, id, 'gate') : '';
+    let st = null;
+    try { st = fs.statSync(fp); } catch { st = null; }
+    if (!a || !st || !st.isFile()) return sendJson(res, 404, { error: 'That file is no longer available.' });
+    res.writeHead(200, {
+      'Content-Type': a.mime || 'application/octet-stream',
+      'Content-Length': st.size,
+      'Content-Disposition': "attachment; filename*=utf-8''" + encodeURIComponent(a.name),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (method === 'HEAD') return res.end();
+    return fs.createReadStream(fp).pipe(res);
+  }
+  const cimgMatch = method === 'GET' && url.pathname.match(/^\/api\/claude-images\/([a-f0-9]{20}\.(?:png|jpe?g|webp|gif))$/i);
+  if (cimgMatch) {
+    const file = cimgMatch[1].toLowerCase();
+    const fp = path.join(CLAUDE_IMAGES_DIR, file);
+    let buf;
+    try { buf = fs.readFileSync(fp); } catch { return sendJson(res, 404, { error: 'Image not found.' }); }
+    const ext = file.split('.').pop();
+    res.writeHead(200, {
+      'Content-Type': CLAUDE_IMAGE_TYPES[ext] || 'application/octet-stream',
+      'Content-Length': buf.length,
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    });
+    return res.end(buf);
   }
   if (method === 'GET' && url.pathname === '/api/state') {
     return sendJson(res, 200, publicState());
@@ -2896,7 +3292,7 @@ async function handleApi(req, res, url) {
       // Fresh ids on every restore so an old conversation can never alias DOM
       // nodes / message records from the chat that was just on screen.
       conversation.messages = restored;
-      runtime.synced = { accountId: null, count: 0 };
+      runtime.synced = { accountId: null, count: 0, files: 0 };
       runtime.retryTurn = false;
       runtime.phase = '';
       saveHistory(); saveConversation();
@@ -2907,7 +3303,7 @@ async function handleApi(req, res, url) {
           const { port, target } = await getLiveTarget(cur);
           if (port && target) {
             await claude.gotoNewChat(port, target);
-            runtime.synced = { accountId: cur.Id, count: 0 };
+            runtime.synced = { accountId: cur.Id, count: 0, files: 0 };
           }
         }
       } catch { /* the next message reopens a fresh chat anyway */ }
@@ -2947,7 +3343,7 @@ async function handleApi(req, res, url) {
       runtime.resetting = 'new';
       try {
         conversation.messages = [];
-        runtime.synced = { accountId: null, count: 0 };
+        runtime.synced = { accountId: null, count: 0, files: 0 };
         runtime.retryTurn = false;
         runtime.phase = '';
         saveConversation();
@@ -2959,7 +3355,7 @@ async function handleApi(req, res, url) {
             const { port, target } = await getLiveTarget(cur);
             if (port && target) {
               await claude.gotoNewChat(port, target);
-              runtime.synced = { accountId: cur.Id, count: 0 };
+              runtime.synced = { accountId: cur.Id, count: 0, files: 0 };
             }
           }
         } catch { /* the next message reopens a fresh chat anyway */ }
@@ -2985,7 +3381,7 @@ async function handleApi(req, res, url) {
     runtime.resetting = 'new';
     try {
       conversation.messages = [];
-      runtime.synced = { accountId: null, count: 0 };
+      runtime.synced = { accountId: null, count: 0, files: 0 };
       runtime.retryTurn = false;
       runtime.phase = '';
       saveConversation();
@@ -2997,7 +3393,7 @@ async function handleApi(req, res, url) {
           const { port, target } = await getLiveTarget(cur);
           if (port && target) {
             await claude.gotoNewChat(port, target);
-            runtime.synced = { accountId: cur.Id, count: 0 };
+            runtime.synced = { accountId: cur.Id, count: 0, files: 0 };
           }
         }
       } catch { /* the next message reopens a fresh chat anyway */ }
@@ -3014,6 +3410,25 @@ async function handleApi(req, res, url) {
     if (!body) return sendJson(res, 400, { error: 'Bad request.' });
     const dir = downloadsDir();
     try {
+      if (body.artifactId) {
+        const id = String(body.artifactId);
+        const ent = /^[a-f0-9]{20}$/.test(id) ? artifactHost.entries.get(id) : null;
+        const src = ent ? path.join(ARTIFACTS_DIR, id, 'gate') : '';
+        let st = null;
+        try { st = fs.statSync(src); } catch { st = null; }
+        if (!ent || !st || !st.isFile()) return sendJson(res, 404, { error: 'That file is no longer available.' });
+        const nm = safeArtifactName(body.name || ent.name || 'artifact');
+        fs.mkdirSync(dir, { recursive: true });
+        let target = uniqueFilePath(dir, nm);
+        for (let attempt = 0; ; attempt++) {
+          try { fs.copyFileSync(src, target, fs.constants.COPYFILE_EXCL); break; } catch (e) {
+            if (attempt >= 20 || !e || e.code !== 'EEXIST') throw e;
+            target = uniqueFilePath(dir, nm);
+          }
+        }
+        log(`Saved ${path.basename(target)} to ${dir}`);
+        return sendJson(res, 200, { ok: true, path: target, name: path.basename(target), dir, size: st.size });
+      }
       if (body.uploadId) {
         const id = String(body.uploadId);
         const up = /^[a-f0-9]{8,40}$/.test(id) ? uploads[id] : null;
@@ -3278,7 +3693,7 @@ async function handleApi(req, res, url) {
   }
 
   // ---------------- connectors (MCP) + slash-command plugins
-  if (url.pathname === '/api/connectors' || url.pathname.startsWith('/api/connectors/') || url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) {
+  if (url.pathname === '/api/connectors' || url.pathname.startsWith('/api/connectors/') || url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/') || url.pathname === '/api/marketplaces' || url.pathname.startsWith('/api/marketplaces/') || url.pathname.startsWith('/api/workflows/')) {
     const sendFail = (e) => {
       const status = e && e.expose ? (e.status || 400) : 500;
       if (status >= 500) log('Connector/plugin request failed: ' + (e && e.message ? e.message : e), 'error');
@@ -3286,7 +3701,7 @@ async function handleApi(req, res, url) {
     };
     try {
       if (method === 'GET' && url.pathname === '/api/connectors') {
-        return sendJson(res, 200, { ok: true, connectors: connectors.publicConnectors(), plugins: connectors.publicPlugins() });
+        return sendJson(res, 200, { ok: true, connectors: connectors.publicConnectors(), plugins: connectors.publicPlugins(), marketplaces: connectors.publicMarketplaces(), popularPlugins: connectors.listPopularPlugins(), workflows: connectors.listWorkflows() });
       }
       if (method === 'POST' && url.pathname === '/api/connectors') {
         const body = await readBody(req);
@@ -3318,12 +3733,101 @@ async function handleApi(req, res, url) {
         }
         return sendJson(res, 405, { error: 'Method not allowed' });
       }
+      if (method === 'POST' && url.pathname === '/api/plugins/import') {
+        const body = await readBody(req, 256 * 1024);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        const plugin = connectors.importPluginMarkdown(body);
+        log(`Plugin imported from markdown: /${plugin.command}.`);
+        return sendJson(res, 200, { ok: true, plugin });
+      }
       if (method === 'POST' && url.pathname === '/api/plugins') {
         const body = await readBody(req);
         if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
         const plugin = connectors.addPlugin(body);
         log(`Plugin added: /${plugin.command}.`);
         return sendJson(res, 200, { ok: true, plugin });
+      }
+      if (method === 'GET' && url.pathname === '/api/marketplaces') {
+        return sendJson(res, 200, { ok: true, marketplaces: connectors.publicMarketplaces() });
+      }
+      if (method === 'POST' && url.pathname === '/api/marketplaces') {
+        const body = await readBody(req);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        const marketplace = await connectors.addMarketplace(body);
+        log(`Marketplace added: ${marketplace.name} (${marketplace.pluginCount} plugin${marketplace.pluginCount === 1 ? '' : 's'}).`);
+        broadcast();
+        return sendJson(res, 200, { ok: true, marketplace });
+      }
+      const mm = /^\/api\/marketplaces\/(m_[a-f0-9]{10})(?:\/(refresh|install))?$/.exec(url.pathname);
+      if (mm) {
+        const id = mm[1];
+        if (mm[2] === 'refresh' && method === 'POST') {
+          const marketplace = await connectors.refreshMarketplace(id);
+          log(`Marketplace refreshed: ${marketplace.name}.`);
+          broadcast();
+          return sendJson(res, 200, { ok: true, marketplace });
+        }
+        if (mm[2] === 'install' && method === 'POST') {
+          const body = await readBody(req);
+          if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+          const out = await connectors.installMarketplacePlugin(id, body.plugin);
+          log(`Marketplace plugin installed: ${out.plugin} (${out.added} command${out.added === 1 ? '' : 's'}).`);
+          broadcast();
+          return sendJson(res, 200, { ok: true, ...out, plugins: connectors.publicPlugins() });
+        }
+        if (!mm[2] && method === 'DELETE') {
+          const out = connectors.deleteMarketplace(id);
+          log('Marketplace removed.');
+          broadcast();
+          return sendJson(res, 200, out);
+        }
+        return sendJson(res, 405, { error: 'Method not allowed' });
+      }
+      if (method === 'GET' && url.pathname === '/api/plugins/catalog') {
+        return sendJson(res, 200, { ok: true, popularPlugins: connectors.listPopularPlugins() });
+      }
+      if (method === 'GET' && url.pathname === '/api/plugins/search') {
+        const out = await connectors.searchDirectory(url.searchParams.get('q') || '');
+        return sendJson(res, 200, out);
+      }
+      if (method === 'POST' && url.pathname === '/api/plugins/search/connectors/install') {
+        const body = await readBody(req);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        const out = connectors.installCatalogConnector(body);
+        if (!out.alreadyInstalled) {
+          log(`Directory connector added: ${out.connector.name}.`);
+          let conn = out.connector;
+          if (conn.enabled) {
+            try { conn = await connectors.refreshConnector(conn.id); } catch { /* stays listed, can refresh manually */ }
+          }
+          broadcast();
+          return sendJson(res, 200, { ...out, ok: true, connector: conn, connectors: connectors.publicConnectors() });
+        }
+        return sendJson(res, 200, { ...out, connectors: connectors.publicConnectors() });
+      }
+      if (method === 'POST' && url.pathname === '/api/plugins/search/plugins/install') {
+        const body = await readBody(req);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        const out = await connectors.installCatalogPlugin(body);
+        log(`Directory plugin installed: ${out.installed && out.installed.length ? out.installed.map((p) => '/' + p.command).join(' ') : out.plugin}.`);
+        broadcast();
+        return sendJson(res, 200, { ok: true, ...out, plugins: connectors.publicPlugins(), marketplaces: connectors.publicMarketplaces() });
+      }
+      const ctm = /^\/api\/plugins\/catalog\/(pp-[a-z0-9-]{1,40})\/install$/.exec(url.pathname);
+      if (ctm && method === 'POST') {
+        const out = connectors.installPopularPlugin(ctm[1]);
+        log(out.alreadyInstalled ? `Catalog plugin already installed: /${out.commands[0]}.` : `Catalog plugin installed: /${out.commands[0]}.`);
+        if (out.added) broadcast();
+        return sendJson(res, 200, { ok: true, ...out, popularPlugins: connectors.listPopularPlugins(), plugins: connectors.publicPlugins() });
+      }
+      const wm = /^\/api\/workflows\/(wf-[a-z0-9-]{1,40})\/install$/.exec(url.pathname);
+      if (wm && method === 'POST') {
+        const body = await readBody(req);
+        if (!body) return sendJson(res, 400, { error: 'Bad JSON' });
+        const out = connectors.installWorkflow(wm[1], body);
+        log(`Workflow commands added: ${out.added}.`);
+        broadcast();
+        return sendJson(res, 200, { ok: true, ...out, workflows: connectors.listWorkflows(), plugins: connectors.publicPlugins() });
       }
       const pm = /^\/api\/plugins\/(p_[a-f0-9]{10})$/.exec(url.pathname);
       if (pm) {
@@ -3398,6 +3902,7 @@ async function handleApi(req, res, url) {
     if (settings.themePreset === 'glass') { try { syncWallpaper(); } catch { /* ignore */ } }
     if (body.autoContinue === false) cancelAutoContinue();
     saveSettings();
+    syncPresence();
     log('Settings saved.');
     broadcast();
     return sendJson(res, 200, { ok: true, settings: publicSettings() });
@@ -3579,6 +4084,9 @@ async function main() {
   });
   server.listen(APP_PORT, '127.0.0.1', () => {
     if (!NO_SHELL) openShell();
+    // Headless test/probe servers (--no-shell) do not announce themselves;
+    // the real window and interactive TUI do.
+    if ((!NO_SHELL || TUI_MODE) && !process.env.SWITCHER_PRESENCE_DISABLED) startPresence();
     // Paint the terminal interface as soon as the port is live; the account
     // checks in bootstrap() finish in the background and stream in over SSE.
     if (TUI_MODE) startTui();

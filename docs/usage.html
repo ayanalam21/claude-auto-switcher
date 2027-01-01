@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Switcher — Downloads</title>
+<style>
+:root{color-scheme:dark;--bg:#141412;--panel:#1c1b19;--panel2:#232220;--line:rgba(255,255,255,.09);--ink:#f2f0e8;--muted:#b5b2a9;--faint:#8b887f;--coral:#d97757;--ok:#8fbb98}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 70% 40% at 50% -10%,rgba(217,119,87,.16),rgba(217,119,87,0) 70%),var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding:44px 22px 64px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+.mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#f79f6c,#c85133);display:grid;place-items:center;font-weight:700;color:#fff;font-size:18px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card .k{color:var(--faint);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}
+.card .v{font-size:26px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.card .n{color:var(--muted);font-size:11.5px;margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.panel-head h2{font-size:13px;margin:0;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.rel{padding:14px 18px;border-bottom:1px solid var(--line)}
+.rel:last-child{border-bottom:0}
+.rel-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rel-name{font-weight:650;font-size:15px}
+.tag{font-size:11.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:1px 9px}
+.rel-date{color:var(--faint);font-size:12px;margin-left:auto}
+.pre{font-size:11px;color:#e0b98a;background:rgba(224,185,138,.1);border-radius:99px;padding:1px 8px}
+.bar{height:5px;background:var(--panel2);border-radius:99px;margin:10px 0 8px;overflow:hidden}
+.bar > i{display:block;height:100%;background:linear-gradient(90deg,#e07048,#f79f6c);border-radius:99px;min-width:2px}
+.assets{display:grid;gap:4px}
+.asset{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--muted)}
+.asset b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.asset .sz{color:var(--faint);margin-left:6px}
+.empty{padding:28px 18px;color:var(--muted);text-align:center}
+footer{margin-top:20px;color:var(--faint);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer a{color:var(--muted)}
+@media (max-width:720px){.cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">✳</div>
+    <div>
+      <h1>Claude Switcher — Downloads</h1>
+      <div class="sub">Download counts from GitHub Releases — the only download data GitHub exposes publicly.</div>
+    </div>
+  </header>
+  <div class="cards">
+    <div class="card"><div class="k">Total downloads</div><div class="v" id="total">—</div><div class="n" id="totalNote">&nbsp;</div></div>
+    <div class="card"><div class="k">Full builds</div><div class="v" id="full">—</div><div class="n">Windows zip</div></div>
+    <div class="card"><div class="k">Lite builds</div><div class="v" id="lite">—</div><div class="n">small zip</div></div>
+    <div class="card"><div class="k">Latest</div><div class="v" id="latest" style="font-size:20px">—</div><div class="n" id="releases">—</div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>By release</h2><span class="sub" id="updated"></span></div>
+    <div id="list"><div class="empty">Loading download stats…</div></div>
+  </div>
+  <footer>
+    <span>Updated automatically from <a id="repoLink" href="https://github.com/ayanalam21/claude-auto-switcher/releases">GitHub Releases</a>.</span>
+    <span>Current viewers, clones and traffic are private to the repository owner.</span>
+  </footer>
+</div>
+<script>
+(function () {
+  function fmt(n) { return (Number(n) || 0).toLocaleString('en-US'); }
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function fmtDate(s) {
+    if (!s) return '';
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  function kindLabel(k) { return k === 'full' ? 'Full' : k === 'lite' ? 'Lite' : k === 'checksum' ? 'SHA-256' : 'File'; }
+  function render(doc) {
+    document.getElementById('total').textContent = fmt(doc.totalDownloads);
+    document.getElementById('full').textContent = fmt(doc.totalFull);
+    document.getElementById('lite').textContent = fmt(doc.totalLite);
+    document.getElementById('latest').textContent = doc.latestVersion || '—';
+    document.getElementById('releases').textContent = (doc.releases || []).length + ' releases';
+    document.getElementById('updated').textContent = doc.generatedAt ? 'updated ' + fmtDate(doc.generatedAt) : '';
+    if (doc.repo) document.getElementById('repoLink').href = 'https://github.com/' + doc.repo + '/releases';
+    var list = document.getElementById('list');
+    list.innerHTML = '';
+    if (!doc.releases || !doc.releases.length) {
+      list.innerHTML = '<div class="empty">No releases with download stats yet.</div>';
+      return;
+    }
+    var max = 1;
+    doc.releases.forEach(function (r) { if (r.downloads > max) max = r.downloads; });
+    doc.releases.forEach(function (r) {
+      var el = document.createElement('div');
+      el.className = 'rel';
+      var top = document.createElement('div');
+      top.className = 'rel-top';
+      var nm = document.createElement('span'); nm.className = 'rel-name'; nm.textContent = r.name || r.tag || 'Release';
+      top.appendChild(nm);
+      if (r.tag) { var tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = r.tag; top.appendChild(tg); }
+      if (r.prerelease) { var pre = document.createElement('span'); pre.className = 'pre'; pre.textContent = 'pre-release'; top.appendChild(pre); }
+      var dt = document.createElement('span'); dt.className = 'rel-date'; dt.textContent = fmtDate(r.publishedAt); top.appendChild(dt);
+      el.appendChild(top);
+      var bar = document.createElement('div'); bar.className = 'bar';
+      var fill = document.createElement('i'); fill.style.width = Math.max(2, Math.round((r.downloads / max) * 100)) + '%';
+      bar.appendChild(fill); el.appendChild(bar);
+      var assets = document.createElement('div'); assets.className = 'assets';
+      var rows = (r.assets || []).filter(function (a) { return a.kind !== 'checksum'; });
+      if (!rows.length) {
+        var none = document.createElement('div'); none.className = 'asset'; none.textContent = 'No downloadable assets on this release.';
+        assets.appendChild(none);
+      }
+      rows.forEach(function (a) {
+        var line = document.createElement('div'); line.className = 'asset';
+        var left = document.createElement('span');
+        left.textContent = kindLabel(a.kind) + ' · ' + a.name;
+        var sz = document.createElement('span'); sz.className = 'sz'; sz.textContent = fmtSize(a.size);
+        left.appendChild(sz);
+        var right = document.createElement('b'); right.textContent = fmt(a.downloads) + ' downloads';
+        line.appendChild(left); line.appendChild(right); assets.appendChild(line);
+      });
+      el.appendChild(assets);
+      list.appendChild(el);
+    });
+  }
+  fetch('./usage.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(render)
+    .catch(function (e) {
+      document.getElementById('list').innerHTML = '<div class="empty">Download stats are not published yet. See the Releases page on GitHub.</div>';
+    });
+})();
+</script>
+</body>
+</html>

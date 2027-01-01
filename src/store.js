@@ -89,6 +89,8 @@ const DEFAULT_SETTINGS = {
   notifyDesktop: true,    // Windows notification when a reply is done or an account runs out
   animLevel: 'full',      // full | subtle | off — visual animation intensity
   updateCheck: true,      // quietly look for a newer GitHub release
+  presenceShare: true,    // send a 60s heartbeat so the owner can see active installs
+  presenceName: '',       // optional display name shown on the owner's usage dashboard
   chatsCollapsed: false,
   chatSortDesc: true,
   downloadDir: '',        // empty = the user's Downloads folder
@@ -291,6 +293,8 @@ function normalizeSettings(raw) {
   s.notifyDesktop = asBool(s.notifyDesktop, true);
   s.animLevel = ['full', 'subtle', 'off'].includes(s.animLevel) ? s.animLevel : 'full';
   s.updateCheck = asBool(s.updateCheck, true);
+  s.presenceShare = asBool(s.presenceShare, DEFAULT_SETTINGS.presenceShare);
+  s.presenceName = typeof s.presenceName === 'string' ? s.presenceName.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
   s.handoffPrompt = cleanText(s.handoffPrompt, DEFAULT_SETTINGS.handoffPrompt, 60000);
   s.requestPendingPrompt = cleanText(s.requestPendingPrompt, DEFAULT_SETTINGS.requestPendingPrompt, 20000);
   s.requestNonePrompt = cleanText(s.requestNonePrompt, DEFAULT_SETTINGS.requestNonePrompt, 8000);
@@ -359,6 +363,7 @@ function profileDir(id) {
 
 module.exports = {
   DATA_DIR, ACCOUNTS_FILE, SETTINGS_FILE, PROFILES_DIR, THEMES_DIR,
+  MODEL_CHOICES, EFFORT_CHOICES,
   THEME_PRESETS, DEFAULT_THEME_COLOR, THEME_IMAGE_RE,
   DEFAULT_SETTINGS, DEFAULT_HANDOFF, DEFAULT_REQUEST_PENDING, DEFAULT_REQUEST_NONE,
   ensureDirs, loadAccounts, saveAccounts, loadSettings, saveSettings, normalizeSettings, profileDir, normalizeAccount,

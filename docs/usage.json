@@ -1,0 +1,757 @@
+{
+  "repo": "ayanalam21/claude-auto-switcher",
+  "generatedAt": "2027-01-01T02:32:40.492Z",
+  "latestVersion": "v2.4.6",
+  "totalDownloads": 130,
+  "totalFull": 88,
+  "totalLite": 42,
+  "releases": [
+    {
+      "tag": "v2.4.6",
+      "name": "Claude Switcher 2.4.6",
+      "publishedAt": "2026-12-23T22:23:06Z",
+      "prerelease": false,
+      "downloads": 14,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.6-lite.zip",
+          "kind": "lite",
+          "downloads": 3,
+          "size": 477172
+        },
+        {
+          "name": "Claude.Switcher.2.4.6-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.6.zip",
+          "kind": "full",
+          "downloads": 11,
+          "size": 35577769
+        },
+        {
+          "name": "Claude.Switcher.2.4.6.zip.sha256",
+          "kind": "checksum",
+          "downloads": 8,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.4.5",
+      "name": "Claude Switcher 2.4.5",
+      "publishedAt": "2026-12-23T21:53:03Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.5-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 394088
+        },
+        {
+          "name": "Claude.Switcher.2.4.5-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.5.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35494296
+        },
+        {
+          "name": "Claude.Switcher.2.4.5.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.4.4",
+      "name": "Claude Switcher 2.4.4",
+      "publishedAt": "2026-12-23T20:44:26Z",
+      "prerelease": false,
+      "downloads": 6,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.4-lite.zip",
+          "kind": "lite",
+          "downloads": 3,
+          "size": 300243
+        },
+        {
+          "name": "Claude.Switcher.2.4.4-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.4.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35400396
+        },
+        {
+          "name": "Claude.Switcher.2.4.4.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.4.3",
+      "name": "Claude Switcher 2.4.3",
+      "publishedAt": "2026-12-23T04:20:51Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.3-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 308933
+        },
+        {
+          "name": "Claude.Switcher.2.4.3-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.3.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35407893
+        },
+        {
+          "name": "Claude.Switcher.2.4.3.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.4.2",
+      "name": "Claude Switcher 2.4.2",
+      "publishedAt": "2026-12-23T04:06:30Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.2-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 308698
+        },
+        {
+          "name": "Claude.Switcher.2.4.2-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.2.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35407659
+        },
+        {
+          "name": "Claude.Switcher.2.4.2.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.4.1",
+      "name": "Claude Switcher 2.4.1",
+      "publishedAt": "2026-12-23T03:56:18Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.1-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 308599
+        },
+        {
+          "name": "Claude.Switcher.2.4.1-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.1.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35407561
+        },
+        {
+          "name": "Claude.Switcher.2.4.1.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.4.0",
+      "name": "Claude Switcher 2.4.0",
+      "publishedAt": "2026-12-23T03:18:02Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.4.0-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 308183
+        },
+        {
+          "name": "Claude.Switcher.2.4.0-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.4.0.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35407156
+        },
+        {
+          "name": "Claude.Switcher.2.4.0.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.3.0",
+      "name": "Claude Switcher 2.3.0",
+      "publishedAt": "2026-12-23T02:33:20Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.3.0-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 243638
+        },
+        {
+          "name": "Claude.Switcher.2.3.0-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.3.0.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35404957
+        },
+        {
+          "name": "Claude.Switcher.2.3.0.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.2.2",
+      "name": "Claude Switcher 2.2.2",
+      "publishedAt": "2026-12-23T01:29:22Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.2.2-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 220071
+        },
+        {
+          "name": "Claude.Switcher.2.2.2-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.2.2.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35380792
+        },
+        {
+          "name": "Claude.Switcher.2.2.2.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.2.1",
+      "name": "Claude Switcher 2.2.1",
+      "publishedAt": "2026-12-23T00:51:01Z",
+      "prerelease": false,
+      "downloads": 8,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.2.1-lite.zip",
+          "kind": "lite",
+          "downloads": 3,
+          "size": 218477
+        },
+        {
+          "name": "Claude.Switcher.2.2.1-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.2.1.zip",
+          "kind": "full",
+          "downloads": 5,
+          "size": 35379141
+        },
+        {
+          "name": "Claude.Switcher.2.2.1.zip.sha256",
+          "kind": "checksum",
+          "downloads": 4,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.2.0",
+      "name": "Claude Switcher 2.2.0",
+      "publishedAt": "2026-12-23T00:00:32Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.2.0-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 211355
+        },
+        {
+          "name": "Claude.Switcher.2.2.0-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.2.0.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35372090
+        },
+        {
+          "name": "Claude.Switcher.2.2.0.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.1.0",
+      "name": "Claude Switcher 2.1.0",
+      "publishedAt": "2026-12-22T22:16:00Z",
+      "prerelease": false,
+      "downloads": 6,
+      "assets": [
+        {
+          "name": "Claude.Switcher.2.1.0-lite.zip",
+          "kind": "lite",
+          "downloads": 2,
+          "size": 201113
+        },
+        {
+          "name": "Claude.Switcher.2.1.0-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 98
+        },
+        {
+          "name": "Claude.Switcher.2.1.0.zip",
+          "kind": "full",
+          "downloads": 4,
+          "size": 35362262
+        },
+        {
+          "name": "Claude.Switcher.2.1.0.zip.sha256",
+          "kind": "checksum",
+          "downloads": 4,
+          "size": 93
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.14",
+      "name": "Claude Auto Switcher v2.0.14",
+      "publishedAt": "2026-12-22T20:09:32Z",
+      "prerelease": false,
+      "downloads": 6,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.14-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 195632
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.14-win-x64-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 1,
+          "size": 112
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.14-win-x64.zip",
+          "kind": "full",
+          "downloads": 5,
+          "size": 35357007
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.14-win-x64.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 107
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.13",
+      "name": "Claude Auto Switcher v2.0.13",
+      "publishedAt": "2026-12-21T22:32:41Z",
+      "prerelease": false,
+      "downloads": 3,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.13-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 151767
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.13-win-x64-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 1,
+          "size": 112
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.13-win-x64.zip",
+          "kind": "full",
+          "downloads": 2,
+          "size": 35312506
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.13-win-x64.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 107
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.12",
+      "name": "Claude Auto Switcher v2.0.12",
+      "publishedAt": "2026-12-21T03:31:51Z",
+      "prerelease": false,
+      "downloads": 4,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.12-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 144375
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.12-win-x64-lite.zip.sha256",
+          "kind": "checksum",
+          "downloads": 2,
+          "size": 112
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.12-win-x64.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35304542
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.12-win-x64.zip.sha256",
+          "kind": "checksum",
+          "downloads": 3,
+          "size": 107
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.11",
+      "name": "Claude Auto Switcher v2.0.11",
+      "publishedAt": "2026-12-21T00:43:00Z",
+      "prerelease": false,
+      "downloads": 5,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.11-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 139499
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.11-win-x64.zip",
+          "kind": "full",
+          "downloads": 4,
+          "size": 35299347
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.10",
+      "name": "Claude Auto Switcher v2.0.10",
+      "publishedAt": "2026-12-20T23:55:58Z",
+      "prerelease": false,
+      "downloads": 3,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 128834
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 2,
+          "size": 35288840
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.9",
+      "name": "Claude Auto Switcher v2.0.9",
+      "publishedAt": "2026-12-20T22:45:30Z",
+      "prerelease": false,
+      "downloads": 4,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 121381
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35280554
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.8",
+      "name": "Claude Auto Switcher v2.0.8",
+      "publishedAt": "2026-12-20T22:13:25Z",
+      "prerelease": false,
+      "downloads": 3,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 121243
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 2,
+          "size": 35280404
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.7",
+      "name": "Claude Auto Switcher v2.0.7",
+      "publishedAt": "2026-12-20T21:58:03Z",
+      "prerelease": false,
+      "downloads": 3,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 121259
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 2,
+          "size": 35280411
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.6",
+      "name": "Claude Auto Switcher v2.0.6",
+      "publishedAt": "2026-12-20T21:00:55Z",
+      "prerelease": false,
+      "downloads": 4,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 114452
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35272748
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.5",
+      "name": "Claude Auto Switcher v2.0.5",
+      "publishedAt": "2026-12-20T20:49:15Z",
+      "prerelease": false,
+      "downloads": 3,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 114252
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 2,
+          "size": 35272547
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.4",
+      "name": "Claude Auto Switcher v2.0.4",
+      "publishedAt": "2026-12-20T05:04:46Z",
+      "prerelease": false,
+      "downloads": 2,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 110106
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 1,
+          "size": 35268512
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.3",
+      "name": "Claude Auto Switcher v2.0.3",
+      "publishedAt": "2026-12-20T04:20:37Z",
+      "prerelease": false,
+      "downloads": 2,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 100180
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 1,
+          "size": 35259282
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.2",
+      "name": "Claude Auto Switcher v2.0.2",
+      "publishedAt": "2026-12-20T04:11:06Z",
+      "prerelease": false,
+      "downloads": 2,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 100178
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 1,
+          "size": 35259282
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.1",
+      "name": "Claude Auto Switcher v2.0.1",
+      "publishedAt": "2026-12-20T03:05:32Z",
+      "prerelease": false,
+      "downloads": 8,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 94037
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 7,
+          "size": 35252917
+        }
+      ]
+    },
+    {
+      "tag": "v2.0.0",
+      "name": "Claude Auto Switcher v2.0.0",
+      "publishedAt": "2026-12-20T02:43:31Z",
+      "prerelease": false,
+      "downloads": 4,
+      "assets": [
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64-lite.zip",
+          "kind": "lite",
+          "downloads": 1,
+          "size": 91988
+        },
+        {
+          "name": "Claude-Auto-Switcher-2.0.0-win-x64.zip",
+          "kind": "full",
+          "downloads": 3,
+          "size": 35250585
+        }
+      ]
+    }
+  ]
+}

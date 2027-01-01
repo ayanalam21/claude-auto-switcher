@@ -37,6 +37,117 @@ const RESERVED_HEADERS = new Set([
   'transfer-encoding', 'mcp-session-id', 'mcp-protocol-version', 'authorization',
 ]);
 
+// Marketplace + plugin file limits. A marketplace is a GitHub repo (or a URL)
+// holding .claude-plugin/marketplace.json; each plugin source is either inline
+// commands or a folder with a commands/*.md directory.
+const MAX_MARKETPLACES = 8;
+const MAX_MARKETPLACE_PLUGINS = 60;
+const MAX_MARKETPLACE_BYTES = 1024 * 1024;
+const MAX_COMMAND_FILE_BYTES = 64 * 1024;
+const MAX_UPLOAD_FILE_BYTES = 128 * 1024;
+const MAX_INLINE_COMMANDS = 16;
+const MAX_COMMAND_FILES = 16;
+const MAX_UPLOADED_PLUGINS = 20;
+const MARKETPLACE_FETCH_TIMEOUT_MS = 15000;
+const GITHUB_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+// Curated single-command plugins shown under "Popular plugins" on the Plugins
+// page. Installing one adds an ordinary local slash plugin; nothing is seeded
+// into connectors.json until the user clicks install.
+const POPULAR_PLUGINS = [
+  {
+    id: 'pp-commit',
+    name: 'Commit message',
+    command: 'commit',
+    category: 'Developer tools',
+    description: 'Draft a clear conventional commit message from a diff or a description of the change.',
+    prompt: 'Write a concise commit message for the change below. Use a short imperative subject line under 72 characters, then a blank line and bullet points for what changed and why.\n\n{{args}}',
+  },
+  {
+    id: 'pp-explain',
+    name: 'Explain code',
+    command: 'explain',
+    category: 'Developer tools',
+    description: 'Walk through what a piece of code does, line by line where it matters.',
+    prompt: 'Explain the following code. Start with a one-sentence summary, then walk through the important parts in order, note edge cases or bugs you spot, and finish with a short usage example.\n\n{{args}}',
+  },
+  {
+    id: 'pp-summarize',
+    name: 'Summarize thread',
+    command: 'summarize',
+    category: 'Productivity',
+    description: 'TL;DR of the conversation so far, with decisions and open questions.',
+    prompt: 'Summarize this conversation in five bullets or fewer. Put decisions first, then open questions and next actions.',
+  },
+  {
+    id: 'pp-polish',
+    name: 'Polish writing',
+    command: 'polish',
+    category: 'Writing',
+    description: 'Tighten and clarify text without changing its meaning or voice.',
+    prompt: 'Rewrite the text below to be tighter and clearer. Keep the meaning and tone, remove filler, fix grammar and awkward phrasing, and return the revised text only.\n\n{{args}}',
+  },
+  {
+    id: 'pp-sql',
+    name: 'SQL helper',
+    command: 'sql',
+    category: 'Data',
+    description: 'Turn a plain-language question into a SQL query and explain it.',
+    prompt: 'Write a SQL query for the request below. State any assumptions about tables and columns, explain how the query works in two or three sentences, then give the query in a fenced sql block.\n\n{{args}}',
+  },
+  {
+    id: 'pp-diagram',
+    name: 'Mermaid diagram',
+    command: 'diagram',
+    category: 'Design',
+    description: 'Turn a process or flow into a Mermaid diagram.',
+    prompt: 'Turn the flow below into a clean Mermaid diagram in a fenced mermaid block, then list any assumptions you made.\n\n{{args}}',
+  },
+];
+
+// Popular workflows from the Plugins page. These are real slash-command
+// plugins: installing one adds its commands to the local plugin list.
+const WORKFLOWS = [
+  {
+    id: 'wf-sprint',
+    name: 'Sprint planning',
+    description: 'Turn a pile of tickets into a sized, ordered sprint plan.',
+    category: 'Workflows',
+    commands: [
+      { name: 'Sprint plan', command: 'sprint', description: 'Build a sprint plan from this ticket list.', prompt: 'You are planning a sprint. Group the tickets below into themes, size each one (S/M/L), flag blockers and dependencies, and return a table plus a suggested order.\n\nTickets:\n{{args}}' },
+      { name: 'Standup digest', command: 'standup', description: 'Summarise yesterday, today and blockers.', prompt: 'Write a short standup update with three sections: Done, Next, Blockers. Keep each bullet under 20 words.\n\nNotes:\n{{args}}' },
+    ],
+  },
+  {
+    id: 'wf-release',
+    name: 'Release notes',
+    description: 'Write a changelog and release announcement from the thread.',
+    category: 'Workflows',
+    commands: [
+      { name: 'Changelog', command: 'changelog', description: 'Draft a changelog from this thread.', prompt: 'Draft a changelog for this release from the conversation so far. Group under Added, Changed and Fixed. One line per item, no fluff.' },
+    ],
+  },
+  {
+    id: 'wf-review',
+    name: 'Code review pack',
+    description: 'Review a diff for bugs, then write tests for the changes.',
+    category: 'Workflows',
+    commands: [
+      { name: 'Code review', command: 'review', description: 'Review the diff or code below for bugs.', prompt: 'Review the following code or diff for bugs, edge cases and missing error handling. List each finding with severity and a concrete fix.\n\n{{args}}' },
+      { name: 'Write tests', command: 'test', description: 'Write tests for the changed code.', prompt: 'Write focused tests for the code below. Cover happy paths, edge cases and failure modes. Use the project\'s existing test style.\n\n{{args}}' },
+    ],
+  },
+  {
+    id: 'wf-inbox',
+    name: 'Inbox triage',
+    description: 'Sort messages into reply-now, later and ignore.',
+    category: 'Workflows',
+    commands: [
+      { name: 'Triage inbox', command: 'triage', description: 'Sort these messages by urgency.', prompt: 'Sort the messages below into three buckets: Reply now, Later, Ignore. For each Reply now item, draft a one-paragraph response.\n\n{{args}}' },
+    ],
+  },
+];
+
 let opts = { log: () => {}, onChange: () => {} };
 function configure(o) {
   if (o && typeof o.log === 'function') opts.log = o.log;
@@ -54,6 +165,40 @@ function cleanText(v, max) {
   return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
 }
 
+function cleanImageUrl(v) {
+  const s = cleanText(v, 600);
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+function githubOwnerFromUrl(raw) {
+  const m = /github\.com[/:]([A-Za-z0-9_.-]+)\//i.exec(String(raw || ''));
+  return m ? m[1] : '';
+}
+
+/**
+ * Pick a square logo for a plugin: its own homepage favicon (Google's
+ * favicon service works for any domain and returns PNG), a GitHub owner
+ * avatar when the homepage/code lives on GitHub, or the manifest repo owner.
+ */
+function iconForSite(homepage, fallbackOwner) {
+  const hp = cleanImageUrl(homepage);
+  if (hp) {
+    try {
+      const u = new URL(hp);
+      const host = u.hostname.replace(/^www\./i, '');
+      if (/(^|\.)github\.com$/i.test(host)) {
+        const owner = u.pathname.split('/').filter(Boolean)[0];
+        if (owner && /^[A-Za-z0-9_.-]+$/.test(owner)) {
+          return 'https://github.com/' + encodeURIComponent(owner) + '.png?size=96';
+        }
+      }
+      if (host) return 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64';
+    } catch { /* ignore malformed homepage */ }
+  }
+  const owner = String(fallbackOwner || '').replace(/[^A-Za-z0-9_.-]/g, '');
+  return owner ? 'https://github.com/' + encodeURIComponent(owner) + '.png?size=96' : '';
+}
+
 function truncate(s, max) {
   s = String(s == null ? '' : s);
   if (s.length <= max) return s;
@@ -62,7 +207,7 @@ function truncate(s, max) {
 
 // ------------------------------------------------------------------ persistence
 
-function emptyStore() { return { connectors: [], plugins: [] }; }
+function emptyStore() { return { connectors: [], plugins: [], marketplaces: [] }; }
 
 function sanitizeTools(list) {
   if (!Array.isArray(list)) return [];
@@ -95,6 +240,7 @@ function sanitizeConnector(raw) {
     id: /^c_[a-f0-9]{10}$/.test(String(raw.id)) ? raw.id : newId('c'),
     name: cleanText(raw.name, 40) || 'Connector',
     url: url.slice(0, 2048),
+    iconUrl: cleanImageUrl(raw.iconUrl),
     transport,
     authType,
     headerName: HEADER_NAME_RE.test(String(raw.headerName || '')) ? raw.headerName : 'X-API-Key',
@@ -112,6 +258,20 @@ function sanitizeConnector(raw) {
   };
 }
 
+function sanitizeOrigin(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const marketplaceId = String(raw.marketplaceId || '');
+  if (!/^m_[a-f0-9]{10}$/.test(marketplaceId)) return null;
+  const plugin = cleanText(raw.plugin, 80);
+  if (!plugin) return null;
+  return {
+    marketplaceId,
+    marketplaceName: cleanText(raw.marketplaceName, 80) || 'Marketplace',
+    plugin,
+    commandPath: cleanText(raw.commandPath, 240),
+  };
+}
+
 function sanitizePlugin(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const command = cleanText(raw.command, 32).toLowerCase();
@@ -122,8 +282,97 @@ function sanitizePlugin(raw) {
     name: cleanText(raw.name, 40) || '/' + command,
     command,
     description: cleanText(raw.description, 160),
+    category: cleanText(raw.category, 32),
     prompt,
+    iconUrl: cleanImageUrl(raw.iconUrl),
     enabled: raw.enabled !== false,
+    origin: sanitizeOrigin(raw.origin),
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+  };
+}
+
+function sanitizeMarketplaceCommand(raw) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  const prompt = typeof raw.prompt === 'string' ? raw.prompt.replace(/\r\n/g, '\n').trim().slice(0, 12000) : '';
+  if (!prompt) return null;
+  const name = cleanText(raw.name, 80);
+  const command = cleanText(raw.command, 32).toLowerCase().replace(/^\//, '');
+  if (!PLUGIN_CMD_RE.test(command)) return null;
+  return { name: name || '/' + command, command, description: cleanText(raw.description, 160), prompt };
+}
+
+function sanitizeMarketplacePlugin(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = cleanText(raw.name, 80);
+  if (!name) return null;
+  const iconUrl = cleanImageUrl(raw.iconUrl || raw.icon || raw.logo);
+  const commands = [];
+  if (Array.isArray(raw.commands)) {
+    for (const c of raw.commands) {
+      const cmd = sanitizeMarketplaceCommand(c);
+      if (cmd && commands.length < MAX_INLINE_COMMANDS && !commands.some((x) => x.command === cmd.command)) commands.push(cmd);
+    }
+  }
+  const paths = [];
+  if (Array.isArray(raw.paths)) {
+    for (const p of raw.paths) {
+      const clean = cleanText(p, 240);
+      if (clean && paths.length < MAX_COMMAND_FILES && !paths.includes(clean)) paths.push(clean);
+    }
+  }
+  return {
+    name,
+    description: cleanText(raw.description, 300),
+    version: cleanText(raw.version, 24),
+    category: cleanText(raw.category, 32),
+    source: cleanText(raw.source, 300),
+    iconUrl,
+    commands,
+    paths,
+  };
+}
+
+function sanitizeMarketplace(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = /^m_[a-f0-9]{10}$/.test(String(raw.id)) ? raw.id : newId('m');
+  const name = cleanText(raw.name, 80);
+  if (!name) return null;
+  let repo = null;
+  if (raw.repo && typeof raw.repo === 'object') {
+    const owner = cleanText(raw.repo.owner, 80);
+    const rname = cleanText(raw.repo.repo, 100);
+    if (owner && rname && GITHUB_REPO_RE.test(owner + '/' + rname)) {
+      repo = {
+        owner,
+        repo: rname,
+        branch: cleanText(raw.repo.branch, 100),
+        subpath: cleanText(raw.repo.subpath, 240),
+      };
+    }
+  }
+  const plugins = [];
+  if (Array.isArray(raw.plugins)) {
+    const seen = new Set();
+    for (const p of raw.plugins) {
+      const entry = sanitizeMarketplacePlugin(p);
+      if (!entry || seen.has(entry.name.toLowerCase())) continue;
+      seen.add(entry.name.toLowerCase());
+      plugins.push(entry);
+      if (plugins.length >= MAX_MARKETPLACE_PLUGINS) break;
+    }
+  }
+  return {
+    id,
+    name,
+    owner: cleanText(raw.owner, 80),
+    description: cleanText(raw.description, 200),
+    source: cleanText(raw.source, 300),
+    key: cleanText(raw.key, 400),
+    directUrl: typeof raw.directUrl === 'string' ? raw.directUrl.slice(0, 2048) : '',
+    baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl.slice(0, 2048) : '',
+    repo,
+    plugins,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
@@ -139,6 +388,7 @@ function loadStore() {
     const out = emptyStore();
     if (raw && Array.isArray(raw.connectors)) out.connectors = raw.connectors.map(sanitizeConnector).filter(Boolean);
     if (raw && Array.isArray(raw.plugins)) out.plugins = raw.plugins.map(sanitizePlugin).filter(Boolean);
+    if (raw && Array.isArray(raw.marketplaces)) out.marketplaces = raw.marketplaces.map(sanitizeMarketplace).filter(Boolean);
     return out;
   } catch {
     return emptyStore();
@@ -152,7 +402,7 @@ function saveStore() {
   saveQueued = true;
   setImmediate(() => {
     saveQueued = false;
-    try { store.writeJsonAtomic(CONNECTORS_FILE, { connectors: state.connectors, plugins: state.plugins }, true); }
+    try { store.writeJsonAtomic(CONNECTORS_FILE, { connectors: state.connectors, plugins: state.plugins, marketplaces: state.marketplaces }, true); }
     catch (e) { try { opts.log('Could not save connectors: ' + e.message, 'error'); } catch { /* ignore */ } }
   });
 }
@@ -215,6 +465,7 @@ function publicConnector(c) {
     id: c.id,
     name: c.name,
     url: c.url,
+    iconUrl: c.iconUrl || '',
     transport: c.transport,
     authType: c.authType,
     headerName: c.headerName,
@@ -238,12 +489,61 @@ function publicConnector(c) {
 function publicPlugin(p) {
   return {
     id: p.id, name: p.name, command: p.command, description: p.description || '',
-    prompt: p.prompt, enabled: p.enabled !== false, createdAt: p.createdAt, updatedAt: p.updatedAt,
+    category: p.category || '',
+    prompt: p.prompt, iconUrl: p.iconUrl || '', enabled: p.enabled !== false,
+    origin: p.origin ? { marketplaceId: p.origin.marketplaceId, marketplaceName: p.origin.marketplaceName, plugin: p.origin.plugin } : null,
+    createdAt: p.createdAt, updatedAt: p.updatedAt,
   };
 }
 
 function publicConnectors() { return state.connectors.map(publicConnector); }
 function publicPlugins() { return state.plugins.map(publicPlugin); }
+
+function publicMarketplace(m) {
+  const plugins = m.plugins.map((p) => {
+    const installedCommands = state.plugins
+      .filter((x) => x.origin && x.origin.marketplaceId === m.id && x.origin.plugin === p.name)
+      .map((x) => x.command);
+    return {
+      name: p.name, description: p.description, version: p.version, category: p.category, source: p.source,
+      iconUrl: p.iconUrl || '', installed: installedCommands.length > 0, installedCommands,
+    };
+  });
+  return {
+    id: m.id, name: m.name, owner: m.owner, description: m.description, source: m.source,
+    repo: m.repo ? { ...m.repo } : null, pluginCount: plugins.length, plugins,
+    addedAt: m.createdAt, updatedAt: m.updatedAt,
+  };
+}
+
+function publicMarketplaces() { return state.marketplaces.map(publicMarketplace); }
+
+function listPopularPlugins() {
+  return POPULAR_PLUGINS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    command: p.command,
+    description: p.description,
+    category: p.category,
+    installed: state.plugins.some((x) => x.command === p.command && x.prompt === p.prompt),
+  }));
+}
+
+function listWorkflows() {
+  return WORKFLOWS.map((w) => ({
+    id: w.id,
+    name: w.name,
+    description: w.description,
+    category: w.category,
+    commands: w.commands.map((c) => ({
+      name: c.name,
+      command: c.command,
+      description: c.description,
+      prompt: c.prompt,
+      installed: state.plugins.some((p) => p.command === c.command && p.prompt === c.prompt),
+    })),
+  }));
+}
 
 // ------------------------------------------------------------------ CRUD: connectors
 
@@ -263,6 +563,7 @@ function addConnector(body) {
     id: newId('c'),
     name,
     url,
+    iconUrl: cleanImageUrl(body.iconUrl),
     transport: normalizeTransport(body.transport),
     authType: auth.authType,
     headerName: auth.headerName,
@@ -338,6 +639,7 @@ function validatePluginFields(body, base) {
     if (!PLUGIN_CMD_RE.test(out.command)) throw fail('Commands are 1–32 characters: letters, numbers, dashes or underscores.');
   }
   if (body.description !== undefined || !base) out.description = cleanText(body.description, 160);
+  if (body.category !== undefined || !base) out.category = cleanText(body.category, 32);
   if (body.prompt !== undefined || !base) {
     const p = typeof body.prompt === 'string' ? body.prompt.replace(/\r\n/g, '\n').trim() : '';
     if (!p) throw fail('Give the plugin a prompt.');
@@ -364,8 +666,11 @@ function addPlugin(body) {
     name: fields.name,
     command: fields.command,
     description: fields.description || '',
+    category: fields.category || '',
     prompt: fields.prompt,
+    iconUrl: cleanImageUrl(body.iconUrl),
     enabled: fields.enabled !== false,
+    origin: sanitizeOrigin(body.origin),
     createdAt: now,
     updatedAt: now,
   };
@@ -388,6 +693,7 @@ function updatePlugin(id, body) {
   p.name = fields.name;
   p.command = fields.command;
   p.description = fields.description || '';
+  p.category = fields.category || '';
   p.prompt = fields.prompt;
   p.enabled = fields.enabled !== false;
   p.updatedAt = new Date().toISOString();
@@ -1140,11 +1446,886 @@ function parseCommand(text) {
   return p || null;
 }
 
+// ------------------------------------------------------------------ marketplaces
+
+function titleize(base) {
+  const s = String(base || '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  return s.replace(/\b[a-z]/g, (c) => c.toUpperCase()).slice(0, 40);
+}
+
+function cleanRepoPath(p) {
+  const s = cleanText(p, 240).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+  if (!s || s.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(s)) return '';
+  const segs = s.split('/');
+  if (segs.some((seg) => !seg || seg === '.' || seg === '..' || !/^[A-Za-z0-9._ -]+$/.test(seg))) return '';
+  return segs.join('/');
+}
+
+/** Accept a GitHub repo URL, `owner/repo`, or a /tree/<branch>/<path> URL. */
+function parseRepoInput(input) {
+  const s = cleanText(input, 400);
+  if (!s) throw fail('Paste a GitHub repository URL like https://github.com/owner/repo.');
+  const bare = s.replace(/\.git$/i, '');
+  if (GITHUB_REPO_RE.test(bare)) {
+    const [owner, repo] = bare.split('/');
+    return { owner, repo, branch: '', subpath: '' };
+  }
+  let u;
+  try { u = new URL(s); } catch { throw fail('That is not a GitHub URL. Use https://github.com/owner/repo.'); }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw fail('Marketplace URLs must start with https://.');
+  if (u.username || u.password) throw fail('Remove the username and password from the URL.');
+  if (!/(^|\.)github\.com$/i.test(u.hostname)) throw fail('Marketplaces must live on GitHub (https://github.com/owner/repo).');
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (parts.length < 2) throw fail('Use the full repository URL: https://github.com/owner/repo.');
+  const owner = parts[0];
+  const repo = parts[1].replace(/\.git$/i, '');
+  if (!GITHUB_REPO_RE.test(owner + '/' + repo)) throw fail('That GitHub repository URL is not valid.');
+  let branch = '';
+  let subpath = '';
+  const rest = parts.slice(2);
+  if (rest[0] === 'tree' && rest[1]) {
+    // /tree/<branch>/<subpath> — treat the first segment as the branch and
+    // the remainder as the folder inside that branch.
+    branch = rest[1];
+    subpath = rest.slice(2).join('/');
+    if (subpath) {
+      const cleaned = cleanRepoPath(subpath);
+      if (!cleaned) throw fail('That repository path is not valid.');
+      subpath = cleaned;
+    }
+  }
+  return { owner, repo, branch, subpath };
+}
+
+function encodePath(p) { return String(p || '').split('/').filter(Boolean).map(encodeURIComponent).join('/'); }
+
+function rawBaseUrl(repo) {
+  const branch = repo.branch || 'main';
+  const sub = repo.subpath ? '/' + encodePath(repo.subpath) : '';
+  return `https://raw.githubusercontent.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/${encodePath(branch)}${sub}`;
+}
+
+function contentsApiUrl(repo, relPath) {
+  const base = repo.subpath ? repo.subpath + '/' : '';
+  const url = `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/contents/${encodePath(base + (relPath || ''))}`;
+  return repo.branch ? url + '?ref=' + encodeURIComponent(repo.branch) : url;
+}
+
+async function fetchMarketplaceResponse(url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), MARKETPLACE_FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: ctl.signal,
+      headers: { 'User-Agent': 'claude-switcher', Accept: 'application/json, text/plain, */*' },
+    });
+  } catch (e) {
+    if (e && (e.name === 'AbortError' || e.name === 'TimeoutError')) throw fail('The marketplace took too long to answer.');
+    const cause = e && e.cause;
+    const code = cause && (cause.code || cause.errno);
+    let host = 'the server';
+    try { host = new URL(url).hostname; } catch { /* ignore */ }
+    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') throw fail('Could not find ' + host + '. Check the URL.');
+    throw fail('Could not reach ' + host + '. ' + (e && e.message ? e.message : ''));
+  } finally { clearTimeout(timer); }
+}
+
+async function readLimitedBody(res, max) {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const t = await res.text();
+    if (Buffer.byteLength(t) > max) throw fail('That marketplace file is too large.');
+    return t;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { try { await reader.cancel(); } catch { /* ignore */ } throw fail('That marketplace file is too large.'); }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function parseManifestPlugins(manifest, repo, baseUrl) {
+  const list = Array.isArray(manifest) ? manifest : (manifest && Array.isArray(manifest.plugins) ? manifest.plugins : null);
+  if (!list) throw fail('That marketplace.json has no plugins list.');
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    if (out.length >= MAX_MARKETPLACE_PLUGINS) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const name = cleanText(raw.name, 80);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    const commands = [];
+    if (Array.isArray(raw.commands)) {
+      for (const c of raw.commands) {
+        const cmd = sanitizeMarketplaceCommand(c);
+        if (cmd && commands.length < MAX_INLINE_COMMANDS && !commands.some((x) => x.command === cmd.command)) commands.push(cmd);
+      }
+    }
+    const paths = [];
+    let source = '';
+    const src = raw.source !== undefined ? raw.source : raw.path;
+    if (typeof src === 'string') {
+      const s = cleanText(src, 300);
+      if (/^https?:\/\//i.test(s)) source = s;
+      else {
+        const raw = s.replace(/^\.\//, '').replace(/\/+$/, '');
+        // "." or "./" means the repo root itself; Claude Code plugins keep
+        // their slash commands in commands/ at the plugin root.
+        const rel = raw === '' || raw === '.' ? '' : cleanRepoPath(s);
+        if (rel) {
+          source = rel;
+          if (repo) paths.push(rel.endsWith('.md') ? rel : rel + '/commands');
+        } else if (repo && (raw === '' || raw === '.') && repo.subpath) {
+          paths.push(repo.subpath + '/commands');
+        } else if (repo && (raw === '' || raw === '.')) {
+          paths.push('commands');
+        }
+      }
+    } else if (src && typeof src === 'object') {
+      if (typeof src.url === 'string') source = cleanText(src.url, 300);
+      else if (typeof src.repo === 'string') source = cleanText(src.repo, 300);
+    }
+    if (!paths.length && !source && repo) paths.push('commands');
+    if (typeof raw.commands === 'string' && repo) {
+      // Some manifests point at a folder instead of listing commands inline.
+      const rel = cleanRepoPath(raw.commands);
+      if (rel && !paths.includes(rel)) paths.push(rel);
+    }
+    const homepage = cleanText(raw.homepage, 300);
+    const ownerHint = githubOwnerFromUrl(source) || githubOwnerFromUrl(homepage) || (repo && repo.owner) || '';
+    const iconUrl = cleanImageUrl(raw.iconUrl || raw.icon || raw.logo) || iconForSite(homepage || source, ownerHint);
+    out.push({
+      name,
+      description: cleanText(raw.description, 300),
+      version: cleanText(raw.version, 24),
+      category: cleanText(raw.category, 32),
+      source,
+      iconUrl,
+      commands,
+      paths: paths.slice(0, MAX_COMMAND_FILES),
+      baseUrl,
+    });
+  }
+  return out;
+}
+
+async function loadMarketplaceFromRepo(repo) {
+  const base = rawBaseUrl(repo);
+  const url = base + '/.claude-plugin/marketplace.json';
+  const res = await fetchMarketplaceResponse(url);
+  if (res.status === 404) throw fail(`No .claude-plugin/marketplace.json found in ${repo.owner}/${repo.repo}${repo.subpath ? '/' + repo.subpath : ''} on branch "${repo.branch || 'main'}". Check the URL and the default branch.`, 404);
+  if (!res.ok) throw fail(`GitHub answered ${res.status} for that marketplace. Try again in a moment.`, 502);
+  const text = await readLimitedBody(res, MAX_MARKETPLACE_BYTES);
+  let manifest;
+  try { manifest = JSON.parse(text); } catch { throw fail('marketplace.json is not valid JSON.'); }
+  const plugins = parseManifestPlugins(manifest, repo, base);
+  const name = cleanText(manifest && manifest.name, 80) || titleize(repo.repo);
+  return {
+    name,
+    owner: cleanText(manifest && (manifest.owner && typeof manifest.owner === 'object' ? manifest.owner.name : manifest.owner), 80),
+    description: cleanText(manifest && manifest.description, 200),
+    source: `github:${repo.owner}/${repo.repo}${repo.subpath ? '/' + repo.subpath : ''}`,
+    key: `gh:${(repo.owner + '/' + repo.repo).toLowerCase()}/${(repo.branch || 'main').toLowerCase()}${repo.subpath ? '/' + repo.subpath.toLowerCase() : ''}`,
+    directUrl: '',
+    baseUrl: base,
+    repo,
+    plugins,
+  };
+}
+
+async function loadMarketplaceFromDirectUrl(input) {
+  const url = normalizeUrl(input);
+  const res = await fetchMarketplaceResponse(url);
+  if (!res.ok) throw fail(`The marketplace URL answered ${res.status}.`, res.status === 404 ? 404 : 502);
+  const text = await readLimitedBody(res, MAX_MARKETPLACE_BYTES);
+  let manifest;
+  try { manifest = JSON.parse(text); } catch { throw fail('That URL did not return a JSON marketplace file.'); }
+  const baseUrl = url.replace(/[^/]*$/, '');
+  const plugins = parseManifestPlugins(manifest, null, baseUrl);
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* ignore */ }
+  return {
+    name: cleanText(manifest && manifest.name, 80) || host || 'Marketplace',
+    owner: cleanText(manifest && (manifest.owner && typeof manifest.owner === 'object' ? manifest.owner.name : manifest.owner), 80),
+    description: cleanText(manifest && manifest.description, 200),
+    source: 'url:' + host,
+    key: 'url:' + url,
+    directUrl: url,
+    baseUrl,
+    repo: null,
+    plugins,
+  };
+}
+
+function requireMarketplace(id) {
+  const m = state.marketplaces.find((x) => x.id === id);
+  if (!m) throw fail('That marketplace no longer exists.', 404);
+  return m;
+}
+
+async function addMarketplace(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const isUrl = typeof body.url === 'string' && body.url.trim() && !body.repoUrl;
+  const data = isUrl ? await loadMarketplaceFromDirectUrl(body.url) : await loadMarketplaceFromRepo(parseRepoInput(body.repoUrl || body.repo || body.url));
+  const existing = state.marketplaces.find((m) => m.key && m.key === data.key);
+  if (!existing && state.marketplaces.length >= MAX_MARKETPLACES) throw fail(`You can add up to ${MAX_MARKETPLACES} marketplaces. Remove one first.`);
+  const now = new Date().toISOString();
+  let m;
+  if (existing) {
+    m = existing;
+    m.name = data.name;
+    m.owner = data.owner;
+    m.description = data.description;
+    m.source = data.source;
+    m.directUrl = data.directUrl;
+    m.baseUrl = data.baseUrl;
+    m.repo = data.repo;
+    m.plugins = data.plugins;
+    m.updatedAt = now;
+  } else {
+    m = sanitizeMarketplace({
+      id: newId('m'), name: data.name, owner: data.owner, description: data.description,
+      source: data.source, key: data.key, directUrl: data.directUrl, baseUrl: data.baseUrl,
+      repo: data.repo, plugins: data.plugins, createdAt: now, updatedAt: now,
+    });
+    if (!m) throw fail('That marketplace could not be read.');
+    state.marketplaces.push(m);
+  }
+  changed();
+  return publicMarketplace(m);
+}
+
+async function refreshMarketplace(id) {
+  const m = requireMarketplace(id);
+  const data = m.directUrl ? await loadMarketplaceFromDirectUrl(m.directUrl) : await loadMarketplaceFromRepo(m.repo);
+  m.name = data.name;
+  m.owner = data.owner;
+  m.description = data.description;
+  m.source = data.source;
+  m.baseUrl = data.baseUrl;
+  m.plugins = data.plugins;
+  m.updatedAt = new Date().toISOString();
+  changed();
+  return publicMarketplace(m);
+}
+
+function deleteMarketplace(id) {
+  const i = state.marketplaces.findIndex((x) => x.id === id);
+  if (i < 0) throw fail('That marketplace no longer exists.', 404);
+  const [m] = state.marketplaces.splice(i, 1);
+  // Plugins installed from it stay, as ordinary local plugins.
+  const now = new Date().toISOString();
+  for (const p of state.plugins) {
+    if (p.origin && p.origin.marketplaceId === id) { p.origin = null; p.updatedAt = now; }
+  }
+  changed();
+  return { ok: true, id: m.id };
+}
+
+// ----- marketplace plugin install
+
+function parseCommandMarkdown(text, fallbackName) {
+  let s = String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/^\uFEFF/, '').trim();
+  if (!s) return null;
+  let fm = {};
+  const fmMatch = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(s);
+  if (fmMatch) {
+    s = s.slice(fmMatch[0].length).trim();
+    for (const line of fmMatch[1].split('\n')) {
+      const m = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line.trim());
+      if (!m) continue;
+      let v = m[2].trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      fm[m[1].toLowerCase()] = v;
+    }
+  }
+  // Command name: an explicit `command:` in front matter, otherwise the file
+  // name (`review.md` -> /review), matching Claude Code command files.
+  let command = String(fm.command || fallbackName || '').trim().replace(/^\//, '').toLowerCase();
+  const cleaned = command.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
+  if (!PLUGIN_CMD_RE.test(cleaned)) return null;
+  const prompt = s.replace(/\$ARGUMENTS/g, '{{args}}').slice(0, 12000).trim();
+  if (!prompt) return null;
+  return {
+    command: cleaned,
+    name: (cleanText(fm.name, 80) || titleize(cleaned) || cleaned).slice(0, 40),
+    description: cleanText(fm.description, 160),
+    prompt,
+  };
+}
+
+/**
+ * Parse a Claude Code command TOML file (description, prompt, optional
+ * argument-hint/name). Only flat top-level string keys are needed, so a small
+ * line parser handles single-line, quoted and triple-quoted values without
+ * pulling in a TOML dependency.
+ */
+function parseCommandToml(text, fallbackName) {
+  const src = String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/^\uFEFF/, '');
+  const vals = {};
+  const keyRe = /^([A-Za-z0-9_-]+)\s*=\s*/;
+  const lines = src.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = keyRe.exec(lines[i]);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    let rest = lines[i].slice(m[0].length);
+    if (rest.startsWith('"""') || rest.startsWith("'''")) {
+      const q = rest.slice(0, 3);
+      let body = rest.slice(3);
+      const end = body.indexOf(q);
+      if (end >= 0) body = body.slice(0, end);
+      else {
+        const buf = [body];
+        i++;
+        let closed = false;
+        for (; i < lines.length; i++) {
+          const at = lines[i].indexOf(q);
+          if (at >= 0) { buf.push(lines[i].slice(0, at)); closed = true; break; }
+          buf.push(lines[i]);
+        }
+        body = buf.join('\n');
+        void closed;
+      }
+      vals[key] = q === '"""' ? body.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\') : body;
+      continue;
+    }
+    if (rest.startsWith('"') || rest.startsWith("'")) {
+      const q = rest[0];
+      let out = '';
+      let j = 1;
+      for (; j < rest.length; j++) {
+        const c = rest[j];
+        if (c === '\\' && q === '"' && j + 1 < rest.length) {
+          const nx = rest[++j];
+          out += nx === 'n' ? '\n' : nx === 't' ? '\t' : nx;
+          continue;
+        }
+        if (c === q) break;
+        out += c;
+      }
+      vals[key] = out;
+      continue;
+    }
+    vals[key] = rest.replace(/\s+#.*$/, '').trim();
+  }
+  let command = String(vals.command || fallbackName || '').trim().replace(/^\//, '').toLowerCase();
+  const cleaned = command.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
+  if (!PLUGIN_CMD_RE.test(cleaned)) return null;
+  const prompt = String(vals.prompt || '').replace(/\$ARGUMENTS/g, '{{args}}').slice(0, 12000).trim();
+  if (!prompt) return null;
+  return {
+    command: cleaned,
+    name: (cleanText(vals.name, 80) || titleize(cleaned) || cleaned).slice(0, 40),
+    description: cleanText(vals.description, 160),
+    prompt,
+  };
+}
+
+async function fetchCommandFile(repo, baseUrl, relPath, name) {
+  const url = baseUrl + '/' + encodePath(relPath) + '/' + encodeURIComponent(name);
+  const res = await fetchMarketplaceResponse(url);
+  if (!res.ok) throw fail(`Could not download ${name} from GitHub (${res.status}).`, 502);
+  return readLimitedBody(res, MAX_COMMAND_FILE_BYTES);
+}
+
+async function loadPluginCommands(m, entry, baseUrl) {
+  const commands = entry.commands.map((c) => ({ ...c }));
+  const paths = entry.paths || [];
+  if (!paths.length) return commands;
+  if (!m.repo) throw fail('This marketplace lists command folders but is not a GitHub repository.');
+  for (const rel of paths) {
+    if (rel.toLowerCase().endsWith('.md')) {
+      const slashes = rel.lastIndexOf('/');
+      if (slashes < 0) continue;
+      const dir = rel.slice(0, slashes);
+      const file = rel.slice(slashes + 1);
+      const body = await fetchCommandFile(m.repo, baseUrl, dir, file);
+      const cmd = parseCommandMarkdown(body, file.replace(/\.md$/i, ''));
+      if (cmd && !commands.some((c) => c.command === cmd.command)) commands.push(cmd);
+      continue;
+    }
+    const res = await fetchMarketplaceResponse(contentsApiUrl(m.repo, rel));
+    if (res.status === 404) continue;
+    if (!res.ok) throw fail(`GitHub answered ${res.status} while listing ${rel}. Check the repository branch.`, 502);
+    const text = await readLimitedBody(res, MAX_MARKETPLACE_BYTES);
+    let listing;
+    try { listing = JSON.parse(text); } catch { continue; }
+    if (!Array.isArray(listing)) continue;
+    const files = listing
+      .filter((f) => f && f.type === 'file' && typeof f.name === 'string' && /\.(md|toml)$/i.test(f.name))
+      .map((f) => f.name)
+      // Prefer markdown first, then TOML so .md wins a name clash.
+      .sort((a, b) => (/\.md$/i.test(b) ? 1 : 0) - (/\.md$/i.test(a) ? 1 : 0) || a.localeCompare(b))
+      .slice(0, MAX_COMMAND_FILES);
+    for (const file of files) {
+      const body = await fetchCommandFile(m.repo, baseUrl, rel, file);
+      const base = file.replace(/\.(md|toml)$/i, '');
+      const cmd = /\.toml$/i.test(file) ? parseCommandToml(body, base) : parseCommandMarkdown(body, base);
+      if (cmd && commands.length < MAX_COMMAND_FILES && !commands.some((c) => c.command === cmd.command)) commands.push(cmd);
+    }
+  }
+  return commands;
+}
+
+async function installMarketplacePlugin(marketplaceId, pluginName, opts2) {
+  const m = requireMarketplace(marketplaceId);
+  const wanted = cleanText(pluginName, 80).toLowerCase();
+  const entry = m.plugins.find((p) => p.name.toLowerCase() === wanted);
+  if (!entry) throw fail('That plugin is not in this marketplace.', 404);
+  const baseUrl = (opts2 && opts2.baseUrl) || m.baseUrl || '';
+  const commands = await loadPluginCommands(m, entry, baseUrl);
+  if (!commands.length) throw fail('This plugin has no commands that can be installed. It may be a connector or app rather than a slash-command plugin.');
+  // Replace a previous install of the same marketplace entry in one step.
+  const oldIds = new Set(state.plugins.filter((p) => p.origin && p.origin.marketplaceId === m.id && p.origin.plugin === entry.name).map((p) => p.id));
+  const foreign = state.plugins.filter((p) => !oldIds.has(p.id));
+  for (const c of commands) {
+    if (foreign.some((p) => p.command === c.command)) throw fail(`A plugin already uses /${c.command}. Rename or delete it first.`);
+  }
+  if (oldIds.size) state.plugins = state.plugins.filter((p) => !oldIds.has(p.id));
+  const now = new Date().toISOString();
+  const added = [];
+  const pluginIcon = cleanImageUrl(opts2 && opts2.iconUrl) || entry.iconUrl || iconForSite('', (m.repo && m.repo.owner) || '');
+  for (const c of commands) {
+    const p = {
+      id: newId('p'),
+      name: c.name,
+      command: c.command,
+      description: c.description || entry.description || '',
+      category: entry.category || '',
+      prompt: c.prompt,
+      iconUrl: pluginIcon,
+      enabled: true,
+      origin: { marketplaceId: m.id, marketplaceName: m.name, plugin: entry.name, commandPath: entry.source || '' },
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.plugins.push(p);
+    added.push(p);
+  }
+  changed();
+  return { ok: true, plugin: entry.name, added: added.length, commands: added.map((p) => p.command), marketplace: publicMarketplace(m), installed: added.map(publicPlugin) };
+}
+
+function installPopularPlugin(id) {
+  const item = POPULAR_PLUGINS.find((p) => p.id === id);
+  if (!item) throw fail('That plugin no longer exists.', 404);
+  const existing = state.plugins.find((p) => p.command === item.command);
+  if (existing) {
+    if (existing.prompt === item.prompt) {
+      return { ok: true, plugin: item.id, added: 0, alreadyInstalled: true, commands: [item.command], installed: [] };
+    }
+    throw fail(`A plugin already uses /${item.command}. Rename or delete it first.`);
+  }
+  const plugin = addPlugin({
+    name: item.name, command: item.command, description: item.description,
+    category: item.category, prompt: item.prompt,
+  });
+  return { ok: true, plugin: item.id, added: 1, alreadyInstalled: false, commands: [item.command], installed: [plugin] };
+}
+
+function installWorkflow(id, opts2) {
+  const wf = WORKFLOWS.find((w) => w.id === id);
+  if (!wf) throw fail('That workflow no longer exists.', 404);
+  const wantCommands = Array.isArray(opts2 && opts2.commands) ? opts2.commands : wf.commands.map((c) => c.command);
+  const picks = wf.commands.filter((c) => wantCommands.includes(c.command));
+  if (!picks.length) throw fail('Pick at least one command to add.');
+  const toAdd = [];
+  const skipped = [];
+  for (const c of picks) {
+    const same = state.plugins.find((p) => p.command === c.command && p.prompt === c.prompt);
+    if (same) { skipped.push(c.command); continue; }
+    const taken = state.plugins.find((p) => p.command === c.command);
+    if (taken) throw fail(`A plugin already uses /${c.command}. Rename or delete it first.`);
+    toAdd.push({
+      id: newId('p'), name: c.name.slice(0, 40), command: c.command, description: c.description.slice(0, 160),
+      category: wf.category, prompt: c.prompt, enabled: true, origin: null,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    });
+  }
+  if (toAdd.length) { state.plugins.push(...toAdd); changed(); }
+  return { ok: true, workflow: wf.id, added: toAdd.length, skipped, commands: toAdd.map((p) => p.command), installed: toAdd.map(publicPlugin) };
+}
+
+function importPluginMarkdown(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const fileName = cleanText(body.fileName, 120) || 'command.md';
+  const fallback = fileName.replace(/^.*[\\/]/, '').replace(/\.md$/i, '');
+  const parsed = parseCommandMarkdown(body.content, fallback);
+  if (!parsed) throw fail('That markdown file has no command name or prompt body.');
+  const importedCount = state.plugins.filter((p) => p.category === 'Imported').length;
+  if (importedCount >= MAX_UPLOADED_PLUGINS) throw fail('Too many imported plugins. Delete a few before importing more.');
+  return addPlugin({
+    name: parsed.name,
+    command: parsed.command,
+    description: parsed.description,
+    category: 'Imported',
+    prompt: parsed.prompt,
+  });
+}
+
+// ------------------------------------------------------------------ live directory search
+
+// claude.com/marketplace is a Next.js page whose flight payload embeds the whole
+// connector directory as a JSON "items" array. One fetch (cached) covers every
+// connector; plugins come from Anthropic's official + community marketplace
+// manifests on GitHub, filtered to entries a local slash plugin can install.
+const DIRECTORY_PAGE_URL = 'https://claude.com/marketplace/connectors-plugins';
+const DIRECTORY_MANIFESTS = [
+  { repo: 'anthropics/claude-plugins-official', label: 'Official', verified: true },
+  { repo: 'anthropics/claude-plugins-community', label: 'Community', verified: false },
+];
+const DIRECTORY_TTL_MS = 10 * 60 * 1000;
+const DIRECTORY_FAIL_TTL_MS = 60 * 1000;
+const DIRECTORY_MAX_BYTES = 6 * 1024 * 1024;
+const DIRECTORY_MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+const DIRECTORY_SEARCH_LIMIT = 12;
+let directoryCache = null;
+let directoryInflight = null;
+
+function extractFlightText(html) {
+  const re = /self\.__next_f\.push\((\[[\s\S]*?\])\)<\/script>/g;
+  let m;
+  let flight = '';
+  while ((m = re.exec(html))) {
+    try {
+      const v = JSON.parse(m[1]);
+      if (typeof v[1] === 'string') flight += v[1];
+    } catch { /* skip malformed chunk */ }
+  }
+  return flight;
+}
+
+function parseDirectoryConnectors(html) {
+  const flight = extractFlightText(html);
+  let best = null;
+  let idx = -1;
+  while ((idx = flight.indexOf('"items":[', idx + 1)) >= 0) {
+    const start = idx + '"items":'.length;
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let i = start; i < flight.length; i++) {
+      const c = flight[i];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') { inStr = true; continue; }
+      if (c === '[') depth++;
+      else if (c === ']') { depth--; if (depth === 0) { end = i; break; } }
+    }
+    if (end < 0) continue;
+    try {
+      const arr = JSON.parse(flight.slice(start, end + 1));
+      if (!Array.isArray(arr) || !arr.length) continue;
+      if (arr.length > 20 && arr[0] && typeof arr[0].title === 'string' && 'serverUrl' in arr[0]) { best = arr; break; }
+      if (!best && arr.some((x) => x && typeof x === 'object' && 'serverUrl' in x)) best = arr;
+    } catch { /* not the directory array */ }
+  }
+  if (!best) return [];
+  const out = [];
+  for (const item of best) {
+    if (!item || typeof item !== 'object') continue;
+    const name = cleanText(item.title, 80);
+    const url = typeof item.serverUrl === 'string' ? item.serverUrl.trim() : '';
+    if (!name || !/^https?:\/\//i.test(url)) continue;
+    out.push({
+      name,
+      slug: cleanText(item.slug, 80),
+      description: cleanText(item.oneLiner, 200),
+      url: url.slice(0, 2048),
+      author: cleanText(item.author, 60),
+      iconUrl: /^https?:\/\//i.test(String(item.iconUrl || '')) ? String(item.iconUrl).slice(0, 500) : '',
+      categories: Array.isArray(item.categories) ? item.categories.filter((c) => typeof c === 'string').slice(0, 6) : [],
+      verified: !!item.verifiedTier && item.verifiedTier !== 'none',
+      directoryUrl: /^https?:\/\//i.test(String(item.directoryUrl || '')) ? String(item.directoryUrl).slice(0, 300) : '',
+      rank: Number.isFinite(item.rank) ? item.rank : 9999,
+    });
+  }
+  return out;
+}
+
+function githubRepoFromUrl(raw) {
+  const s = String(raw || '').trim();
+  const m = /github\.com[/:]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/#?]|$)/i.exec(s);
+  if (!m) return null;
+  const owner = m[1], repo = m[2].replace(/\.git$/i, '');
+  if (!GITHUB_REPO_RE.test(owner + '/' + repo)) return null;
+  return owner + '/' + repo;
+}
+
+function parseDirectoryPlugins(manifest, meta) {
+  const list = manifest && Array.isArray(manifest.plugins) ? manifest.plugins : [];
+  const out = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const name = cleanText(raw.name, 80);
+    if (!name) continue;
+    const desc = cleanText(String(raw.description || '').split('\n')[0], 200);
+    const src = raw.source;
+    let repo = null;
+    let subdir = '';
+    let branch = '';
+    let external = false;
+    const takeUrl = (u) => {
+      const r = githubRepoFromUrl(u);
+      if (r) { repo = r; external = r.toLowerCase() !== meta.repo.toLowerCase(); }
+    };
+    if (typeof src === 'string') {
+      if (/^https?:\/\//i.test(src)) takeUrl(src);
+      else {
+        const rel = cleanRepoPath(src);
+        if (rel && rel !== '.') subdir = rel;
+        repo = meta.repo;
+      }
+    } else if (src && typeof src === 'object') {
+      if (typeof src.url === 'string') takeUrl(src.url);
+      else if (typeof src.repo === 'string') takeUrl(src.repo);
+      if (repo && typeof src.path === 'string') {
+        const p = cleanRepoPath(src.path);
+        if (p && p !== '.') subdir = p;
+      }
+      if (repo && typeof src.ref === 'string' && /^[A-Za-z0-9_.\/-]{1,100}$/.test(src.ref)) branch = src.ref;
+    }
+    const hasInline = Array.isArray(raw.commands) || Array.isArray(raw.paths) || typeof raw.commands === 'string';
+    if (!repo) continue;
+    const homepage = cleanText(raw.homepage, 300);
+    const iconUrl = cleanImageUrl(raw.iconUrl || raw.icon || raw.logo) || iconForSite(homepage || 'https://github.com/' + repo, repo.split('/')[0]);
+    // External repos require fetching from a second repo; only keep those whose
+    // own manifest we can install as a marketplace without extra mapping.
+    out.push({
+      name,
+      description: desc,
+      category: cleanText(raw.category, 32),
+      homepage,
+      iconUrl,
+      repo,
+      repoUrl: 'https://github.com/' + repo,
+      subdir,
+      branch,
+      from: meta.label,
+      verified: meta.verified,
+      external,
+      installName: name,
+      inline: hasInline,
+      rank: out.length,
+    });
+  }
+  return out;
+}
+
+async function loadDirectory(force) {
+  const now = Date.now();
+  if (!force && directoryCache && now - directoryCache.at < (directoryCache.ok ? DIRECTORY_TTL_MS : DIRECTORY_FAIL_TTL_MS)) {
+    return directoryCache;
+  }
+  if (directoryInflight) return directoryInflight;
+  directoryInflight = (async () => {
+    let connectors = [];
+    let plugins = [];
+    let errors = 0;
+    let attempts = 0;
+    const tasks = [];
+    // Connector directory from claude.com.
+    tasks.push((async () => {
+      attempts++;
+      const res = await fetchMarketplaceResponse(DIRECTORY_PAGE_URL, { accept: 'text/html' });
+      if (!res.ok) throw fail('directory page ' + res.status, 502);
+      const html = await readLimitedBody(res, DIRECTORY_MAX_BYTES);
+      connectors = parseDirectoryConnectors(html);
+      if (!connectors.length) throw fail('directory page had no connectors', 502);
+    })().catch(() => { errors++; }));
+    // Plugin manifests from GitHub.
+    for (const meta of DIRECTORY_MANIFESTS) {
+      tasks.push((async () => {
+        attempts++;
+        const res = await fetchMarketplaceResponse(rawBaseUrl({ owner: meta.repo.split('/')[0], repo: meta.repo.split('/')[1], branch: 'main', subpath: '' }) + '/.claude-plugin/marketplace.json');
+        if (!res.ok) throw fail('manifest ' + res.status, 502);
+        const text = await readLimitedBody(res, DIRECTORY_MAX_MANIFEST_BYTES);
+        const manifest = JSON.parse(text);
+        const entries = parseDirectoryPlugins(manifest, meta);
+        plugins = plugins.concat(entries);
+      })().catch(() => { errors++; }));
+    }
+    await Promise.allSettled(tasks);
+    const ok = connectors.length > 0 || plugins.length > 0;
+    const fresh = { at: now, ok, connectors, plugins, errors, attempts };
+    if (ok) directoryCache = fresh;
+    else if (!directoryCache) directoryCache = fresh;
+    return directoryCache;
+  })();
+  try {
+    return await directoryInflight;
+  } finally {
+    directoryInflight = null;
+  }
+}
+
+function directoryTerms(q) {
+  return String(q || '').toLowerCase().split(/[^a-z0-9_+.#-]+/).filter(Boolean).slice(0, 8);
+}
+
+function directoryScore(text, terms, q) {
+  const hay = text.toLowerCase();
+  for (const t of terms) if (!hay.includes(t)) return 0;
+  let score = 1;
+  if (hay === q) score = 100;
+  else if (hay.startsWith(q)) score = 60;
+  else score = 30;
+  return score;
+}
+
+function isConnectorInstalled(url) {
+  const norm = (u) => String(u || '').replace(/\/+$/, '').toLowerCase();
+  const want = norm(url);
+  return state.connectors.some((c) => norm(c.url) === want);
+}
+
+function isCatalogPluginInstalled(entry) {
+  const repoKey = (entry.repo || '').toLowerCase();
+  if (!repoKey) return false;
+  return state.plugins.some((p) => p.origin && String(p.origin.plugin || '').toLowerCase() === String(entry.installName || entry.name).toLowerCase() && String(p.origin.marketplaceName || '').toLowerCase().length >= 0 && state.marketplaces.some((m) => m.id === p.origin.marketplaceId && m.repo && (m.repo.owner + '/' + m.repo.repo).toLowerCase() === repoKey));
+}
+
+async function searchDirectory(query) {
+  const q = String(query == null ? '' : query).trim().toLowerCase().slice(0, 120);
+  const terms = directoryTerms(q);
+  if (!q || !terms.length) return { ok: true, query: q, connectors: [], plugins: [], catalog: { connectors: 0, plugins: 0 }, error: '' };
+  let dir;
+  try {
+    dir = await loadDirectory(false);
+  } catch {
+    dir = directoryCache || { ok: false, connectors: [], plugins: [], errors: 1, attempts: 1 };
+  }
+  if (!dir || (!dir.connectors.length && !dir.plugins.length)) {
+    return { ok: false, query: q, connectors: [], plugins: [], catalog: { connectors: 0, plugins: 0 }, error: 'Could not reach the plugin directory. Check the connection and try again.' };
+  }
+  const seenPlugins = new Set();
+  const pluginHits = [];
+  for (const p of dir.plugins) {
+    const key = (p.repo + '|' + p.name).toLowerCase();
+    if (seenPlugins.has(key)) continue;
+    seenPlugins.add(key);
+    const text = p.name + ' ' + (p.description || '') + ' ' + (p.category || '');
+    const score = directoryScore(text, terms, q) || (terms.every((t) => text.toLowerCase().includes(t)) ? 1 : 0);
+    if (!score) continue;
+    let s = score;
+    if (String(p.name).toLowerCase() === q) s += 200;
+    else if (String(p.name).toLowerCase().startsWith(q)) s += 60;
+    if (p.verified) s += 25;
+    if (!p.external) s += 15;
+    if (p.category) s += 2;
+    pluginHits.push({ ...p, _score: s });
+  }
+  pluginHits.sort((a, b) => b._score - a._score || a.rank - b.rank);
+  const plugins = pluginHits.slice(0, DIRECTORY_SEARCH_LIMIT).map(({ _score, rank, ...p }) => ({
+    ...p,
+    installed: isCatalogPluginInstalled(p),
+  }));
+  const connHits = [];
+  for (const c of dir.connectors) {
+    const text = c.name + ' ' + c.author + ' ' + (c.description || '') + ' ' + (c.slug || '') + ' ' + (c.categories || []).join(' ');
+    const score = directoryScore(text, terms, q) || (terms.every((t) => text.toLowerCase().includes(t)) ? 1 : 0);
+    if (!score) continue;
+    let s = score;
+    if (c.name.toLowerCase() === q) s += 200;
+    else if (c.name.toLowerCase().startsWith(q)) s += 60;
+    if (c.verified) s += 25;
+    s += Math.max(0, 20 - (c.rank > 100 ? 10 : c.rank / 10));
+    connHits.push({ ...c, _score: s });
+  }
+  connHits.sort((a, b) => b._score - a._score || a.rank - b.rank);
+  const connectors = connHits.slice(0, DIRECTORY_SEARCH_LIMIT).map(({ _score, rank, categories, ...c }) => ({
+    ...c,
+    installed: isConnectorInstalled(c.url),
+  }));
+  return {
+    ok: true,
+    query: q,
+    connectors,
+    plugins,
+    catalog: {
+      connectors: dir.connectors.length,
+      plugins: [...new Set(dir.plugins.map((p) => (p.repo + '|' + p.name).toLowerCase()))].length,
+    },
+    error: dir.errors && dir.errors >= dir.attempts ? 'The directory only partly loaded — showing what was reachable.' : '',
+  };
+}
+
+function installCatalogConnector(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const url = normalizeUrl(body.url);
+  const existing = state.connectors.find((c) => c.url.replace(/\/+$/, '').toLowerCase() === url.replace(/\/+$/, '').toLowerCase());
+  if (existing) return { ok: true, alreadyInstalled: true, connector: publicConnector(existing) };
+  const name = cleanText(body.name, 40);
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* normalizeUrl already validated */ }
+  const connector = addConnector({ name: name || host || 'Connector', url, iconUrl: cleanImageUrl(body.iconUrl), authType: 'none', enabled: true });
+  return { ok: true, alreadyInstalled: false, connector };
+}
+
+async function installCatalogPlugin(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const repoInput = cleanText(body.repoUrl || body.repo, 300);
+  if (!repoInput) throw fail('That directory entry has no source repository.');
+  const parsed = parseRepoInput(repoInput);
+  const repoKey = (parsed.owner + '/' + parsed.repo).toLowerCase();
+  const wantName = cleanText(body.pluginName || body.name, 80).toLowerCase();
+  let m = state.marketplaces.find((x) => x.repo && (x.repo.owner + '/' + x.repo.repo).toLowerCase() === repoKey);
+  if (!m) {
+    // installMarketplacePlugin reads from the marketplace record; reuse the
+    // catalog loader so a repo added from search is stored like any other.
+    const loaded = await loadMarketplaceFromRepo(parsed);
+    if (state.marketplaces.length >= MAX_MARKETPLACES) throw fail(`You already have ${MAX_MARKETPLACES} marketplaces. Remove one before installing from search.`);
+    const now = new Date().toISOString();
+    m = {
+      id: newId('m'),
+      name: loaded.name.slice(0, 80),
+      owner: (loaded.owner || '').slice(0, 80),
+      description: (loaded.description || '').slice(0, 200),
+      source: loaded.source.slice(0, 300),
+      key: loaded.key.slice(0, 400),
+      directUrl: '',
+      baseUrl: loaded.baseUrl,
+      repo: loaded.repo,
+      plugins: loaded.plugins.slice(0, MAX_MARKETPLACE_PLUGINS),
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.marketplaces.push(m);
+    changed();
+  }
+  let entry = null;
+  if (wantName) entry = m.plugins.find((p) => p.name.toLowerCase() === wantName) || null;
+  if (!entry && wantName) {
+    // Repo manifest may name the plugin differently; fall back to the only/first
+    // plugin that exposes commands.
+    entry = m.plugins.find((p) => p.commands.length || p.paths.length) || null;
+  }
+  if (!entry) entry = m.plugins[0];
+  if (!entry) throw fail('That plugin repository has no plugins to install.');
+  const res = await installMarketplacePlugin(m.id, entry.name, { iconUrl: cleanImageUrl(body.iconUrl) });
+  return { ...res, marketplace: publicMarketplace(m) };
+}
+
 module.exports = {
   CONNECTORS_FILE, configure,
-  loadStore, publicConnectors, publicPlugins,
+  loadStore, publicConnectors, publicPlugins, publicMarketplaces, listPopularPlugins, listWorkflows,
   addConnector, updateConnector, deleteConnector, refreshConnector,
   addPlugin, updatePlugin, deletePlugin,
+  parseRepoInput, addMarketplace, refreshMarketplace, deleteMarketplace,
+  installMarketplacePlugin, installPopularPlugin, installWorkflow, importPluginMarkdown,
+  searchDirectory, installCatalogConnector, installCatalogPlugin, parseCommandToml,
   expandPluginCommand, parseCommand,
   buildAliases, prepareTurn, buildBridgePrompt, parseToolCalls, stripToolCalls,
   executeToolCall, buildFollowUpPrompt,

@@ -224,6 +224,63 @@ console.log('D. frames');
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
+ *  D2. Explicit background coverage — no cell may fall back to terminal black
+ * ════════════════════════════════════════════════════════════════════════════ */
+console.log('D2. explicit background coverage');
+{
+  const BG_STATES = ['demo', 'busy', 'palette', 'help', 'accounts', 'confirm', 'typing', 'toast', 'empty'];
+  const BG_SIZES = [[124, 34], [100, 28], [80, 24], [60, 18], [44, 14], [30, 10]];
+  const bgNow = Date.now();
+  const bad = [];
+  for (const name of BG_STATES) {
+    for (const [cols, rows] of BG_SIZES) {
+      const scene = tui.snapshotScene(name, bgNow);
+      const frame = tui.renderFrame(scene.state, scene.ui, cols, rows, { now: bgNow, tick: 3 });
+      frame.rows.forEach((row, y) => {
+        let bg = null, col = 0, holes = 0, first = -1;
+        for (const part of row.split(/(\x1b\[[0-9;]*m)/)) {
+          if (part.startsWith('\x1b[')) {
+            bg = null;
+            const c = part.slice(2, -1).split(';').map(Number);
+            for (let i = 0; i < c.length; i++) {
+              if ((c[i] === 38 || c[i] === 48) && c[i + 1] === 2) {
+                if (c[i] === 48) bg = c.slice(i + 2, i + 5);
+                i += 4;
+              }
+            }
+            continue;
+          }
+          for (const ch of part) {
+            const w = tui.chWidth(ch);
+            if (!w) continue;
+            if (!bg) { holes++; if (first < 0) first = col; }
+            col += w;
+          }
+        }
+        const w = tui.strWidth(tui.stripAnsi(row));
+        if (holes || w !== cols) bad.push(`${name}@${cols}x${rows} r${y}: ${holes}/${col} default-bg cells, first col ${first}, width ${w}/${cols}`);
+      });
+    }
+  }
+  check('colour frames: every character cell is backed by an explicit 48;2 background', bad.length === 0, bad.slice(0, 6).join(' ; '));
+
+  // Modal shadows must be solid space cells — no shade/block glyphs that read
+  // as black spots behind overlays.
+  const spotty = [];
+  for (const name of ['palette', 'help', 'accounts', 'confirm']) {
+    for (const [cols, rows] of [[124, 34], [100, 28], [80, 24], [60, 18]]) {
+      const scene = tui.snapshotScene(name, bgNow);
+      const frame = tui.renderFrame(scene.state, scene.ui, cols, rows, { now: bgNow, tick: 3 });
+      const plain = frame.plain.join('\n');
+      if (/[░▒▓]/.test(plain)) spotty.push(`${name}@${cols}x${rows}: shade glyph in frame`);
+      const shadowCell = frame.rows.some((row) => /38;2;13;11;10/.test(row));
+      if (shadowCell) spotty.push(`${name}@${cols}x${rows}: near-black shadow fg still present`);
+    }
+  }
+  check('modal shadows are solid space cells (no stipple black spots)', spotty.length === 0, spotty.slice(0, 4).join(' ; '));
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
  *  E. Offline TuiApp driven by synthetic terminal bytes
  * ════════════════════════════════════════════════════════════════════════════ */
 async function offlineAppTests() {
@@ -272,8 +329,15 @@ async function offlineAppTests() {
   await app.submit();
   check('demo send appends the user message immediately', app.state.conversation.some((m) => m.role === 'user' && m.text === 'hello there'));
   check('demo send enters the busy state', app.busy() === true);
-  check('demo reply streams in and completes', await waitFor(() => app.state.generating === false && app.state.conversation.some((m) => m.role === 'assistant' && !m.streaming && /terminal demo/.test(m.text || '')), 7000));
+  // a second message typed while the first is still answering is queued, not dropped
+  app.ui.input = 'queued follow-up'; app.ui.cursor = 17;
+  await app.submit();
+  check('Enter while busy queues the message and clears the composer', app.queued === 'queued follow-up' && app.ui.input === '' && app.ui.toast && /Queued/.test(app.ui.toast.msg), app.ui.toast);
+  check('a queued message is not sent before the reply finishes', !app.state.conversation.some((m) => m.text === 'queued follow-up'));
+  check('demo reply streams in and completes', await waitFor(() => app.state.conversation.some((m) => m.role === 'assistant' && !m.streaming && /terminal demo/.test(m.text || '')), 7000));
   check('demo send fires the done chime only when the bell is on (off here)', !out.chunks.join('').includes('\x07'));
+  check('the queued message is delivered once the reply finishes', await waitFor(() => app.state.conversation.some((m) => m.role === 'user' && m.text === 'queued follow-up') && app.queued === null, 2000));
+  await waitFor(() => app.busy() === false, 7000);
 
   // slash command palette via Ctrl+P, filter, Esc
   app.onKey('', { name: 'p', ctrl: true });
@@ -284,6 +348,37 @@ async function offlineAppTests() {
   app.feed('\x1b');
   await sleep(80);
   check('Esc closes the palette', app.ui.overlay === null);
+
+  // typing "/" on an empty composer opens the same palette; a command typed
+  // as the filter still runs as typed
+  app.onKey('/');
+  check('typing / on an empty composer opens the command palette', app.ui.overlay && app.ui.overlay.type === 'command' && app.ui.input === '');
+  app.feed('model opus');
+  const rawItems = tui.paletteItems(app.ui.overlay, app.state, { now: Date.now() });
+  check('unstored commands appear as a run-as-typed row', rawItems.length === 1 && rawItems[0].cmd === '/model opus', rawItems);
+  app.feed('\x1b');
+  await sleep(80);
+  check('Esc closes the slash palette without touching the composer', app.ui.overlay === null && app.ui.input === '');
+
+  // /model and /effort in demo mode update the live state + composer label
+  app.ui.input = '/model Son'; app.ui.cursor = 10; await app.submit(); await sleep(30);
+  check('/model prefix-matches a model name', app.state.settings.modelPreference === 'Sonnet 5.6' && app.ui.toast && /Model set to Sonnet 5.6/.test(app.ui.toast.msg), app.ui.toast);
+  app.ui.toast = null;
+  app.ui.input = '/effort'; app.ui.cursor = 7; await app.submit(); await sleep(30);
+  check('/effort opens the effort picker', app.ui.overlay && app.ui.overlay.type === 'effort');
+  app.onKey('', { name: 'escape' }); await sleep(80);
+  app.ui.input = '/effort high'; app.ui.cursor = 12; await app.submit(); await sleep(30);
+  check('/effort high updates the live state', app.state.settings.effortPreference === 'High', app.state.settings);
+  app.renderNow();
+  check('the composer toolbar shows the chosen model and effort', screen().includes('Sonnet 5.6 · High'));
+  app.ui.toast = null;
+  // opencode-style account pickers: /use, /login, /reset with no name list accounts
+  app.ui.input = '/use'; app.ui.cursor = 4; await app.submit(); await sleep(30);
+  check('/use with no name opens the account picker', app.ui.overlay && app.ui.overlay.type === 'accounts');
+  app.onKey('', { name: 'escape' }); await sleep(80);
+  app.ui.input = '/login'; app.ui.cursor = 6; await app.submit(); await sleep(30);
+  check('/login with no name opens the account picker in sign-in mode', app.ui.overlay && app.ui.overlay.type === 'accounts' && app.ui.overlay.pick === 'login' && /Sign in/.test(screen()));
+  app.onKey('', { name: 'escape' }); await sleep(80);
 
   // Ctrl+O chats overlay, selection, Enter
   app.onKey('', { name: 'o', ctrl: true });
@@ -405,8 +500,13 @@ function makeFakeServer() {
       }
       let m = /^\/api\/accounts\/([^/]+)\/(use|login|reset)$/.exec(u.pathname);
       if (req.method === 'POST' && m) {
-        state.lastAccountAction = { id: decodeURIComponent(m[1]), action: m[2] };
-        if (m[2] === 'use') { state.currentId = decodeURIComponent(m[1]); state.accounts.forEach((a) => { a.isCurrent = a.Id === state.currentId; }); }
+        const accId = decodeURIComponent(m[1]);
+        const acc = state.accounts.find((a) => a.Id === accId);
+        state.lastAccountAction = { id: accId, action: m[2] };
+        // Mirror main.js: /use on an account that needs a sign-in opens the
+        // login flow instead of switching, and says so.
+        if (m[2] === 'use' && acc && (acc.Status === 'expired' || acc.Status === 'login')) { push(); return send(200, { ok: true, login: true }); }
+        if (m[2] === 'use') { state.currentId = accId; state.accounts.forEach((a) => { a.isCurrent = a.Id === state.currentId; }); }
         push(); return send(200, { ok: true });
       }
       if (req.method === 'POST' && u.pathname === '/api/settings') {
@@ -473,14 +573,37 @@ async function fakeServerTests() {
   // slash commands through the API
   app.ui.input = '/use Backup'; app.ui.cursor = 11; await app.submit(); await sleep(150);
   const useCall = fake.calls.find((c) => /\/api\/accounts\/.+\/use$/.test(c.path));
-  check('/use <name> posts /api/accounts/<id>/use and refreshes', !!useCall && useCall.path === '/api/accounts/acc-backup/use' && app.state.currentId === 'acc-backup', useCall);
+  check('/use <name> posts /api/accounts/<id>/use and refreshes', !!useCall && useCall.path === '/api/accounts/acc-backup/use' && app.state.currentId === 'acc-main', useCall);
+  check('/use on a sign-in-needed account opens login and says so instead of claiming a switch', app.ui.toast && /Sign-in window opened/.test(app.ui.toast.msg) && !/Now using/.test(app.ui.toast.msg), app.ui.toast);
+  app.ui.toast = null;
+  // model + effort pickers through /api/settings
+  app.ui.input = '/model'; app.ui.cursor = 6; await app.submit(); await sleep(40);
+  check('/model with no argument opens the model picker', app.ui.overlay && app.ui.overlay.type === 'models');
+  const modelItems = tui.paletteItems(app.ui.overlay, app.state, { now: Date.now() });
+  check('model picker lists the app choices and the current one', modelItems.some((it) => it.label === 'Claude default') && modelItems.some((it) => it.label === 'Opus 5.6'));
+  app.feed('opus 5.6'); app.renderNow();
+  const filtered = tui.paletteItems(app.ui.overlay, app.state, { now: Date.now() });
+  check('model picker filters as you type', filtered.length >= 1 && filtered[0].cmd === '/model Opus 5.6', filtered.map((i) => i.label));
+  app.ui.overlay.query = ''; app.ui.overlay.sel = modelItems.findIndex((it) => it.label === 'Opus 5.6');
+  app.onKey('', { name: 'enter' }); await sleep(150);
+  const modelCall = fake.calls.find((c) => c.path === '/api/settings' && c.body.modelPreference === 'Opus 5.6');
+  check('picking a model posts /api/settings { modelPreference } and updates the composer label', !!modelCall && app.state.settings.modelPreference === 'Opus 5.6', modelCall);
+  app.ui.input = '/effort high'; app.ui.cursor = 12; await app.submit(); await sleep(150);
+  const effortCall = fake.calls.find((c) => c.path === '/api/settings' && c.body.effortPreference === 'High');
+  check('/effort high posts /api/settings { effortPreference }', !!effortCall && app.state.settings.effortPreference === 'High', effortCall);
+  app.ui.input = '/model Nope 9'; app.ui.cursor = 13; await app.submit(); await sleep(60);
+  check('/model with an unknown name reports the choices instead of posting', app.ui.toast && /Unknown model/.test(app.ui.toast.msg), app.ui.toast);
+  app.ui.toast = null;
+  app.ui.input = '/effort'; app.ui.cursor = 7; await app.submit(); await sleep(40);
+  check('/effort with no argument opens the effort picker', app.ui.overlay && app.ui.overlay.type === 'effort' && tui.paletteItems(app.ui.overlay, app.state, { now: Date.now() }).length === 6);
+  app.onKey('', { name: 'escape' }); await sleep(80);
   app.ui.input = '/login Backup'; app.ui.cursor = 14; await app.submit(); await sleep(120);
   check('/login posts /api/accounts/<id>/login', fake.calls.some((c) => c.path === '/api/accounts/acc-backup/login'));
   app.ui.input = '/reset Backup'; app.ui.cursor = 14; await app.submit(); await sleep(120);
   check('/reset posts /api/accounts/<id>/reset', fake.calls.some((c) => c.path === '/api/accounts/acc-backup/reset'));
   app.ui.input = '/auto off'; app.ui.cursor = 9; await app.submit(); await sleep(120);
-  const setCall = fake.calls.find((c) => c.path === '/api/settings');
-  check('/auto off posts settings { autoSwitch: false }', !!setCall && setCall.body.autoSwitch === false && app.state.settings.autoSwitch === false, setCall);
+  const setCall = fake.calls.find((c) => c.path === '/api/settings' && c.body && c.body.autoSwitch === false);
+  check('/auto off posts settings { autoSwitch: false }', !!setCall && app.state.settings.autoSwitch === false, setCall);
   app.ui.input = '/app'; app.ui.cursor = 4; await app.submit(); await sleep(120);
   check('/app posts /api/shell/open', fake.calls.some((c) => c.path === '/api/shell/open'));
   app.ui.input = '/chats'; app.ui.cursor = 6; await app.submit(); await sleep(40);
@@ -544,12 +667,12 @@ async function plainModeTests() {
 
   check('plain CLI exits with code 0 on /quit', code === 0, { code, err: err.slice(0, 200) });
   check('plain: banner names the terminal mode', out.includes('Claude Switcher') && out.includes('terminal mode') && out.includes('/help for commands'));
-  check('plain: initial state prints the conversation and swapper notice', out.includes('Hello from the web app') && out.includes('Ready') && out.includes('Switched to Backup'));
+  check('plain: initial state prints the conversation', out.includes('Hello from the web app') && out.includes('Ready'));
   check('plain: /help lists every command', out.includes('Commands:') && out.includes('/accounts') && out.includes('/quit') && out.includes('Shortcuts:'));
   const outLines = out.split('\n');
   check('plain: /accounts lists name, status and the active marker', outLines.some((l) => /^\s*\S\s+Main\s+/.test(l) && l.includes('ready') && l.includes('main@example.com')) && outLines.some((l) => /^\s+Backup\s+/.test(l) && l.includes('sign-in needed') && l.includes('backup@gmail.com')));
   check('plain: /chats lists history and /open restores', out.includes('1. Refactor upload endpoint') && out.includes('2. Regex for log timestamps') && out.includes('Opened: Regex for log timestamps') && out.includes('Restored chat c2'));
-  check('plain: /use switches and reports', out.includes('Switched to Backup.') && fake.calls.some((c) => c.path === '/api/accounts/acc-backup/use'));
+  check('plain: /use on an account needing sign-in opens login and reports it', out.includes('Sign-in window opened for Backup') && fake.calls.some((c) => c.path === '/api/accounts/acc-backup/use'));
   check('plain: a chat message is posted and the reply prints when done', fake.calls.some((c) => c.path === '/api/chat/send' && c.body.text === 'Hello plain mode') && out.includes('final answer') && out.includes('You'));
   check('plain: streamed partial text is not printed twice', (out.match(/Streaming first part/g) || []).length === 1, (out.match(/Streaming first part/g) || []).length);
   check('plain: /auto off posts settings', fake.calls.some((c) => c.path === '/api/settings' && c.body.autoSwitch === false));

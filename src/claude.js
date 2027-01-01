@@ -268,7 +268,8 @@ function uploadStateFn(names) {
   const outsideTranscript = (e) => !e.closest('[data-testid="user-message"], [data-testid="assistant-message"], .font-claude-message, article[data-transcript-row="true"], [data-testid="transcript-list"]');
   const chips = Array.from(document.querySelectorAll('[data-testid="file-thumbnail"]')).filter(outsideTranscript);
   const chipTexts = chips.map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim());
-  const errRe = /(upload failed|couldn'?t upload|could not upload|failed to upload|unable to upload|file (?:is )?too large|file exceeds|exceeds (?:the )?(?:size )?limit|maximum file size|unsupported file|file type (?:is )?not supported|invalid file type|too many files|size limit)/i;
+  const errRe = /(upload failed|couldn'?t upload|could not upload|failed to upload|unable to upload|file (?:is )?too large|file exceeds|exceeds (?:the )?(?:size )?limit|maximum file size|unsupported file|file type (?:is )?not supported|invalid file type|too many files|size limit|file limit|attachment limit|reached (?:the |your )?(?:file|attachment) limit|limit of \d+ files|up to \d+ files|can(?:'|no)?t (?:add|attach|upload) (?:any )?more files|maximum (?:number of )?files|number of files (?:is )?(?:limited|exceeds))/i;
+  const fileCountRe = /(too many files|file limit|attachment limit|reached (?:the |your )?(?:file|attachment) limit|limit of \d+ files|up to \d+ files|can(?:'|no)?t (?:add|attach|upload) (?:any )?more files|maximum (?:number of )?files|number of files (?:is )?(?:limited|exceeds))/i;
   const statusOf = (e) => {
     let t = (e.innerText || '').replace(/\s+/g, ' ').trim();
     // Strip the file names so "processing.pdf" or "50% off.png" is not read as a status.
@@ -289,7 +290,7 @@ function uploadStateFn(names) {
     if (!t || t.length > 3000) continue;
     if (errRe.test(t)) { error = t.slice(0, 260); break; }
   }
-  return { chips: chipTexts, uploading, error };
+  return { chips: chipTexts, uploading, error, fileLimit: !!error && fileCountRe.test(error) };
 }
 
 function chatStatsFn() {
@@ -384,6 +385,262 @@ function chatStateFn() {
   }
 }
 
+/**
+ * Images Claude put in its latest reply while working — screenshots, tool
+ * result photos, rendered previews. Pulled out of the page as self-contained
+ * data URLs (redrawn through a canvas so they keep working after the tab
+ * moves on, with a fetch fallback for cross-origin sources). Cached per src
+ * so the 1 s poll does not re-encode the same picture over and over.
+ */
+function replyImagesFn() {
+  return (async () => {
+    try {
+      const cache = (window.__casReplyImgs = window.__casReplyImgs || {});
+      const out = [];
+      const seen = new Set();
+      const hashKey = (s) => {
+        let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+        for (let i = 0; i < s.length; i++) {
+          const c = s.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = Math.imul(h2 + c, 0x85ebca6b) ^ (h2 >>> 13);
+        }
+        return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+      };
+      const add = (data, alt) => {
+        if (!data || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(data)) return;
+        const key = hashKey(data);
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ key, alt: String(alt || '').slice(0, 80), data });
+      };
+      const toDataUrl = async (url) => {
+        if (cache[url]) return cache[url];
+        // claude.ai renders 400px thumbnails in tool rows and image tiles; the
+        // matching /preview variant is the same picture at full card size.
+        const tries = [url];
+        if (/\/files\/[0-9a-f-]{36}\/thumbnail(\?|$)/i.test(url)) tries.unshift(url.replace(/\/thumbnail(\?|$)/i, '/preview$1'));
+        for (const u of tries) {
+          try {
+            const r = await fetch(u, { credentials: 'include' });
+            if (!r.ok) continue;
+            const buf = await r.arrayBuffer();
+            if (!buf || !buf.byteLength || buf.byteLength > 8 * 1024 * 1024) continue;
+            const b = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+            const mime = (r.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
+            if (!/^image\//.test(mime)) continue;
+            const data = 'data:' + mime + ';base64,' + btoa(bin);
+            cache[url] = data;
+            return data;
+          } catch (e) { /* try next variant */ }
+        }
+        return '';
+      };
+      // Pick the newest assistant row that actually carries pictures: the last
+      // row is often a short follow-up, while the pictures belonged to the
+      // turn right before it (e.g. tool-result screenshots, delivered previews).
+      const rows = (() => {
+        const arts = Array.from(document.querySelectorAll('article[data-transcript-row="true"]'))
+          .filter((r) => !r.querySelector('[data-testid="user-message"]') && r.getAttribute('data-perf-row') !== 'human');
+        if (arts.length) return arts;
+        return Array.from(document.querySelectorAll('.font-claude-message, [data-testid="assistant-message"]'))
+          .filter((e) => !(e.parentElement && e.parentElement.closest('.font-claude-message, [data-testid="assistant-message"]')))
+          .filter((e) => !e.querySelector('[data-testid="user-message"]') && e.getAttribute('data-perf-row') !== 'human');
+      })();
+      let picked = null;
+      let pickedImgs = [];
+      for (let ri = rows.length - 1; ri >= 0 && ri >= rows.length - 6; ri--) {
+        const row = rows[ri];
+        // Tool-result thumbnails live inside <button> wrappers and delivered
+        // previews inside cards; only chrome-sized glyphs (avatars, icons) are
+        // skipped, never clickable pictures.
+        const imgs = Array.from(row.querySelectorAll('img')).filter((img) => {
+          const src = img.currentSrc || img.src || '';
+          if (!src || /^data:image\/svg/i.test(src)) return false;
+          const r = img.getBoundingClientRect();
+          const nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
+          const shownW = Math.max(r.width, nw), shownH = Math.max(r.height, nh);
+          if (nw && nh && shownW < 120 && shownH < 120 && r.width < 44 && r.height < 44) return false;
+          if (!nw && (!r.width || !r.height) && shownW < 60) return false;
+          if (/\/users\/|\/avatars?\//i.test(src)) return false;
+          return true;
+        });
+        if (imgs.length) { picked = row; pickedImgs = imgs; break; }
+      }
+      if (picked) {
+        for (const img of pickedImgs) {
+          if (out.length >= 12) break;
+          const src = img.currentSrc || img.src || '';
+          const alt = img.alt || img.title || '';
+          if (/^data:image\//i.test(src)) { add(src, alt); continue; }
+          const d = await toDataUrl(src);
+          if (d) add(d, alt);
+        }
+        // Some tool rows draw previews as CSS backgrounds rather than <img>.
+        if (out.length < 12) {
+          const nodes = Array.from(picked.querySelectorAll('div, span, button')).slice(0, 160);
+          for (const n of nodes) {
+            if (out.length >= 12) break;
+            const bg = getComputedStyle(n).backgroundImage || '';
+            const m = /url\((["']?)(https?:\/\/[^)"']+|\/api\/[^)"']+)\1\)/i.exec(bg);
+            if (!m) continue;
+            const u = m[2];
+            if (/\.svg(\?|$)/i.test(u) || /\/avatar|icon/i.test(u)) continue;
+            const d = await toDataUrl(u);
+            if (d) add(d, n.getAttribute('aria-label') || n.title || '');
+          }
+        }
+      }
+      return out;
+    } catch (e) { return []; }
+  })();
+}
+
+/**
+ * Media and delivered files from Claude's latest reply, read from the chat API
+ * (the DOM only shows 400px thumbnails and zip cards carry no body at all).
+ * Returns { images: [{ key, alt, data }], files: [{ name, mime, size, b64 }] }.
+ * `limits` = { maxFiles, maxFileBytes, maxTotalBytes } keeps the response bounded.
+ */
+function replyMediaFn(limits) {
+  return (async () => {
+    try {
+      const lim = limits || {};
+      const maxFiles = Number.isFinite(Number(lim.maxFiles)) ? Math.max(0, Number(lim.maxFiles)) : 4;
+      const maxFileBytes = lim.maxFileBytes || 24 * 1024 * 1024;
+      const maxTotalBytes = lim.maxTotalBytes || 48 * 1024 * 1024;
+      const out = { images: [], files: [], text: '', createdAt: '' };
+      const m = location.pathname.match(/\/chat\/([0-9a-f-]{36})/i);
+      if (!m) return out;
+      const orgsRes = await fetch('/api/organizations', { credentials: 'include' });
+      if (!orgsRes.ok) return out;
+      const orgs = await orgsRes.json();
+      const org = Array.isArray(orgs) ? (orgs.find((o) => o && o.uuid) || orgs[0]) : null;
+      if (!org || !org.uuid) return out;
+      const convRes = await fetch(
+        '/api/organizations/' + org.uuid + '/chat_conversations/' + m[1] + '?tree=True&rendering_mode=messages&render_all_tools=true',
+        { credentials: 'include' }
+      );
+      if (!convRes.ok) return out;
+      const conv = await convRes.json();
+      const msgs = (conv.chat_messages || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      const asst = msgs.filter((x) => x && x.sender === 'assistant');
+      let pick = null;
+      for (let i = asst.length - 1; i >= 0 && i >= asst.length - 5; i--) {
+        const x = asst[i];
+        const hasFiles = Array.isArray(x.files) && x.files.length > 0;
+        const hasImgs = (x.content || []).some((b) => b && b.type === 'tool_result' && Array.isArray(b.content)
+          && b.content.some((c) => c && (c.type === 'image' || c.file_uuid)));
+        if (hasFiles || hasImgs) { pick = x; break; }
+      }
+      if (!pick) return out;
+      // Text and creation time let the caller match this API turn to the right
+      // stored reply instead of guessing it is always the newest message.
+      out.text = (pick.content || []).filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+        .map((b) => b.text).join('\n').trim();
+      out.createdAt = pick.created_at || '';
+      const mimeFor = (name) => {
+        const ext = (String(name).split('.').pop() || '').toLowerCase();
+        const map = {
+          zip: 'application/zip', gz: 'application/gzip', tgz: 'application/gzip', tar: 'application/x-tar',
+          rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed', pdf: 'application/pdf',
+          doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+          exe: 'application/vnd.microsoft.portable-executable', apk: 'application/vnd.android.package-archive',
+          png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+          svg: 'image/svg+xml', html: 'text/html', htm: 'text/html', txt: 'text/plain', md: 'text/markdown',
+          csv: 'text/csv', json: 'application/json', js: 'text/javascript', css: 'text/css',
+        };
+        return map[ext] || 'application/octet-stream';
+      };
+      const toImageData = async (u) => {
+        if (!u) return '';
+        try {
+          const r = await fetch(u, { credentials: 'include' });
+          if (!r.ok) return '';
+          const buf = await r.arrayBuffer();
+          if (!buf || !buf.byteLength || buf.byteLength > 8 * 1024 * 1024) return '';
+          const mime = (r.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
+          if (!/^image\//.test(mime)) return '';
+          const b = new Uint8Array(buf);
+          let bin = '';
+          for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+          return 'data:' + mime + ';base64,' + btoa(bin);
+        } catch (e) { return ''; }
+      };
+      // 1. Images: tool-result screenshots (preview variant) and delivered
+      // image files (preview variant) so the app mirrors what claude.ai shows.
+      const imgRefs = [];
+      for (const b of pick.content || []) {
+        if (!b || b.type !== 'tool_result' || !Array.isArray(b.content)) continue;
+        for (const c of b.content) {
+          if (!c || (c.type !== 'image' && !c.file_uuid)) continue;
+          const base = c.preview_url || c.thumbnail_url || c.url;
+          if (base) imgRefs.push({ url: base, alt: '' });
+        }
+      }
+      for (const f of (Array.isArray(pick.files) ? pick.files : [])) {
+        if (!f || f.file_kind !== 'image') continue;
+        const url = (f.preview_asset && f.preview_asset.url) || f.preview_url || f.thumbnail_url
+          || (f.thumbnail_asset && f.thumbnail_asset.url);
+        if (url) imgRefs.push({ url, alt: f.file_name || '' });
+      }
+      const hashKey = (s) => {
+        let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+        for (let i = 0; i < s.length; i++) {
+          const c = s.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = Math.imul(h2 + c, 0x85ebca6b) ^ (h2 >>> 13);
+        }
+        return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+      };
+      const seenImg = new Set();
+      const seenKeys = new Set();
+      for (const ref of imgRefs) {
+        if (out.images.length >= 12) break;
+        if (seenImg.has(ref.url)) continue;
+        seenImg.add(ref.url);
+        const data = await toImageData(ref.url);
+        if (!data) continue;
+        const key = hashKey(data);
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        out.images.push({ key, alt: ref.alt, data });
+      }
+      // 2. Delivered non-image files (zip, docs, media) via the org files API.
+      let total = 0;
+      const seenFiles = new Set();
+      for (const f of (Array.isArray(pick.files) ? pick.files : [])) {
+        if (out.files.length >= maxFiles) break;
+        if (!f || !f.file_uuid || seenFiles.has(f.file_uuid)) continue;
+        seenFiles.add(f.file_uuid);
+        if (f.file_kind === 'image') continue;
+        const name = String(f.file_name || 'file').slice(0, 120);
+        const mime = String(f.media_type || '') || mimeFor(name);
+        if (/^image\//i.test(mime)) continue;
+        const size = Number(f.size_bytes) || 0;
+        if (size > maxFileBytes || total + Math.max(size, 1024) > maxTotalBytes) continue;
+        try {
+          const fr = await fetch('/api/organizations/' + org.uuid + '/files/' + f.file_uuid + '/contents', { credentials: 'include' });
+          if (!fr.ok) continue;
+          const buf = await fr.arrayBuffer();
+          if (!buf || !buf.byteLength || buf.byteLength > maxFileBytes || total + buf.byteLength > maxTotalBytes) continue;
+          total += buf.byteLength;
+          const b = new Uint8Array(buf);
+          let bin = '';
+          for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+          out.files.push({ name, mime, size: buf.byteLength, b64: btoa(bin) });
+        } catch (e) { /* skip this file */ }
+      }
+      return out;
+    } catch (e) { return { images: [], files: [], text: '', createdAt: '' }; }
+  })();
+}
+
 function clickStopFn() {
   const b = Array.from(document.querySelectorAll('button')).find(
     (x) => /stop/i.test(x.getAttribute('aria-label') || '') && x.getBoundingClientRect().width > 0
@@ -468,7 +725,41 @@ function artifactsFn(scanRecent) {
         if (ext === 'json') return 'application/json';
         if (ext === 'xml') return 'application/xml';
         if (ext === 'py') return 'text/x-python';
-        return 'text/plain';
+        const bin = {
+          zip: 'application/zip', gz: 'application/gzip', tgz: 'application/gzip', tar: 'application/x-tar',
+          rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed', pdf: 'application/pdf',
+          doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+          exe: 'application/vnd.microsoft.portable-executable', apk: 'application/vnd.android.package-archive',
+          png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+        };
+        return bin[ext] || 'text/plain';
+      };
+      // Delivered files (SendUserFile / message.files) are real downloads on
+      // claude.ai; the zip/text body lives behind the org files API.
+      const DELIVERED_MAX_BYTES = 80 * 1024 * 1024;
+      const collectDelivered = (x) => {
+        const out = [];
+        const seen = new Set();
+        const push = (uuid, name, mime, size) => {
+          if (!uuid || seen.has(uuid)) return;
+          const nm = String(name || 'file').split('/').pop().slice(0, 120) || 'file';
+          const sz = Number(size) || 0;
+          if (sz > DELIVERED_MAX_BYTES) return;
+          seen.add(uuid);
+          out.push({ uuid, name: nm, mime: String(mime || '') || mimeFor(nm), size: sz });
+        };
+        for (const b of (Array.isArray(x.content) ? x.content : [])) {
+          if (!b || b.type !== 'tool_result' || !Array.isArray(b.file_deliveries)) continue;
+          for (const d of b.file_deliveries) if (d && d.file_uuid) push(d.file_uuid, d.path, '', 0);
+        }
+        for (const f of (Array.isArray(x.files) ? x.files : [])) {
+          if (!f) continue;
+          push(f.file_uuid || f.uuid, f.file_name || f.name, f.media_type, f.size_bytes);
+        }
+        return out;
       };
       const MAX_ARTIFACTS = 10, MAX_FILE = 2 * 1024 * 1024, MAX_TOTAL = 6 * 1024 * 1024;
       const applyEdit = (f, inp) => {
@@ -496,12 +787,12 @@ function artifactsFn(scanRecent) {
         for (const x of msgs) {
           if (x.sender !== 'assistant') continue;
           ai++;
-          if (!Array.isArray(x.content)) continue;
+          const content = Array.isArray(x.content) ? x.content : [];
           const files = new Map();
           const publishedPaths = [];
           const publishedTitles = new Map();
           let touched = false;
-          for (const p of x.content) {
+          for (const p of content) {
             if (!p || p.type !== 'tool_use' || !p.input) continue;
             const n = String(p.name || '');
             const inp = p.input;
@@ -521,24 +812,35 @@ function artifactsFn(scanRecent) {
               touched = true;
             }
           }
-          if (!touched || !files.size) continue;
-          const preferred = publishedPaths.filter((p) => files.has(p));
-          let chosen = preferred.length ? preferred : Array.from(files.keys()).filter((p) => /^\/mnt\/user-data\/outputs\//.test(p));
-          if (!chosen.length && files.size <= 8) chosen = Array.from(files.keys());
-          const uniq = Array.from(new Set(chosen)).slice(0, MAX_ARTIFACTS);
+          const delivered = collectDelivered(x);
           const list = [];
-          for (const pth of uniq) {
-            const f = files.get(pth);
-            if (!f || typeof f.text !== 'string' || !f.text.trim()) continue;
-            if (f.text.length > MAX_FILE || budget.total + f.text.length > MAX_TOTAL) continue;
-            const name = pth.split('/').pop() || 'artifact.txt';
-            const mime = mimeFor(name);
-            const title = (uniq.length === 1 && publishedTitles.get(pth)) || titleFromName(name);
-            budget.total += f.text.length;
-            list.push({ name, title, mime, text: f.text });
+          if (touched && files.size) {
+            const preferred = publishedPaths.filter((p) => files.has(p));
+            let chosen = preferred.length ? preferred : Array.from(files.keys()).filter((p) => /^\/mnt\/user-data\/outputs\//.test(p));
+            if (!chosen.length && files.size <= 8) chosen = Array.from(files.keys());
+            const uniq = Array.from(new Set(chosen)).slice(0, MAX_ARTIFACTS);
+            for (const pth of uniq) {
+              const f = files.get(pth);
+              if (!f || typeof f.text !== 'string' || !f.text.trim()) continue;
+              if (f.text.length > MAX_FILE || budget.total + f.text.length > MAX_TOTAL) continue;
+              const name = pth.split('/').pop() || 'artifact.txt';
+              const mime = mimeFor(name);
+              const title = (uniq.length === 1 && publishedTitles.get(pth)) || titleFromName(name);
+              budget.total += f.text.length;
+              list.push({ name, title, mime, text: f.text });
+            }
+          }
+          for (const d of delivered) {
+            if (list.length >= MAX_ARTIFACTS) break;
+            if (/^image\//i.test(d.mime)) continue;
+            if (list.some((a) => a.name === d.name)) continue;
+            list.push({
+              name: d.name, title: titleFromName(d.name), mime: d.mime, size: d.size,
+              delivery: { orgId: org.uuid, fileUuid: d.uuid },
+            });
           }
           if (!list.length) continue;
-          const textPart = x.content.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text).join('\n').trim();
+          const textPart = content.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text).join('\n').trim();
           out.push({ chatId, index: ai, head: textPart.slice(0, 160), artifacts: list });
         }
         return out;
@@ -593,6 +895,52 @@ async function fetchArtifacts(port, target, opts = {}) {
   const r = await cdp.evalInPage(port, target, js(artifactsFn, !!opts.scanRecent));
   if (!r || !Array.isArray(r.groups)) return { chatId: '', groups: [] };
   return r;
+}
+
+/** Fetch one delivered file's raw bytes through the signed-in page. */
+function deliveryFileFn(orgId, fileUuid, maxBytes) {
+  return (async () => {
+    try {
+      if (!/^[0-9a-f-]{36}$/i.test(String(orgId || '')) || !/^[0-9a-f-]{36}$/i.test(String(fileUuid || ''))) {
+        return { ok: false, error: 'bad file id' };
+      }
+      const r = await fetch('/api/organizations/' + orgId + '/files/' + fileUuid + '/contents', { credentials: 'include' });
+      if (!r.ok) return { ok: false, error: 'HTTP ' + r.status };
+      const len = Number(r.headers.get('content-length') || 0);
+      if (len && len > maxBytes) return { ok: false, error: 'file too large' };
+      const buf = await r.arrayBuffer();
+      if (!buf || !buf.byteLength || buf.byteLength > maxBytes) return { ok: false, error: 'file too large' };
+      const b = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      return { ok: true, size: buf.byteLength, b64: btoa(bin) };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  })();
+}
+
+async function fetchDelivery(port, target, orgId, fileUuid, maxBytes = 80 * 1024 * 1024) {
+  try {
+    const r = await cdp.evalInPage(port, target, js(deliveryFileFn, orgId, fileUuid, maxBytes));
+    if (!r || !r.ok || typeof r.b64 !== 'string') return { ok: false, error: (r && r.error) || 'download failed' };
+    return { ok: true, buf: Buffer.from(r.b64, 'base64') };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+async function fetchReplyMedia(port, target, limits = {}) {
+  try {
+    const r = await cdp.evalInPage(port, target, js(replyMediaFn, limits));
+    if (!r || typeof r !== 'object') return { images: [], files: [], text: '', createdAt: '' };
+    return {
+      images: Array.isArray(r.images) ? r.images : [],
+      files: Array.isArray(r.files) ? r.files : [],
+      text: typeof r.text === 'string' ? r.text : '',
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+    };
+  } catch {
+    return { images: [], files: [], text: '', createdAt: '' };
+  }
 }
 
 async function getAccountInfo(port, target) {
@@ -691,7 +1039,7 @@ async function uploadFiles(port, target, files, { onProgress, timeoutMs, abort }
     let st = null;
     try { st = await cdp.evalInPage(port, target, js(uploadStateFn, baseNames)); } catch { continue; }
     if (!st) continue;
-    if (st.error) return { ok: false, reason: 'Claude rejected the attachment: ' + st.error };
+    if (st.error) return { ok: false, fileLimit: !!st.fileLimit, reason: 'Claude rejected the attachment: ' + st.error };
     const added = Math.max(0, st.chips.length - base);
     if (added !== lastAdded) { lastAdded = added; idleSince = 0; }
     const done = Math.max(0, Math.min(total, added - st.uploading));
@@ -712,7 +1060,7 @@ async function uploadFiles(port, target, files, { onProgress, timeoutMs, abort }
     if (st.uploading === 0 && added < total) {
       if (!idleSince) idleSince = Date.now();
       else if (Date.now() - idleSince > 8000) {
-        return { ok: false, reason: `Claude did not accept ${total - added} of the ${total} file(s)` };
+        return { ok: false, fileLimit: base > 0 && added < total, reason: `Claude did not accept ${total - added} of the ${total} file(s)` };
       }
     } else {
       idleSince = 0;
@@ -737,7 +1085,7 @@ async function typeAndSubmit(port, target, text, opts = {}) {
 
   if (files.length) {
     const up = await uploadFiles(port, target, files, { onProgress: opts.onProgress, abort: opts.abort });
-    if (!up.ok) return { ok: false, aborted: !!up.aborted, reason: up.reason };
+    if (!up.ok) return { ok: false, aborted: !!up.aborted, fileLimit: !!up.fileLimit, reason: up.reason };
   }
   if (stop()) return { ok: false, aborted: true, reason: 'stopped' };
 
@@ -818,9 +1166,12 @@ function isLimitText(text) {
  * Returns { ok, text } or { ok:false, limited:true, detection } when a usage limit /
  * expired session shows up instead of an answer.
  */
-async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000, headers = {} } = {}) {
+async function streamReply(port, target, before, { onUpdate, onImages, timeoutMs = 300000, headers = {} } = {}) {
   const start = Date.now();
   let lastText = '';
+  let lastImages = [];
+  let lastImagesKey = '';
+  let lastImgPoll = 0;
   let lastChange = Date.now();
   let sawReply = false;
   let lastEmit = 0;
@@ -838,9 +1189,23 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
     } catch { /* ignore */ }
     return lastText;
   };
+  // Pictures Claude dropped into the reply so far (progress screenshots etc.).
+  const pollImages = async () => {
+    if (!onImages) return;
+    try {
+      const imgs = await cdp.evalInPage(port, target, js(replyImagesFn));
+      if (!Array.isArray(imgs)) return;
+      const clean = imgs.filter((i) => i && i.key && i.data);
+      const key = clean.map((i) => i.key).join(',');
+      if (key === lastImagesKey) return;
+      lastImagesKey = key;
+      lastImages = clean;
+      onImages(clean);
+    } catch { /* page busy or navigating */ }
+  };
 
   while (Date.now() - start < timeoutMs) {
-    if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
+    if (headers.aborted) return { ok: false, aborted: true, text: await grab(), images: lastImages };
     await cdp.sleep(300);
 
     let st;
@@ -853,19 +1218,25 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
       // silently until the 5-minute timeout.
       connFails += 1;
       if (connFails >= 5 && Date.now() - lastChange > 8500) {
-        return { ok: false, reason: 'disconnected', text: lastText, sawReply, error: msg };
+        return { ok: false, reason: 'disconnected', text: lastText, images: lastImages, sawReply, error: msg };
       }
       continue;
     }
     if (!st) {
       if (!missingSince) missingSince = Date.now();
-      if (Date.now() - missingSince > 9000) return { ok: false, reason: 'disconnected', text: lastText, sawReply };
+      if (Date.now() - missingSince > 9000) return { ok: false, reason: 'disconnected', text: lastText, images: lastImages, sawReply };
       continue;
     }
     missingSince = 0;
 
     // Only trust a bubble that appeared after the send snapshot.
     if (st.assistantCount > before.assistantCount) {
+      // Tool phases often change the pictures without touching the text, so the
+      // image poll runs on its own cadence rather than only on text changes.
+      if (onImages && Date.now() - lastImgPoll > 900) {
+        lastImgPoll = Date.now();
+        await pollImages();
+      }
       if (st.text !== lastText) {
         lastText = st.text;
         lastChange = Date.now();
@@ -888,16 +1259,17 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
           // didn't just remove the bubble and leave a partial answer behind.
           let det = null;
           try { det = await detect(port, target); } catch { /* ignore */ }
-          if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
+          if (headers.aborted) return { ok: false, aborted: true, text: await grab(), images: lastImages };
           if (det && (det.state === 'limited' || det.state === 'expired' || det.state === 'login')) {
-            return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
+            return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, images: lastImages, sawReply };
           }
         }
-        if (headers.aborted) return { ok: false, aborted: true, text: await grab() };
+        await pollImages();
+        if (headers.aborted) return { ok: false, aborted: true, text: await grab(), images: lastImages };
         // Only a real banner (detect) marks the account limited — never the
         // wording of the assistant's own answer.
         if (onUpdate) onUpdate(lastText, false);
-        return { ok: true, text: lastText };
+        return { ok: true, text: lastText, images: lastImages };
       }
     }
 
@@ -932,11 +1304,11 @@ async function streamReply(port, target, before, { onUpdate, timeoutMs = 300000,
           const block = det.text.split(' | ').find((x) => /limit|reset|usage|out of|upgrade|expired/i.test(x));
           if (block && block.length <= 360) det.detail = block.trim();
         }
-        return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, sawReply };
+        return { ok: false, limited: true, detection: det, reason: det.state, text: lastText, images: lastImages, sawReply };
       }
     }
   }
-  return { ok: false, reason: 'timeout', text: lastText };
+  return { ok: false, reason: 'timeout', text: lastText, images: lastImages };
 }
 
 async function applyPreferences(port,target,model,effort) {
@@ -1040,6 +1412,7 @@ async function stopGenerating(port, target) {
 }
 
 module.exports = {
-  CLAUDE_URL, findClaudeTarget, detect, scrapeTranscript, fetchArtifacts, getAccountInfo,
+  CLAUDE_URL, findClaudeTarget, detect, scrapeTranscript, fetchArtifacts, fetchReplyMedia, fetchDelivery, getAccountInfo,
   waitReady, gotoNewChat, typeAndSubmit, uploadFiles, streamReply, stopGenerating, applyPreferences,
+  replyImagesFn, replyMediaFn,
 };

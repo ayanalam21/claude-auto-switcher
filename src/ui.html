@@ -577,6 +577,27 @@ html.theme-glass .md .code-head{background:rgba(255,255,255,.05);border-bottom-c
 .msg.user .bubble .md:empty{display:none}
 .msg.user .bubble.only-atts{padding:8px}
 
+/* images Claude shows while working (progress screenshots, tool images) */
+.cimgs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:flex-end;max-width:100%}
+.cimgs-tag{display:flex;align-items:center;gap:6px;width:100%;font-size:11px;color:var(--faint);line-height:1.3;padding:0 2px}
+.cimgs-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;animation:dotPulse 1.2s ease-in-out infinite}
+.cimg{
+  position:relative;display:block;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:#1b1b19;cursor:zoom-in;line-height:0;max-width:min(240px,100%);
+  transition:border-color .14s ease,transform .14s ease,box-shadow .14s ease;
+}
+.cimg:hover{border-color:var(--line2);transform:translateY(-1px);box-shadow:0 10px 24px -16px rgba(0,0,0,.5)}
+.cimg:active{transform:translateY(0)}
+.cimg:focus-visible{outline:2px solid var(--accent-border);outline-offset:2px}
+.cimg-img{display:block;max-width:100%;max-height:150px;min-width:54px;min-height:40px;object-fit:cover}
+.cimgs.working .cimg{border-color:var(--accent-border);box-shadow:0 0 0 2px var(--accent-soft)}
+.cimgs.working .cimg::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);
+  background-size:220% 100%;animation:cimgSweep 1.4s linear infinite;
+}
+@keyframes cimgSweep{from{background-position:130% 0}to{background-position:-90% 0}}
+
 /* files Claude produced (artifacts) */
 .artifacts{display:flex;flex-direction:column;gap:8px;margin:0 0 10px;max-width:560px;width:100%}
 .artifact-card{
@@ -939,8 +960,16 @@ html.theme-glass .artifact-head-txt span{color:rgba(255,255,255,.72)}
 .lightbox img{
   max-width:94vw;max-height:90vh;border-radius:10px;box-shadow:0 20px 80px rgba(0,0,0,.55);background:#151514;
   opacity:.001;transform:scale(.96);transition:transform .2s cubic-bezier(.2,.9,.3,1.05),opacity .18s ease;
+  cursor:zoom-in;
 }
 .lightbox.show img{opacity:1;transform:none}
+/* click the image (or backdrop) to toggle between fit-to-screen and full size */
+.lightbox.zoomed{display:block;overflow:auto;padding:24px;cursor:zoom-out}
+.lightbox.zoomed img{
+  max-width:none;max-height:none;width:auto;height:auto;margin:0 auto;border-radius:6px;
+  cursor:zoom-out;animation:none;transform:none;opacity:1;
+}
+.lightbox.zoomed img:not(.ready){opacity:1}
 .lightbox-close{
   position:absolute;top:16px;right:18px;width:36px;height:36px;border-radius:10px;
   border:1px solid rgba(var(--ov),.16);background:var(--paper-solid);color:var(--ink);
@@ -1343,6 +1372,7 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
 .drawer{transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 .lightbox.show{animation:fadeIn .16s ease backwards}
 .lightbox.show img{animation:zoomIn .24s cubic-bezier(.2,.9,.3,1.05) backwards}
+.lightbox.show.zoomed img{animation:none;opacity:1;transform:none}
 .drop-overlay.show{animation:fadeIn .14s ease backwards}
 .drop-overlay.show .drop-box{animation:dropBounce 1.4s ease-in-out infinite}
 .banner:not([hidden]){animation:bannerIn .26s cubic-bezier(.2,.7,.2,1) backwards}
@@ -1614,6 +1644,44 @@ html.theme-glass .toast.error{color:#f5c9c1;border-color:rgba(230,144,132,.55);b
   .settings-modal .set-head{padding:16px 16px 13px;margin-left:0;margin-right:0}
   .settings-modal .modal-actions{padding:12px 32px 14px;margin-left:-16px;margin-right:-16px}
 }
+/* ============================== photo background ============================== */
+/* A user-picked photo stays the star: thin smoked panes, sharp picture, soft
+   text halo so bright patches behind the transcript remain readable. */
+html.theme-image #room::before{filter:blur(var(--room-blur,0px)) saturate(1.08)}
+html.theme-image .sidebar{
+  background:rgba(10,11,10,.58);
+  backdrop-filter:blur(0px) saturate(120%);-webkit-backdrop-filter:blur(0px) saturate(120%);
+  border-right-color:rgba(255,255,255,.09);
+}
+html.theme-image .main{background:rgba(12,13,12,.46)}
+html.theme-image .topbar{
+  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0));
+  border-bottom-color:rgba(255,255,255,.07);
+}
+html.theme-image .composer-box,
+html.theme-image .hero-composer .composer-box{
+  background:rgba(20,21,20,.62);
+  border-color:rgba(255,255,255,.20);
+  box-shadow:0 20px 55px -24px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.2);
+}
+html.theme-image .msg.assistant .bubble,
+html.theme-image .msg.user .bubble{background:rgba(22,23,22,.52);border-color:rgba(255,255,255,.14)}
+html.theme-image .sidebar,
+html.theme-image .main,
+html.theme-image .composer-box,
+html.theme-image .msg.assistant .bubble,
+html.theme-image .msg.user .bubble,
+html.theme-image .sys,
+html.theme-image .who,
+html.theme-image .greeting h2,
+html.theme-image .hero-sub,
+html.theme-image .comp-foot,
+html.theme-image .sugg,
+html.theme-image .att-name,
+html.theme-image .att-dl{
+  text-shadow:0 1px 2px rgba(0,0,0,.7), 0 0 12px rgba(0,0,0,.5);
+}
+
 /* ============================== glass theme ============================== */
 .bg-hint{margin:-4px 0 12px;font-size:11.5px;line-height:1.5;color:var(--faint)}
 .bg-hint strong{color:var(--muted);font-weight:600}
@@ -2045,6 +2113,375 @@ html.theme-glass .top-load{
 .field input:disabled,.field textarea:disabled{opacity:.6}
 @media (max-width:560px){.cf-grid{grid-template-columns:1fr}.conn-body{padding:12px 14px 4px}.conn-tabs{margin-left:14px;margin-right:14px}.conn-modal .conn-head{padding-left:14px;padding-right:14px}.conn-foot{padding-left:14px;padding-right:14px}}
 
+/* plugins page: toolbar, add menu, marketplace + workflow cards */
+.conn-modal.wide{max-width:860px}
+.plug-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
+.plug-search{position:relative;flex:1 1 200px;min-width:170px;display:flex;align-items:center}
+.plug-search > .ic{position:absolute;left:10px;width:13px;height:13px;color:var(--faint);pointer-events:none}
+.plug-search input{
+  width:100%;padding:8px 30px 8px 30px;border-radius:10px;border:1px solid var(--line2);
+  background:var(--sheet);color:var(--ink);font:inherit;font-size:12.5px;outline:none;
+  transition:border-color .12s,box-shadow .12s;
+}
+.plug-search input::placeholder{color:var(--faint)}
+.plug-search input:focus{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
+.plug-search input::-webkit-search-cancel-button{display:none}
+.plug-search-clear{position:absolute;right:6px;width:22px;height:22px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--faint)}
+.plug-search-clear:hover{background:var(--field-hover);color:var(--ink)}
+.plug-search-clear .ic{width:12px;height:12px;display:block}
+.plug-search-clear[hidden]{display:none}
+.plug-filters{display:flex;align-items:center;gap:3px;padding:3px;border-radius:10px;background:var(--field);border:1px solid var(--line)}
+.plug-filter{
+  border:0;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;
+  padding:5px 9px;border-radius:7px;transition:background .12s,color .12s;white-space:nowrap;
+}
+.plug-filter:hover{color:var(--ink)}
+.plug-filter.on{
+  background:var(--paper-solid);color:var(--ink);
+  box-shadow:0 3px 8px -6px rgba(0,0,0,.35), inset 0 0 0 1px var(--line);
+}
+.plug-add-wrap{position:relative}
+.plug-add-btn{gap:5px;padding:7px 11px;font-size:12px}
+.plug-add-btn .caret{font-size:9px;opacity:.85;margin-left:1px}
+.plug-add-menu{
+  position:absolute;right:0;top:calc(100% + 6px);z-index:120;width:266px;padding:5px;
+  border-radius:13px;border:1px solid var(--line2);background:var(--paper-solid);
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.35);
+  animation:csDrop .15s cubic-bezier(.2,.9,.3,1.05) backwards;
+}
+.plug-add-menu[hidden]{display:none}
+.plug-add-menu button{
+  display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:8px 9px;
+  border:0;border-radius:9px;background:transparent;text-align:left;color:var(--ink);
+}
+.plug-add-menu button:hover,.plug-add-menu button:focus-visible{background:var(--field-hover);outline:none}
+.plug-add-menu button b{font-size:12.5px;font-weight:650}
+.plug-add-menu button span{font-size:11px;color:var(--faint);line-height:1.35}
+.plug-add-menu button code{font-family:var(--mono);font-size:10px;padding:0 3px;border-radius:4px;background:var(--field);border:1px solid var(--line)}
+.plug-menu-sep{height:1px;background:var(--line);margin:4px 6px}
+.plug-body{display:flex;flex-direction:column;gap:16px;padding-bottom:4px}
+.plug-sec[hidden]{display:none}
+.plug-sec-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.plug-sec-head h4{margin:0;font-size:12px;font-weight:650;color:var(--ink);letter-spacing:.01em}
+.plug-sec-count{
+  font-size:10.5px;font-weight:600;color:var(--faint);padding:1px 6px;border-radius:6px;
+  background:var(--field);border:1px solid var(--line);
+}
+.plug-sec-count:empty{display:none}
+.plug-link{
+  margin-left:auto;border:0;background:transparent;color:var(--accent);font:inherit;
+  font-size:11.5px;font-weight:600;padding:3px 6px;border-radius:6px;
+}
+.plug-link:hover{background:var(--accent-soft)}
+.plug-link[hidden]{display:none}
+.plug-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:8px;align-items:stretch}
+.plug-grid:empty{display:none}
+.plug-grid .conn-card{padding:11px 11px 10px}
+.plug-grid .conn-card .conn-main{display:flex;flex-direction:column}
+.plug-grid .conn-card .conn-name{flex:1;font-size:13px}
+.plug-grid .conn-card .conn-chips{margin-top:5px}
+.plug-grid .conn-card .conn-actions{margin-top:auto;padding-top:9px}
+.plug-grid .conn-card .conn-actions .cbtn{padding:5px 8px;font-size:11px}
+.plug-empty{grid-column:1/-1}
+.plug-hint,.plug-none{
+  font-size:11.5px;color:var(--faint);line-height:1.5;padding:11px 12px;
+  border:1px dashed var(--line2);border-radius:12px;
+}
+.plug-hint[hidden],.plug-none[hidden]{display:none}
+.plug-hint code{font-family:var(--mono);font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--field);border:1px solid var(--line)}
+.mkt-card{
+  grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:12px;
+  border-radius:14px;border:1px solid var(--line);background:rgba(var(--ov),.022);
+}
+.mkt-head{display:flex;align-items:flex-start;gap:9px}
+.mkt-meta{flex:1;min-width:0}
+.mkt-name{font-size:13px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mkt-sub{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:2px;overflow-wrap:anywhere}
+.mkt-desc{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:3px}
+.mkt-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.mkt-plugins{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:6px;
+  border-top:1px solid var(--line);padding-top:8px;
+}
+.mkt-plugin{
+  display:flex;align-items:flex-start;gap:8px;padding:8px 9px;border-radius:10px;
+  border:1px solid var(--line);background:var(--field);
+}
+.mkt-plugin .mp-main{flex:1;min-width:0}
+.mkt-plugin .mp-name{font-size:12px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mkt-plugin .mp-desc{font-size:11px;color:var(--muted);line-height:1.4;margin-top:2px}
+.mkt-plugin .mp-cmds{font-family:var(--mono);font-size:10px;color:var(--accent);margin-top:3px;overflow-wrap:anywhere}
+.mp-chip{
+  font-size:9.5px;font-weight:650;padding:1px 6px;border-radius:999px;white-space:nowrap;
+  border:1px solid var(--line);color:var(--faint);background:var(--paper-solid);
+}
+.mp-chip.on{color:var(--green-text);border-color:rgba(70,150,100,.3);background:rgba(70,150,100,.09)}
+.mkt-plugin .cbtn{flex:none;margin-top:1px}
+.wf-card{
+  display:flex;flex-direction:column;gap:5px;padding:11px 12px;border-radius:14px;
+  border:1px solid var(--line);background:rgba(var(--ov),.022);
+  transition:border-color .14s,background .14s;
+}
+.wf-card:hover{border-color:var(--line2);background:rgba(var(--ov),.04)}
+.wf-name{font-size:12.5px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wf-desc{font-size:11.5px;color:var(--muted);line-height:1.45;flex:1}
+.wf-cmds{display:flex;flex-wrap:wrap;gap:4px}
+.wf-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
+.wf-done{font-size:10.5px;font-weight:600;color:var(--green-text)}
+.plug-cats{display:flex;flex-wrap:wrap;gap:6px}
+.plug-cat{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--field);color:var(--muted);
+  font:inherit;font-size:11px;font-weight:600;transition:background .12s,color .12s,border-color .12s;
+}
+.plug-cat:hover{background:var(--field-hover);color:var(--ink)}
+.plug-cat.on{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)}
+.plug-cat i{font-style:normal;font-size:10px;color:var(--faint)}
+.plug-cat.on i{color:var(--accent)}
+.mkt-note{font-size:11.5px;color:var(--muted);line-height:1.45;margin:0 0 10px}
+.mkt-note code{font-family:var(--mono);font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--field);border:1px solid var(--line)}
+.mkt-form-foot{margin:-3px 0 0}
+.mkt-form-foot a{color:var(--accent);font-weight:600;text-decoration:none}
+.mkt-form-foot a:hover{text-decoration:underline}
+@media (max-width:620px){.plug-toolbar{gap:6px}.plug-filters{order:3;width:100%;justify-content:space-between}.plug-grid,.mkt-plugins{grid-template-columns:1fr}}
+
+/* plugins page, quiet pass: flat rows, plain tabs, no boxed cards */
+.conn-modal{background:var(--paper-solid)}
+.conn-modal .conn-head{padding:20px 24px 4px}
+.conn-modal .conn-head .set-badge{display:none}
+.conn-modal .conn-head h3{font-family:var(--ui);font-size:21px;font-weight:650;letter-spacing:-.02em;margin:0 0 3px}
+.conn-modal .conn-head .sub{font-size:12.5px;max-width:560px;margin:0}
+.conn-modal .set-close{width:30px;height:30px;border-radius:9px}
+.conn-tabs{
+  gap:20px;margin:10px 24px 0;padding:0;border-radius:0;border:0;
+  border-bottom:1px solid var(--line);background:transparent;
+}
+.conn-tab{
+  flex:none;position:relative;padding:9px 1px 10px;border-radius:0;
+  font-size:12.5px;font-weight:600;color:var(--faint);
+}
+.conn-tab:hover{color:var(--ink)}
+.conn-tab.on{background:transparent;box-shadow:none;color:var(--ink)}
+.conn-tab.on::after{
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;
+  border-radius:2px 2px 0 0;background:var(--accent);
+}
+.conn-tab .cnt,.conn-tab.on .cnt{
+  background:transparent;padding:0;font-size:11px;font-weight:500;color:var(--faint);
+}
+.conn-tab.on .cnt{color:var(--accent)}
+.conn-body{padding:14px 24px 4px}
+.conn-foot{padding:10px 24px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);background:transparent}
+.conn-modal.wide{max-width:880px}
+
+.plug-toolbar{gap:10px;margin:0 0 16px}
+.plug-search{flex:1 1 240px}
+.plug-search input{
+  border-color:transparent;background:var(--field);border-radius:9px;
+  padding:8px 30px 8px 30px;font-size:12.5px;
+}
+.plug-search input:hover{border-color:var(--line2)}
+.plug-search input:focus{background:var(--sheet);border-color:var(--accent-border)}
+.plug-filters{gap:2px;padding:0;border:0;border-radius:0;background:transparent}
+.plug-filter{
+  padding:6px 10px;border-radius:8px;font-size:12px;font-weight:550;color:var(--muted);
+}
+.plug-filter:hover{background:var(--field);color:var(--ink)}
+.plug-filter.on{background:var(--field);color:var(--ink);box-shadow:none}
+.plug-add-btn{padding:7px 12px;border-radius:9px;font-size:12px;box-shadow:none}
+.plug-add-menu{width:270px;padding:5px;border-radius:12px}
+.plug-add-menu button{padding:8px 10px}
+
+.plug-body{gap:22px}
+.plug-sec-head{gap:7px;margin-bottom:6px;padding:0 8px}
+.plug-sec-head h4{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+.plug-sec-count{
+  background:transparent;border:0;padding:0;font-size:11px;font-weight:500;color:var(--faint);
+}
+.plug-link{font-size:11.5px;font-weight:550;color:var(--muted);padding:3px 7px;border-radius:7px}
+.plug-link:hover{background:var(--field-hover);color:var(--ink)}
+
+.plug-grid{grid-template-columns:repeat(auto-fill,minmax(296px,1fr));gap:1px 10px}
+.plug-grid:empty{display:none}
+.plug-grid .conn-card{
+  padding:10px 8px;border:0;border-radius:11px;background:transparent;gap:11px;
+  transition:background .12s;
+}
+.plug-grid .conn-card:hover{background:rgba(var(--ov),.045);border:0}
+.plug-grid .conn-card.off{opacity:.55}
+.plug-grid .conn-ico,.row-ico{
+  width:34px;height:34px;flex:none;border-radius:9px;display:grid;place-items:center;
+  background:var(--field);border:1px solid transparent;color:var(--muted);
+  box-shadow:none;font-size:13px;
+}
+.plug-grid .conn-ico .ic,.row-ico .ic{width:17px;height:17px;display:block}
+.plug-grid .conn-card .conn-top{min-height:20px;gap:6px}
+.plug-grid .conn-card .conn-name{font-size:13px;font-weight:600}
+.plug-grid .conn-card .conn-chips{margin-top:1px;gap:6px;align-items:center}
+.plug-grid .conn-card .conn-chip{
+  background:transparent;border:0;padding:0;border-radius:0;font-size:11px;color:var(--faint);
+  font-family:var(--ui);
+}
+.plug-grid .conn-card .conn-chip.cmd{
+  font-family:var(--mono);font-size:10.5px;color:var(--accent);font-weight:600;
+  background:transparent;border:0;padding:0;
+}
+.plug-grid .conn-card .conn-chips .conn-chip + .conn-chip::before{
+  content:"·";margin-right:6px;color:var(--faint);font-weight:400;
+}
+.plug-grid .conn-card .conn-meta{
+  font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:2px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.plug-grid .conn-card .conn-actions{margin-top:5px;padding-top:0;gap:2px;margin-left:-4px}
+.plug-grid .conn-card .conn-actions .cbtn{
+  padding:4px 7px;border:0;background:transparent;font-size:11px;font-weight:550;color:var(--faint);
+  border-radius:7px;
+}
+.plug-grid .conn-card .conn-actions .cbtn:hover:not(:disabled){background:var(--field-hover);color:var(--ink);transform:none}
+.plug-grid .conn-card .conn-actions .cbtn.primary{color:var(--accent);background:transparent}
+.plug-grid .conn-card .conn-actions .cbtn.primary:hover:not(:disabled){background:var(--accent-soft);color:var(--accent);filter:none}
+.plug-grid .conn-card .conn-actions .cbtn .ic{width:11px;height:11px}
+.conn-top .tgl{width:32px;height:18px}
+.conn-top .tgl-track{background:var(--field);border-color:var(--line)}
+.conn-top .tgl-track::after{width:12px;height:12px}
+.conn-top .tgl input:checked + .tgl-track::after{transform:translateX(14px)}
+
+/* flat row cards: popular plugins, workflows, marketplace entries */
+.wf-card{
+  flex-direction:row;align-items:flex-start;gap:11px;padding:10px 8px;border:0;border-radius:11px;
+  background:transparent;transition:background .12s;
+}
+.wf-card:hover{background:rgba(var(--ov),.045);border:0}
+.wf-card > .row-main,.wf-card > .wf-main{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.wf-name{font-size:13px;font-weight:600;gap:6px}
+.wf-name .mp-chip{
+  background:transparent;border:0;padding:0;font-size:11px;font-weight:500;color:var(--faint);
+}
+.wf-desc{font-size:11.5px;line-height:1.45;color:var(--muted);margin:0}
+.wf-cmds{gap:6px;margin-top:1px}
+.wf-card .conn-chip{background:transparent;border:0;padding:0;border-radius:0}
+.wf-card .conn-chip.cmd{font-family:var(--mono);font-size:10.5px;color:var(--accent);background:transparent;border:0;padding:0;font-weight:600}
+.wf-foot{gap:6px;margin-top:2px;min-height:22px}
+.wf-done{font-size:11px;font-weight:550;color:var(--green-text)}
+.wf-card .cbtn{
+  padding:4px 8px;border-radius:7px;font-size:11px;border:0;background:transparent;color:var(--muted);
+}
+.wf-card .cbtn:hover:not(:disabled){background:var(--field-hover);color:var(--ink);transform:none}
+.wf-card .cbtn.primary{background:transparent;color:var(--accent);border:0}
+.wf-card .cbtn.primary:hover:not(:disabled){background:var(--accent-soft);color:var(--accent);filter:none}
+
+/* marketplaces: one quiet panel, flat entry rows */
+#mktList{display:flex;flex-direction:column;gap:10px}
+.mkt-card{
+  gap:10px;padding:12px 12px 10px;border-radius:13px;border:1px solid var(--line);
+  background:rgba(var(--ov),.018);
+}
+.mkt-head{gap:11px;align-items:flex-start}
+.mkt-head .conn-ico{margin-top:1px}
+.mkt-head .conn-ico{width:34px;height:34px;border-radius:9px;background:var(--field);border-color:transparent;box-shadow:none;color:var(--muted)}
+.mkt-name{font-size:13px;font-weight:600;gap:6px}
+.mkt-name .mp-chip{background:transparent;border:0;padding:0;font-size:11px;font-weight:500;color:var(--faint)}
+.mkt-sub{font-size:10.5px;color:var(--faint);margin-top:1px}
+.mkt-desc{font-size:11.5px;margin-top:2px}
+.mkt-actions{margin-top:4px;gap:2px;margin-left:-6px}
+.mkt-actions .cbtn{border:0;background:transparent;padding:4px 7px;font-size:11px;font-weight:550;color:var(--faint);border-radius:7px;text-decoration:none}
+.mkt-actions .cbtn:hover{background:var(--field-hover);color:var(--ink);transform:none}
+.mkt-actions .cbtn.danger{color:var(--faint)}
+.mkt-actions .cbtn.danger:hover{background:rgba(190,60,50,.09);color:var(--red-text)}
+.mkt-plugins{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:2px 10px;border-top:1px solid var(--line);padding-top:9px;margin:0 -4px}
+.mkt-plugin{
+  border:0;background:transparent;padding:8px 8px;border-radius:10px;gap:7px;align-items:center;
+  transition:background .12s;
+}
+.mkt-plugin:hover{background:rgba(var(--ov),.04)}
+.mkt-plugin .mp-name{font-size:12.5px;font-weight:600;gap:5px}
+.mkt-plugin .mp-desc{font-size:11.5px;color:var(--muted);line-height:1.42}
+.mkt-plugin .mp-cmds{font-size:10.5px;margin-top:2px}
+.mp-chip{font-size:10.5px;font-weight:500;padding:0;border:0;background:transparent;color:var(--faint)}
+.mp-chip.on{color:var(--green-text);background:transparent;border:0}
+.mkt-plugin .cbtn{
+  flex:none;padding:5px 11px;border-radius:8px;font-size:11.5px;font-weight:600;
+  border:0;background:var(--field);color:var(--muted);
+}
+.mkt-plugin .cbtn:hover:not(:disabled){background:var(--field-hover);color:var(--ink);transform:none}
+.mkt-plugin .cbtn.primary{background:var(--accent);color:var(--on-accent)}
+.mkt-plugin .cbtn.primary:hover:not(:disabled){background:var(--accent);color:var(--on-accent);filter:brightness(1.06)}
+
+.plug-cats{gap:6px;padding:0 8px}
+.plug-cat{
+  padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;
+  font-size:11.5px;font-weight:500;color:var(--muted);gap:6px;
+}
+.plug-cat:hover{background:var(--field);color:var(--ink);border-color:var(--line2)}
+.plug-cat.on{background:var(--field);border-color:var(--line2);color:var(--ink)}
+.plug-cat i{font-size:10.5px;color:var(--faint)}
+.plug-cat.on i{color:var(--muted)}
+
+.conn-empty{
+  border:0;border-radius:0;background:transparent;padding:18px 8px 6px;text-align:left;
+  color:var(--faint);font-size:12px;line-height:1.55;
+}
+.conn-empty b{font-size:12.5px;margin-bottom:2px;color:var(--muted)}
+.plug-hint,.plug-none{
+  border:0;border-radius:0;background:transparent;padding:4px 8px;color:var(--faint);font-size:11.5px;
+}
+/* live directory search results */
+#plugSecDirectory .plug-sec-head{padding:8px 8px 6px}
+.plug-sec-status{font-size:11px;color:var(--faint);margin-left:4px}
+.dir-card{align-items:flex-start}
+.dir-ico{
+  font-family:var(--ui);font-size:12px;font-weight:650;letter-spacing:-.01em;color:var(--muted);
+  background:rgba(var(--ov),.06);
+}
+.dir-card .wf-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.dir-card .wf-name{gap:7px}
+.dir-badge{
+  font-size:10px;font-weight:500;color:var(--faint);letter-spacing:.01em;
+}
+.dir-badge.verified{color:var(--accent)}
+.dir-sub{font-size:10.5px;color:var(--faint);line-height:1.4}
+.dir-card .wf-desc{font-size:11.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dir-card .wf-foot{margin-top:3px}
+#dirPlugList{padding-top:2px}
+#dirHint{padding:8px 8px 4px;line-height:1.55}
+.mkt-card .plug-hint{padding:4px 2px}
+@media (max-width:620px){
+  .conn-modal .conn-head{padding:16px 16px 4px}
+  .conn-tabs{margin:8px 16px 0}
+  .conn-body{padding:12px 16px 4px}
+  .conn-foot{padding:10px 16px 12px}
+  .plug-grid,.mkt-plugins{grid-template-columns:1fr}
+}
+
+/* pictures on plugin / workflow / connector / marketplace tiles */
+.media-tile{
+  position:relative;width:38px;height:38px;flex:none;border-radius:11px;display:grid;place-items:center;
+  overflow:hidden;background:var(--field);color:var(--muted);isolation:isolate;
+}
+.media-tile .tile-fb{display:grid;place-items:center;width:100%;height:100%}
+.media-tile .tile-fb .ic{width:18px;height:18px;display:block}
+.media-tile .tile-fb svg{width:19px;height:19px;display:block}
+.media-tile .tile-init{font-family:var(--ui);font-size:12.5px;font-weight:700;letter-spacing:-.01em}
+.media-tile.art{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.12)}
+.media-tile .tile-img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:5px;
+  background:#fff;box-sizing:border-box;z-index:2;
+}
+.media-tile.mini{width:27px;height:27px;border-radius:8px}
+.media-tile.mini .tile-fb svg{width:14px;height:14px}
+.media-tile.mini .tile-fb .ic{width:14px;height:14px}
+.media-tile.mini .tile-init{font-size:10px}
+.media-tile.mini .tile-img{padding:3px}
+.plug-grid .conn-ico.media-tile,.row-ico.media-tile{border:0;box-shadow:none}
+.mkt-head .conn-ico.media-tile{margin-top:1px}
+.mkt-plugin .media-tile{margin-top:1px}
+.mkt-plugin .mp-main{flex:1;min-width:0}
+.conn-card .media-tile{box-shadow:0 1px 2px rgba(0,0,0,.08)}
+@media (prefers-color-scheme:dark){
+  .media-tile .tile-img{background:#f4f3ef}
+}
+
 /* slash-command picker above the composer */
 .slash-menu{
   position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:90;
@@ -2381,7 +2818,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
   <button class="lightbox-close" id="lightboxClose" type="button" title="Close (Esc)" aria-label="Close preview">
     <span class="ic ic-close" aria-hidden="true"></span>
   </button>
-  <img id="lightboxImg" alt="">
+  <img id="lightboxImg" alt="" tabindex="0" title="Click to enlarge">
 </div>
 
 <!-- activity drawer -->
@@ -2406,7 +2843,7 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
       </span>
       <div class="set-head-txt">
         <h3 id="connTitle">Connectors &amp; plugins</h3>
-        <p class="sub">Add remote MCP connectors so Claude can use outside tools, or save slash commands that expand into prompts.</p>
+        <p class="sub">Connect outside tools for Claude, and add plugins, workflows and marketplaces.</p>
       </div>
       <button class="set-close" id="connClose" type="button" aria-label="Close connectors" title="Close">
         <span class="ic ic-close" aria-hidden="true"></span>
@@ -2476,10 +2913,41 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
         </div>
       </div>
       <div class="conn-pane" id="connPanePlugins" role="tabpanel" aria-labelledby="connTabPlugins" hidden>
-        <div class="conn-add-row">
-          <button class="cbtn primary" id="plugAddBtn" type="button"><span class="ic ic-add-plugin" aria-hidden="true"></span>Add plugin</button>
-          <span class="hint">Type <code>/</code> in the message box to run one.</span>
+        <div class="plug-toolbar">
+          <div class="plug-search">
+            <span class="ic ic-search-chats" aria-hidden="true"></span>
+            <input type="search" id="plugSearch" placeholder="Search plugins and connectors — try Google Drive or caveman" autocomplete="off" spellcheck="false" aria-label="Search plugins and connectors">
+            <button class="plug-search-clear" id="plugSearchClear" type="button" aria-label="Clear search" hidden><span class="ic ic-clear-search" aria-hidden="true"></span></button>
+          </div>
+          <div class="plug-filters" id="plugFilters" role="group" aria-label="Filter plugins">
+            <button class="plug-filter on" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="plug-filter" type="button" data-filter="plugins" aria-pressed="false">Plugins</button>
+            <button class="plug-filter" type="button" data-filter="marketplaces" aria-pressed="false">Marketplaces</button>
+            <button class="plug-filter" type="button" data-filter="workflows" aria-pressed="false">Workflows</button>
+          </div>
+          <div class="plug-add-wrap">
+            <button class="cbtn primary plug-add-btn" id="plugAddMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="plugAddMenu"><span class="ic ic-add-plugin" aria-hidden="true"></span>Add<span class="caret" aria-hidden="true">▾</span></button>
+            <div class="plug-add-menu" id="plugAddMenu" role="menu" aria-label="Add to plugins" hidden>
+              <button type="button" role="menuitem" data-add="upload"><b>Upload plugin</b><span>Import a <code>.md</code> command file</span></button>
+              <button type="button" role="menuitem" data-add="connector"><b>Add custom connector</b><span>Remote MCP server in chat</span></button>
+              <button type="button" role="menuitem" data-add="claude"><b>Create with Claude</b><span>Draft one in chat</span></button>
+              <button type="button" role="menuitem" data-add="marketplace"><b>Add marketplace</b><span>From a GitHub repository</span></button>
+              <div class="plug-menu-sep" role="separator"></div>
+              <button type="button" role="menuitem" id="plugAddBtn" data-add="new"><b>New slash plugin</b><span>Command, description, prompt</span></button>
+            </div>
+          </div>
+          <input type="file" id="plugUploadInput" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
         </div>
+        <section class="plug-sec" id="plugSecDirectory" hidden>
+          <div class="plug-sec-head">
+            <h4>Directory</h4>
+            <span class="plug-sec-count" id="dirCount"></span>
+            <span class="plug-sec-status" id="dirStatus" hidden></span>
+          </div>
+          <div class="plug-grid" id="dirConnList"></div>
+          <div class="plug-grid" id="dirPlugList"></div>
+          <div class="plug-hint" id="dirHint" hidden></div>
+        </section>
         <div class="conn-form" id="plugForm" hidden>
           <p class="cf-title" id="plugFormTitle">Add plugin</p>
           <div class="cf-grid">
@@ -2492,9 +2960,23 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
               <input type="text" id="plugName" maxlength="40" placeholder="Code review" autocomplete="off" spellcheck="false">
             </div>
           </div>
-          <div class="field cf-row">
-            <label for="plugDesc">Description</label>
-            <input type="text" id="plugDesc" maxlength="160" placeholder="What it does — shown in the slash menu" autocomplete="off" spellcheck="false">
+          <div class="cf-grid cf-row">
+            <div class="field">
+              <label for="plugDesc">Description</label>
+              <input type="text" id="plugDesc" maxlength="160" placeholder="What it does — shown in the slash menu" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="plugCategory">Category (optional)</label>
+              <input type="text" id="plugCategory" maxlength="32" list="plugCategoryList" placeholder="Workflows" autocomplete="off" spellcheck="false">
+              <datalist id="plugCategoryList">
+                <option value="Workflows"></option>
+                <option value="Developer tools"></option>
+                <option value="Writing"></option>
+                <option value="Productivity"></option>
+                <option value="Data"></option>
+                <option value="Design"></option>
+              </datalist>
+            </div>
           </div>
           <div class="field cf-row">
             <label for="plugPrompt">Prompt</label>
@@ -2509,14 +2991,70 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
             <button class="cbtn danger" id="plugDeleteBtn" type="button" hidden><span class="ic ic-delete-plugin" aria-hidden="true"></span>Delete plugin</button>
           </div>
         </div>
-        <div class="conn-list" id="plugList"></div>
-        <div class="conn-empty" id="plugEmpty">
-          <b>No plugins yet</b>
-          A plugin is a saved prompt with a /command. Type the command plus optional text and Claude receives the expanded prompt.
+        <div class="conn-form" id="mktForm" hidden>
+          <p class="cf-title">Add marketplace</p>
+          <p class="mkt-note">A marketplace is a GitHub repository with a <code>.claude-plugin/marketplace.json</code> file. Its plugin bundles appear here and install as slash commands.</p>
+          <div class="field">
+            <label for="mktRepo">Repository URL</label>
+            <input type="text" id="mktRepo" maxlength="400" placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false" aria-label="Marketplace repository URL">
+          </div>
+          <div class="mkt-form-foot">
+            <span class="hint">Paste a repository URL or <code>owner/repo</code>. <a href="https://github.com" target="_blank" rel="noopener">Launch GitHub</a> to copy one.</span>
+          </div>
+          <div class="cf-err" id="mktFormErr" role="alert"></div>
+          <div class="cf-actions">
+            <button class="cbtn primary" id="mktSaveBtn" type="button"><span class="ic ic-add-plugin" aria-hidden="true"></span>Add marketplace</button>
+            <button class="cbtn" id="mktCancelBtn" type="button"><span class="ic ic-cancel" aria-hidden="true"></span>Cancel</button>
+          </div>
+        </div>
+        <div class="plug-body" id="plugBody">
+          <section class="plug-sec" id="plugSecPlugins">
+            <div class="plug-sec-head">
+              <h4>Your plugins</h4>
+              <span class="plug-sec-count" id="plugYourCount"></span>
+              <button class="plug-link" id="plugShowAllBtn" type="button" hidden>Show all →</button>
+            </div>
+            <div class="plug-grid" id="plugList"></div>
+            <div class="conn-empty" id="plugEmpty">
+              <b>No plugins yet</b>
+              Use <b>Add</b> to upload a markdown command, create one, install a workflow, or add a GitHub marketplace. Type <code>/</code> in the message box to run a plugin.
+            </div>
+          </section>
+          <section class="plug-sec" id="plugSecPopular">
+            <div class="plug-sec-head">
+              <h4>Popular plugins</h4>
+              <span class="plug-sec-count" id="popCount"></span>
+            </div>
+            <div class="plug-grid" id="popList"></div>
+          </section>
+          <section class="plug-sec" id="plugSecMarketplaces">
+            <div class="plug-sec-head">
+              <h4>Marketplaces</h4>
+              <span class="plug-sec-count" id="mktCount"></span>
+              <button class="plug-link" id="mktAddSecBtn" type="button">+ Add marketplace</button>
+            </div>
+            <div id="mktList"></div>
+            <div class="plug-hint" id="mktEmpty">No marketplaces yet. Add a GitHub repository that ships <code>.claude-plugin/marketplace.json</code> to browse its plugin bundles here.</div>
+          </section>
+          <section class="plug-sec" id="plugSecWorkflows">
+            <div class="plug-sec-head">
+              <h4>Popular workflows</h4>
+              <span class="plug-sec-count" id="wfCount"></span>
+            </div>
+            <div class="plug-grid" id="wfList"></div>
+          </section>
+          <section class="plug-sec" id="plugSecCats">
+            <div class="plug-sec-head">
+              <h4>Categories</h4>
+              <button class="plug-link" id="plugCatClear" type="button" hidden>Clear filter</button>
+            </div>
+            <div class="plug-cats" id="plugCats"></div>
+          </section>
+          <div class="plug-none" id="plugNoResults" hidden>Nothing matches that search.</div>
         </div>
       </div>
     </div>
-    <div class="conn-foot">Connector tools are bridged through the chat: Claude asks for a tool, Claude Switcher runs the call against the server and sends the result back. Tokens stay on this PC.</div>
+    <div class="conn-foot">Slash plugins run in chat with <code>/command</code>. Connectors are bridged through the chat and tokens stay on this PC.</div>
   </div>
 </div>
 
@@ -2704,6 +3242,18 @@ html.win-hidden *,html.win-hidden *::before,html.win-hidden *::after{animation-p
     <div class="srow">
       <div class="srow-txt"><strong>Check for updates automatically</strong><span>Asks GitHub once when the app opens and shows a dot on the gear when a newer version is out.</span></div>
       <label class="tgl" title="Check for updates automatically"><input type="checkbox" id="sUpdateCheckAuto" aria-label="Check for updates automatically"><span class="tgl-track"></span></label>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Downloads</strong><span id="sUsageText">Public download counts from GitHub. Current activity stays private to the repository owner.</span></div>
+      <a class="btn small" id="sUsageOpen" href="https://github.com/ayanalam21/claude-auto-switcher/releases" target="_blank" rel="noopener">Open stats</a>
+    </div>
+    <div class="srow">
+      <div class="srow-txt"><strong>Live activity</strong><span>Sends a small heartbeat once a minute (app version and this PC's name) so the owner's dashboard can show who is using the app right now. No chats, accounts or files are sent.</span></div>
+      <label class="tgl" title="Share live activity"><input type="checkbox" id="sPresenceShare" aria-label="Share live activity"><span class="tgl-track"></span></label>
+    </div>
+    <div class="field">
+      <label for="sPresenceName">Display name on the live dashboard (optional)</label>
+      <input type="text" id="sPresenceName" maxlength="40" placeholder="Defaults to your Windows username" spellcheck="false" autocomplete="off">
     </div>
     <div class="srow">
       <div class="srow-txt"><strong>Data folder</strong><span>Settings, accounts, chat history and uploads live on this PC. Open the folder to back it up.</span></div>
@@ -3574,8 +4124,8 @@ function addFiles(fileList) {
   // would silently drop or mis-order them.
   if (sendingMsg) { toast('Wait for the current message to finish sending.', true); return; }
   for (const f of files) {
-    if (pending.length >= MAX_ATTACH) { toast('You can attach up to ' + MAX_ATTACH + ' files per message.', true); break; }
-    if (f.size > MAX_UPLOAD) { toast('“' + f.name + '” is too large (max ' + Math.round(MAX_UPLOAD / 1048576) + ' MB).', true); continue; }
+    if (pending.length >= MAX_ATTACH) { toast('Claude allows up to ' + MAX_ATTACH + ' files per chat — send this batch first.', true); break; }
+    if (f.size > MAX_UPLOAD) { toast('“' + f.name + '” is over Claude’s ' + Math.round(MAX_UPLOAD / 1048576) + ' MB per-file limit.', true); continue; }
     if (f.size === 0) { toast('“' + f.name + '” is empty — skipped.', true); continue; }
     const item = {
       key: 'p' + (++pendingSeq), file: f, name: f.name || 'file', size: f.size,
@@ -4099,12 +4649,24 @@ window.addEventListener('drop', (ev) => {
 
 let lightboxOpener = null;
 let lightboxFocusTimer = 0;
+function setLightboxZoom(on) {
+  const box = $('#lightbox');
+  const img = $('#lightboxImg');
+  const zoom = !!on && box.classList.contains('show');
+  box.classList.toggle('zoomed', zoom);
+  img.classList.toggle('zoomed', zoom);
+  const tip = zoom ? 'Click to shrink' : 'Click to enlarge';
+  img.title = tip;
+  img.setAttribute('aria-label', tip);
+  try { box.scrollTop = 0; box.scrollLeft = 0; } catch (e) {}
+}
 function openLightbox(url, name) {
   const box = $('#lightbox');
   const img = $('#lightboxImg');
   lightboxOpener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   img.src = url;
   img.alt = name || 'image';
+  setLightboxZoom(false);
   box.classList.add('show');
   clearTimeout(lightboxFocusTimer);
   lightboxFocusTimer = setTimeout(() => {
@@ -4116,6 +4678,7 @@ function closeLightbox() {
   const box = $('#lightbox');
   if (!box.classList.contains('show')) return;
   clearTimeout(lightboxFocusTimer);
+  setLightboxZoom(false);
   box.classList.remove('show');
   $('#lightboxImg').removeAttribute('src');
   const op = lightboxOpener;
@@ -4123,12 +4686,56 @@ function closeLightbox() {
   if (op && op.isConnected) { try { op.focus(); } catch (e) {} }
 }
 $('#lightboxClose').addEventListener('click', closeLightbox);
-$('#lightbox').addEventListener('click', (ev) => { if (ev.target === $('#lightbox')) closeLightbox(); });
+$('#lightboxImg').addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  setLightboxZoom(!$('#lightbox').classList.contains('zoomed'));
+});
+$('#lightbox').addEventListener('click', (ev) => {
+  if (ev.target !== $('#lightbox')) return;
+  // Backdrop click: shrink a zoomed picture first, close when already fitted.
+  if ($('#lightbox').classList.contains('zoomed')) setLightboxZoom(false);
+  else closeLightbox();
+});
 $('#lightbox').addEventListener('keydown', (ev) => {
   if (ev.key === 'Tab') { ev.preventDefault(); const c = $('#lightboxClose'); if (c) c.focus(); }
+  else if (ev.key === 'Enter' || ev.key === ' ') {
+    if (ev.target === $('#lightboxImg')) { ev.preventDefault(); setLightboxZoom(!$('#lightbox').classList.contains('zoomed')); }
+  }
 });
 
 // ---------------- conversation rendering
+
+/** Images Claude attached to its reply while working (progress screenshots, tool images). */
+function buildClaudeImagesEl(imgs, working) {
+  const box = document.createElement('div');
+  box.className = 'cimgs' + (working ? ' working' : '');
+  if (working) {
+    const tag = document.createElement('span');
+    tag.className = 'cimgs-tag';
+    tag.innerHTML = '<span class="cimgs-dot" aria-hidden="true"></span>Claude shared ' + (imgs.length === 1 ? 'an image' : imgs.length + ' images') + ' while working';
+    box.appendChild(tag);
+  }
+  for (const a of imgs) {
+    if (!a || !a.id || !a.url) continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cimg';
+    btn.dataset.cimg = a.id;
+    btn.title = (a.name || 'Claude image') + ' - click to enlarge';
+    btn.setAttribute('aria-label', 'Enlarge ' + (a.name || 'image'));
+    const el = document.createElement('img');
+    el.className = 'cimg-img';
+    el.alt = a.name || 'Claude image';
+    el.loading = 'lazy';
+    el.decoding = 'async';
+    el.addEventListener('error', () => { btn.hidden = true; });
+    btn.appendChild(el);
+    btn.addEventListener('click', () => openLightbox(a.url, a.name || ''));
+    el.src = a.url;
+    box.appendChild(btn);
+  }
+  return box;
+}
 
 function addDownloadBtn(rec, m) {
   if (m.role !== 'assistant' || m.streaming) return;
@@ -4249,11 +4856,16 @@ function updateDownloadExtras(rec, m) {
 const ART_ICON_HTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2.2"/><path d="M8 21h8M12 18v3M10 9.1l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/></svg>';
 const ART_ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.2"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="M4 17l5-4.6 4 3.6 2.4-2.2L20 17.6"/></svg>';
 const ART_ICON_TEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>';
+const ART_ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13h4M10 17h4"/></svg>';
 const artifactState = { current: null, data: null, opener: null, token: 0, width: 480 };
 const ART_DOCK_MIN = 340, ART_DOCK_MAX = 760, ART_DOCK_DEFAULT = 480, ART_DOCK_KEY = 'cas.artifactDock.width';
 
 function artifactIcon(kind) {
-  return kind === 'html' ? ART_ICON_HTML : kind === 'image' ? ART_ICON_IMAGE : ART_ICON_TEXT;
+  return kind === 'html' ? ART_ICON_HTML : kind === 'image' ? ART_ICON_IMAGE : kind === 'binary' ? ART_ICON_FILE : ART_ICON_TEXT;
+}
+function artifactKindOf(a) {
+  const k = a && a.kind;
+  return k === 'html' || k === 'image' || k === 'binary' ? k : 'text';
 }
 function fmtBytes(n) {
   n = Number(n) || 0;
@@ -4268,7 +4880,7 @@ function buildArtifactsEl(arts) {
   box.setAttribute('aria-label', 'Files from Claude');
   for (const a of arts) {
     if (!a || !a.id) continue;
-    const kind = a.kind === 'html' || a.kind === 'image' ? a.kind : 'text';
+    const kind = artifactKindOf(a);
     const card = document.createElement('div');
     card.className = 'artifact-card' + (artifactState.current && artifactState.current.id === a.id ? ' active' : '');
     card.dataset.artifactId = a.id;
@@ -4299,7 +4911,7 @@ function buildArtifactsEl(arts) {
     open.dataset.artifactId = a.id;
     const save = document.createElement('button');
     save.type = 'button';
-    save.className = 'btn small ghost';
+    save.className = 'btn small' + (kind === 'binary' ? '' : ' ghost');
     save.textContent = 'Save';
     save.title = 'Save to your download folder';
     save.setAttribute('aria-label', 'Save ' + (a.name || a.title || 'artifact'));
@@ -4319,10 +4931,18 @@ async function saveArtifact(a, trigger) {
   if (trigger && trigger.classList.contains('saving')) return;
   if (trigger) trigger.classList.add('saving');
   try {
-    let data = artifactState.data && artifactState.current && artifactState.current.id === a.id ? artifactState.data : null;
-    if (!data) data = await api('GET', '/api/artifact?id=' + encodeURIComponent(a.id));
-    if (trigger) trigger.classList.remove('saving');
-    await saveDownload({ text: data.text, name: a.name || data.name || 'artifact.txt' }, trigger);
+    // The stored bytes are copied straight into the downloads folder, so
+    // binary files (zip, images, docs) arrive intact instead of round-tripping text.
+    const j = await api('POST', '/api/download', { artifactId: a.id, name: a.name || 'artifact' }, { timeoutMs: 620000 });
+    if (trigger && trigger.classList) {
+      trigger.classList.remove('saving');
+      trigger.classList.add('done');
+      clearTimeout(trigger._doneT);
+      trigger._doneT = setTimeout(() => trigger.classList.remove('done'), 1400);
+    }
+    toast('Saved ' + (j.name || a.name || 'file') + ' to ' + (j.dir || 'your download folder'));
+    try { uiBlip('save'); } catch (e) {}
+    return j;
   } catch (e) {
     if (trigger) trigger.classList.remove('saving');
     toast((e && e.message) || 'Could not save this artifact.', true);
@@ -4369,7 +4989,7 @@ async function openArtifact(a, opener) {
   artifactState.data = null;
   artifactState.opener = opener || null;
   const token = ++artifactState.token;
-  const kind = a.kind === 'html' || a.kind === 'image' ? a.kind : 'text';
+  const kind = artifactKindOf(a);
   $('#artifactHeadIco').innerHTML = artifactIcon(kind);
   $('#artifactTitle').textContent = a.title || a.name || 'Artifact';
   $('#artifactMeta').textContent = (a.name || '') + (a.size ? ' · ' + fmtBytes(a.size) : '');
@@ -4392,7 +5012,12 @@ async function openArtifact(a, opener) {
     if (token !== artifactState.token) return;
     artifactState.data = j;
     body.innerHTML = '';
-    if (j.previewUrl) {
+    if (j.kind === 'binary') {
+      const box = document.createElement('div');
+      box.className = 'artifact-error';
+      box.textContent = (j.name || a.name || 'File') + (j.size ? ' (' + fmtBytes(j.size) + ')' : '') + ' — binary file. Use Save to put it in your download folder.';
+      body.appendChild(box);
+    } else if (j.previewUrl) {
       const frame = document.createElement('iframe');
       frame.className = 'artifact-frame';
       frame.title = a.title || a.name || 'Artifact preview';
@@ -4685,8 +5310,23 @@ function updateMsgEl(rec, m) {
   }
   const text = m.text || '';
   renderRichMsg(rec.textEl, text, streaming);
+  const cimgs = m.role === 'assistant' && Array.isArray(m.images) ? m.images.filter((a) => a && a.id && a.url) : [];
+  const cimgsKey = cimgs.map((a) => a.id).join(',') + (streaming ? ':s' : '');
+  if (cimgsKey) {
+    if (!rec.cimgsEl || rec.cimgsKey !== cimgsKey) {
+      if (rec.cimgsEl) rec.cimgsEl.remove();
+      rec.cimgsEl = buildClaudeImagesEl(cimgs, streaming);
+      rec.cimgsKey = cimgsKey;
+      const before = rec.artsEl && rec.artsEl.parentNode === rec.wrap ? rec.artsEl : rec.bubble;
+      rec.wrap.insertBefore(rec.cimgsEl, before || null);
+    }
+  } else if (rec.cimgsEl) {
+    rec.cimgsEl.remove();
+    rec.cimgsEl = null;
+    rec.cimgsKey = '';
+  }
   if (rec.bubble) {
-    rec.bubble.classList.toggle('waiting', streaming && !text);
+    rec.bubble.classList.toggle('waiting', streaming && !text && !cimgs.length);
     if (streaming) {
       rec.bubble.classList.toggle('only-atts', false);
     }
@@ -4721,7 +5361,7 @@ function updateMsgEl(rec, m) {
     rec.artsEl = null;
     rec.artsKey = '';
   }
-  if (rec.bubble) rec.bubble.hidden = m.role === 'assistant' && !streaming && !text && arts.length > 0;
+  if (rec.bubble) rec.bubble.hidden = m.role === 'assistant' && !streaming && !text && (arts.length > 0 || cimgs.length > 0);
   addDownloadBtn(rec, m);
   updateDownloadExtras(rec, m);
 }
@@ -5828,8 +6468,8 @@ function applySurfaceVars(hex, isImage, tintHex, isGlass) {
   if (isImage) {
     root.colorScheme = 'dark';
     root.setProperty('--ov', '255,255,255');
-    root.setProperty('--bg', 'rgba(24,24,22,.70)');
-    root.setProperty('--side-bg', 'rgba(18,18,17,.80)');
+    root.setProperty('--bg', 'rgba(12,13,12,.46)');
+    root.setProperty('--side-bg', 'rgba(10,11,10,.58)');
     root.setProperty('--side-solid', 'rgb(24,24,22)');
     root.setProperty('--paper-solid', 'rgb(34,34,32)');
     root.setProperty('--sheet', 'rgb(27,27,25)');
@@ -5994,7 +6634,10 @@ function applyTheme(s) {
   if (!s) return;
   const root = document.documentElement;
   const isGlass = s.themePreset === 'glass';
+  const isImageBg = s.themePreset === 'image' && !!s.themeImage;
   root.classList.toggle('theme-glass', isGlass);
+  root.classList.toggle('theme-image', isImageBg);
+  if (isImageBg) root.classList.remove('theme-glass');
   const preset = Object.prototype.hasOwnProperty.call(ROOM_PRESETS, s.themePreset) && s.themePreset !== 'color' && s.themePreset !== 'image' ? s.themePreset : '';
   const room = $('#room');
   let colorHex = '#f6f5f2';
@@ -6548,13 +7191,98 @@ const CONN = {
   slashOpen: false,
   slashItems: [],
   slashIndex: 0,
+  // Plugins page: search, type filter, category chip, expanded "Your plugins".
+  query: '',
+  filter: 'all',
+  category: '',
+  showAllPlugins: false,
+  addMenuOpen: false,
+  busy: new Set(),
+  // Live directory search (claude.com connectors + Anthropic plugin manifests).
+  dir: { q: '', loading: false, connectors: [], plugins: [], error: '' },
+  dirTimer: null,
+  dirReq: null,
 };
+
+const PLUG_FILTERS = ['all', 'plugins', 'marketplaces', 'workflows'];
+const PLUG_CATEGORIES = ['Workflows', 'Developer tools', 'Writing', 'Productivity', 'Data', 'Design'];
+
+// Picture tiles for every plugin / workflow / connector / marketplace row.
+// Remote images (connector directory icons, favicons, GitHub avatars) load on
+// top; the gradient glyph underneath shows instantly and stays if a picture
+// fails or is offline.
+const ART_PALETTES = [
+  'linear-gradient(135deg,#fb923c,#ea580c)',
+  'linear-gradient(135deg,#60a5fa,#2563eb)',
+  'linear-gradient(135deg,#a78bfa,#6d28d9)',
+  'linear-gradient(135deg,#f472b6,#db2777)',
+  'linear-gradient(135deg,#2dd4bf,#0d9488)',
+  'linear-gradient(135deg,#38bdf8,#0284c7)',
+  'linear-gradient(135deg,#fbbf24,#d97706)',
+  'linear-gradient(135deg,#4ade80,#16a34a)',
+  'linear-gradient(135deg,#fb7185,#e11d48)',
+  'linear-gradient(135deg,#818cf8,#4338ca)',
+];
+const ART_GLYPH = {
+  commit: '<circle cx="12" cy="12" r="3.4"/><path d="M12 2.5v6.1M12 15.4v6.1"/>',
+  explain: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
+  summarize: '<path d="M6 4h12v16H6z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>',
+  spark: '<path d="M11 3l1.7 4.6L17.3 9.3l-4.6 1.7L11 15.6l-1.7-4.6L4.7 9.3l4.6-1.7z"/><path d="M18.3 15l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>',
+  sql: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  diagram: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8.4 6h7.2M7 8.2l3.8 7.6M17 8.2l-3.8 7.6"/>',
+  sprint: '<path d="M13 3L5 13.5h6L9 21l8-10.5h-6z"/>',
+  release: '<path d="M12 21V10"/><path d="M12 10C12 6 15 3.5 19 3.5c0 4-2.5 7-7 7"/><path d="M12 14c0-3-2.5-5-6-5 0 3 2 5 6 5z"/>',
+  review: '<path d="M12 4l7.5 3v5.5c0 4.2-3 7.2-7.5 8.5-4.5-1.3-7.5-4.3-7.5-8.5V7z"/><path d="M8.6 12.2l2.4 2.4 4.4-4.6"/>',
+  inbox: '<path d="M4 13l2.5-8h11L20 13"/><path d="M4 13v6h16v-6h-5l-1.5 2.5h-3L9 13z"/>',
+  plug: '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3.5a6 6 0 0 1-12 0z"/><path d="M12 17.5V21"/>',
+  store: '<path d="M4 9.5l1.6-5.5h12.8L20 9.5"/><path d="M4 9.5h16V20H4z"/><path d="M9.5 20v-5.5h5V20"/>',
+};
+function artOf(glyph, palette) {
+  return { bg: ART_PALETTES[palette], svg: ART_GLYPH[glyph] || ART_GLYPH.spark };
+}
+const ROW_ART = {
+  commit: artOf('commit', 0),
+  explain: artOf('explain', 1),
+  summarize: artOf('summarize', 2),
+  polish: artOf('spark', 3),
+  sql: artOf('sql', 4),
+  diagram: artOf('diagram', 5),
+  'wf-sprint': artOf('sprint', 6),
+  'wf-release': artOf('release', 7),
+  'wf-review': artOf('review', 8),
+  'wf-inbox': artOf('inbox', 9),
+};
+const CONN_ART = artOf('plug', 5);
+const PLUG_ART = artOf('spark', 2);
+const MKT_ART = artOf('store', 9);
+function hashArt(name) {
+  const s = String(name || '');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return artOf('spark', h % ART_PALETTES.length);
+}
+
+function mediaTile(opts) {
+  const o = opts || {};
+  const art = o.art || null;
+  const iconUrl = typeof o.iconUrl === 'string' && /^https?:\/\//i.test(o.iconUrl) ? o.iconUrl : '';
+  const cls = 'media-tile' + (art ? ' art' : '') + (o.mini ? ' mini' : '') + (o.cls ? ' ' + o.cls : '');
+  const style = art ? ' style="background:' + esc(art.bg) + '"' : '';
+  const fb = art && art.svg
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + art.svg + '</svg>'
+    : (o.ic ? ic(o.ic) : '<span class="tile-init">' + esc(dirInitials(o.label || '')) + '</span>');
+  const img = iconUrl ? '<img class="tile-img" src="' + esc(iconUrl) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
+  return '<span class="' + cls + '" aria-hidden="true"' + style + '><span class="tile-fb">' + fb + '</span>' + img + '</span>';
+}
 
 function connStore() {
   const s = state || {};
   return {
     connectors: Array.isArray(s.connectors) ? s.connectors : [],
     plugins: Array.isArray(s.plugins) ? s.plugins : [],
+    marketplaces: Array.isArray(s.marketplaces) ? s.marketplaces : [],
+    popularPlugins: Array.isArray(s.popularPlugins) ? s.popularPlugins : [],
+    workflows: Array.isArray(s.workflows) ? s.workflows : [],
   };
 }
 
@@ -6597,7 +7325,7 @@ function connCardHtml(c) {
   if (c.lastChecked) meta.push('checked ' + esc(connClock(c.lastChecked)));
   const chips = tools.map((t) => '<span class="conn-chip" title="' + esc(t.description || t.name) + '">' + esc(t.name) + '</span>').join('');
   return '<div class="conn-card' + (c.enabled ? '' : ' off') + '" data-id="' + esc(c.id) + '">' +
-    '<span class="conn-ico" aria-hidden="true">' + ic('connectors') + '</span>' +
+    mediaTile({ iconUrl: c.iconUrl, art: CONN_ART, ic: 'connectors', cls: 'conn-ico' }) +
     '<div class="conn-main">' +
       '<div class="conn-top">' +
         '<span class="conn-name">' + esc(c.name) + '</span>' +
@@ -6637,17 +7365,19 @@ function renderConnList() {
 
 function plugCardHtml(p) {
   const desc = p.description ? '<div class="conn-meta">' + esc(p.description) + '</div>' : '';
-  const preview = snippet(String(p.prompt || '').replace(/\s+/g, ' '), 150);
+  const chips = ['<span class="conn-chip cmd">/' + esc(p.command) + '</span>'];
+  if (p.category) chips.push('<span class="conn-chip">' + esc(p.category) + '</span>');
+  if (p.origin && p.origin.marketplaceName) chips.push('<span class="conn-chip" title="Installed from ' + esc(p.origin.marketplaceName) + '">' + esc(p.origin.plugin || p.origin.marketplaceName) + '</span>');
+  const art = ROW_ART[p.command] || hashArt(p.name + '|' + (p.origin && p.origin.marketplaceName || ''));
   return '<div class="conn-card' + (p.enabled !== false ? '' : ' off') + '" data-id="' + esc(p.id) + '">' +
-    '<span class="conn-ico" aria-hidden="true">' + ic('plugins') + '</span>' +
+    mediaTile({ iconUrl: p.iconUrl, art, ic: 'plugins', cls: 'conn-ico' }) +
     '<div class="conn-main">' +
       '<div class="conn-top">' +
         '<span class="conn-name">' + esc(p.name) + '</span>' +
-        '<span class="conn-chip cmd">/' + esc(p.command) + '</span>' +
         '<label class="tgl" title="' + (p.enabled !== false ? 'Disable this plugin' : 'Enable this plugin') + '"><input type="checkbox" data-act="toggle" data-id="' + esc(p.id) + '"' + (p.enabled !== false ? ' checked' : '') + ' aria-label="Enable ' + esc(p.name) + '"><span class="tgl-track"></span></label>' +
       '</div>' +
+      '<div class="conn-chips">' + chips.join('') + '</div>' +
       desc +
-      '<div class="conn-meta" style="opacity:.85">' + esc(preview) + '</div>' +
       '<div class="conn-actions">' +
         '<button class="cbtn primary" type="button" data-act="run" data-id="' + esc(p.id) + '">' + ic('run-plugin') + 'Use in chat</button>' +
         '<button class="cbtn" type="button" data-act="edit" data-id="' + esc(p.id) + '">' + ic('edit-plugin') + 'Edit</button>' +
@@ -6656,13 +7386,381 @@ function plugCardHtml(p) {
   '</div>';
 }
 
+function plugHaystack(parts) { return parts.filter(Boolean).join(' ').toLowerCase(); }
+
+function mktCardHtml(m, q, category) {
+  const entries = (m.plugins || []).filter((p) => {
+    if (category && String(p.category || '').toLowerCase() !== category.toLowerCase()) return false;
+    if (!q) return true;
+    return plugHaystack([p.name, p.description, p.category, p.version, m.name]).includes(q);
+  });
+  if ((q || category) && !entries.length) return '';
+  const entryHtml = entries.map((p) => {
+    const busyKey = m.id + '|' + p.name;
+    const busy = CONN.busy.has(busyKey);
+    const cmds = p.installed && Array.isArray(p.installedCommands) && p.installedCommands.length
+      ? '<div class="mp-cmds">' + p.installedCommands.map((c) => '/' + esc(c)).join(' ') + '</div>'
+      : '';
+    return '<div class="mkt-plugin">' +
+      mediaTile({ iconUrl: p.iconUrl, art: ROW_ART[p.name.toLowerCase()] || hashArt(p.name + '|' + m.name), mini: true, label: p.name }) +
+      '<div class="mp-main">' +
+        '<div class="mp-name">' + esc(p.name) +
+          (p.version ? '<span class="mp-chip">v' + esc(p.version) + '</span>' : '') +
+          (p.installed ? '<span class="mp-chip on">Installed</span>' : '') +
+          (p.category ? '<span class="mp-chip">' + esc(p.category) + '</span>' : '') +
+        '</div>' +
+        (p.description ? '<div class="mp-desc">' + esc(p.description) + '</div>' : '') +
+        cmds +
+      '</div>' +
+      '<button class="cbtn' + (p.installed ? '' : ' primary') + '" type="button" data-mact="install" data-id="' + esc(m.id) + '" data-plugin="' + esc(p.name) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Installing…' : (p.installed ? 'Reinstall' : 'Install')) + '</button>' +
+    '</div>';
+  }).join('');
+  const mktIcon = m.repo && m.repo.owner ? 'https://github.com/' + encodeURIComponent(m.repo.owner) + '.png?size=96' : '';
+  return '<div class="mkt-card" data-id="' + esc(m.id) + '">' +
+    '<div class="mkt-head">' +
+      mediaTile({ iconUrl: mktIcon, art: MKT_ART, ic: 'connectors', cls: 'conn-ico' }) +
+      '<div class="mkt-meta">' +
+        '<div class="mkt-name">' + esc(m.name) +
+          (m.owner ? '<span class="mp-chip">' + esc(m.owner) + '</span>' : '') +
+          '<span class="mp-chip">' + (m.pluginCount || 0) + ' plugin' + ((m.pluginCount || 0) === 1 ? '' : 's') + '</span>' +
+        '</div>' +
+        '<div class="mkt-sub">' + esc(m.source || '') + '</div>' +
+        (m.description ? '<div class="mkt-desc">' + esc(m.description) + '</div>' : '') +
+        '<div class="mkt-actions">' +
+          (m.repo ? '<a class="cbtn" href="' + esc(githubUrlForMarketplace(m)) + '" target="_blank" rel="noopener">View on GitHub</a>' : '') +
+          '<button class="cbtn" type="button" data-mact="refresh" data-id="' + esc(m.id) + '"' + (CONN.busy.has(m.id) ? ' disabled' : '') + '>' + (CONN.busy.has(m.id) ? 'Refreshing…' : 'Refresh') + '</button>' +
+          '<button class="cbtn danger" type="button" data-mact="delete" data-id="' + esc(m.id) + '">Remove</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    (entryHtml
+      ? '<div class="mkt-plugins">' + entryHtml + '</div>'
+      : '<div class="plug-hint">This marketplace lists no plugins yet.</div>') +
+  '</div>';
+}
+
+function githubUrlForMarketplace(m) {
+  if (m.repo && m.repo.owner && m.repo.repo) {
+    const r = m.repo;
+    let u = 'https://github.com/' + encodeURIComponent(r.owner) + '/' + encodeURIComponent(r.repo);
+    if (r.branch || r.subpath) {
+      u += '/tree/' + encodeURIComponent(r.branch || 'main');
+      if (r.subpath) u += '/' + String(r.subpath).split('/').map(encodeURIComponent).join('/');
+    }
+    return u;
+  }
+  return 'https://github.com';
+}
+
+function popCardHtml(p, q, category) {
+  if (category && String(p.category || '').toLowerCase() !== category.toLowerCase()) return '';
+  if (q && !plugHaystack([p.name, p.command, p.description, p.category]).includes(q)) return '';
+  const busy = CONN.busy.has(p.id);
+  const installed = !!p.installed;
+  return '<div class="wf-card pop-card" data-pop="' + esc(p.id) + '">' +
+    mediaTile({ art: ROW_ART[p.command] || CONN_ART, ic: 'plugins', cls: 'row-ico' }) +
+    '<div class="wf-main">' +
+      '<div class="wf-name">' + esc(p.name) + (p.category ? '<span class="mp-chip">' + esc(p.category) + '</span>' : '') + '</div>' +
+      '<div class="wf-desc">' + esc(p.description || '') + '</div>' +
+      '<div class="wf-foot">' +
+        '<span class="conn-chip cmd">/' + esc(p.command) + '</span>' +
+        (installed ? '<span class="wf-done">Added to your plugins</span>' : '<span></span>') +
+        '<button class="cbtn' + (installed ? '' : ' primary') + '" type="button" data-pact="install" data-id="' + esc(p.id) + '"' + (installed || busy ? ' disabled' : '') + '>' + (busy ? 'Installing…' : (installed ? 'Installed' : 'Install')) + '</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function wfCardHtml(w, q, category, installedByCommand) {
+  if (category && String(w.category || '').toLowerCase() !== category.toLowerCase()) return '';
+  if (q && !plugHaystack([w.name, w.description, w.category].concat(w.commands.map((c) => c.name + ' /' + c.command + ' ' + c.description))).includes(q)) return '';
+  const done = w.commands.filter((c) => installedByCommand.has(c.command) || c.installed).length;
+  const allDone = done >= w.commands.length;
+  const busy = CONN.busy.has(w.id);
+  const cmds = w.commands.map((c) => '<span class="conn-chip cmd" title="' + esc(c.description || '') + '">/' + esc(c.command) + '</span>').join('');
+  return '<div class="wf-card" data-wf="' + esc(w.id) + '">' +
+    mediaTile({ art: ROW_ART[w.id] || PLUG_ART, ic: 'connectors', cls: 'row-ico' }) +
+    '<div class="wf-main">' +
+      '<div class="wf-name">' + esc(w.name) + (w.category ? '<span class="mp-chip">' + esc(w.category) + '</span>' : '') + '</div>' +
+      '<div class="wf-desc">' + esc(w.description || '') + '</div>' +
+      '<div class="wf-cmds">' + cmds + '</div>' +
+      '<div class="wf-foot">' +
+        (allDone ? '<span class="wf-done">Added · ' + done + ' command' + (done === 1 ? '' : 's') + '</span>' : '<span></span>') +
+        '<button class="cbtn' + (allDone ? '' : ' primary') + '" type="button" data-wact="install" data-wf="' + esc(w.id) + '"' + (allDone || busy ? ' disabled' : '') + '>' + (busy ? 'Adding…' : (allDone ? 'Installed' : (done ? 'Add missing' : 'Add to plugins'))) + '</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderPlugCats(plugins, marketplaces, popularPlugins, workflows) {
+  const box = $('#plugCats');
+  if (!box) return;
+  const counts = new Map();
+  const bump = (c) => { const k = String(c || '').trim(); if (k) counts.set(k, (counts.get(k) || 0) + 1); };
+  for (const p of plugins) bump(p.category);
+  for (const m of marketplaces) for (const p of m.plugins || []) bump(p.category);
+  for (const p of popularPlugins) bump(p.category);
+  for (const w of workflows) bump(w.category);
+  const order = PLUG_CATEGORIES.slice();
+  for (const k of counts.keys()) {
+    const hit = order.find((x) => x.toLowerCase() === k.toLowerCase());
+    if (!hit) order.push(k);
+  }
+  const cats = order.filter((c) => counts.has(c) || counts.has(c.toLowerCase()) || PLUG_CATEGORIES.includes(c));
+  if (!cats.length) { box.innerHTML = ''; return; }
+  box.innerHTML = cats.map((c) => {
+    const n = counts.get(c) || counts.get(c.toLowerCase()) || 0;
+    const on = CONN.category.toLowerCase() === c.toLowerCase();
+    return '<button class="plug-cat' + (on ? ' on' : '') + '" type="button" data-cat="' + esc(c) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(c) + '<i>' + n + '</i></button>';
+  }).join('');
+  const clear = $('#plugCatClear');
+  if (clear) clear.hidden = !CONN.category;
+}
+
+function dirInitials(name) {
+  const s = String(name || '').trim();
+  if (!s) return '?';
+  const parts = s.split(/[\s_-]+/).filter(Boolean);
+  return ((parts[0] || s)[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+}
+
+function dirCardHtml(item, kind) {
+  const isConn = kind === 'connector';
+  const key = (isConn ? 'dirc:' : 'dirp:') + (isConn ? item.url : (item.repo + '|' + item.name));
+  const busy = CONN.busy.has(key);
+  const installed = !!item.installed;
+  const author = item.author || (isConn ? '' : (item.repo || '').split('/')[0]);
+  const sub = isConn
+    ? [author, item.verified ? 'Verified' : ''].filter(Boolean).join(' · ')
+    : [author, item.verified ? 'Official' : (item.from || 'Community'), item.category || ''].filter(Boolean).join(' · ');
+  const desc = item.description || (isConn ? 'Remote MCP connector' : 'Slash-command plugin');
+  const badge = isConn ? (item.verified ? 'Verified' : 'Connector') : (item.from === 'Official' || item.verified ? 'Official' : 'Community');
+  const art = isConn ? CONN_ART : (ROW_ART[item.name] || hashArt(item.name + '|' + (item.repo || '')));
+  return '<div class="conn-card dir-card" data-dir="' + esc(kind) + '">' +
+    mediaTile({ iconUrl: item.iconUrl, art, label: item.name, cls: 'row-ico dir-ico' }) +
+    '<div class="wf-main">' +
+      '<div class="wf-name">' + esc(item.name) + '<span class="mp-chip dir-badge' + (item.verified ? ' verified' : '') + '">' + esc(badge) + '</span></div>' +
+      (sub ? '<div class="dir-sub">' + esc(sub) + '</div>' : '') +
+      '<div class="wf-desc">' + esc(desc) + '</div>' +
+      '<div class="wf-foot">' +
+        (installed ? '<span class="wf-done">Added</span>' : '<span></span>') +
+        '<button class="cbtn' + (installed ? '' : ' primary') + '" type="button" data-iact="' + (isConn ? 'connector' : 'plugin') + '" data-key="' + esc(isConn ? item.url : item.repo + '|' + item.name) + '"' + (installed || busy ? ' disabled' : '') + '>' + (busy ? 'Adding…' : (installed ? 'Installed' : 'Install')) + '</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderDirectoryResults() {
+  const sec = $('#plugSecDirectory');
+  if (!sec) return;
+  const q = String(CONN.query || '').trim();
+  const filter = PLUG_FILTERS.includes(CONN.filter) ? CONN.filter : 'all';
+  const wantConns = filter === 'all';
+  const wantPlugs = filter === 'all' || filter === 'plugins';
+  const d = CONN.dir || {};
+  const show = !!q && (wantConns || wantPlugs) && (d.loading || d.q === q);
+  sec.hidden = !show;
+  const count = $('#dirCount'), status = $('#dirStatus'), hint = $('#dirHint');
+  const cl = $('#dirConnList'), pl = $('#dirPlugList');
+  if (!show) { if (cl) cl.innerHTML = ''; if (pl) pl.innerHTML = ''; return; }
+  const loading = !!d.loading || d.q !== q;
+  if (status) { status.hidden = !loading && !d.error; status.textContent = loading ? 'Searching the Claude directory…' : (d.error || ''); }
+  const conns = wantConns && Array.isArray(d.connectors) ? d.connectors : [];
+  const plugs = wantPlugs && Array.isArray(d.plugins) ? d.plugins : [];
+  if (cl) { cl.hidden = !conns.length; cl.innerHTML = conns.map((c) => dirCardHtml(c, 'connector')).join(''); }
+  if (pl) { pl.hidden = !plugs.length; pl.innerHTML = plugs.map((p) => dirCardHtml(p, 'plugin')).join(''); }
+  if (count) count.textContent = (loading && !conns.length && !plugs.length) ? '' : String(conns.length + plugs.length);
+  if (hint) { hint.hidden = true; hint.textContent = ''; }
+}
+
+function scheduleDirectorySearch() {
+  clearTimeout(CONN.dirTimer);
+  const q = String(CONN.query || '').trim();
+  if (!q) {
+    CONN.dir = { q: '', loading: false, connectors: [], plugins: [], error: '' };
+    if (CONN.dirReq) { try { CONN.dirReq.abort(); } catch (e) {} CONN.dirReq = null; }
+    renderDirectoryResults();
+    return;
+  }
+  const existing = CONN.dir;
+  const same = existing && existing.q === q;
+  CONN.dir = { q, loading: true, connectors: same ? existing.connectors : [], plugins: same ? existing.plugins : [], error: '' };
+  renderDirectoryResults();
+  CONN.dirTimer = setTimeout(() => fetchDirectorySearch(q), 280);
+}
+
+async function fetchDirectorySearch(q) {
+  try {
+    const ctl = new AbortController();
+    CONN.dirReq = ctl;
+    CONN.dirTimer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 15000);
+    const res = await fetch('/api/plugins/search?q=' + encodeURIComponent(q), { signal: ctl.signal, cache: 'no-store' });
+    let j = null;
+    try { j = await res.json(); } catch (e) { /* ignore */ }
+    if (!res.ok || !j) throw new Error((j && j.error) || 'Directory search failed.');
+    if (String(CONN.query || '').trim() !== q) return;
+    CONN.dir = {
+      q,
+      loading: false,
+      connectors: Array.isArray(j.connectors) ? j.connectors : [],
+      plugins: Array.isArray(j.plugins) ? j.plugins : [],
+      error: j.ok ? (j.error || '') : (j.error || 'Could not reach the directory.'),
+    };
+    renderPlugList();
+  } catch (e) {
+    if (String(CONN.query || '').trim() !== q) return;
+    const aborted = e && (e.name === 'AbortError');
+    CONN.dir = { q, loading: false, connectors: [], plugins: [], error: aborted ? 'Directory search timed out. Check the connection and try again.' : (e && e.message ? e.message : 'Directory search failed.') };
+    renderPlugList();
+  } finally {
+    clearTimeout(CONN.dirTimer);
+    CONN.dirReq = null;
+  }
+}
+
+async function installDirectoryConnectorUi(key, name, url, iconUrl) {
+  const busyKey = 'dirc:' + url;
+  if (CONN.busy.has(busyKey)) return;
+  CONN.busy.add(busyKey);
+  renderDirectoryResults();
+  try {
+    const j = await api('POST', '/api/plugins/search/connectors/install', { name, url, iconUrl: iconUrl || '' }, { timeoutMs: 30000 });
+    const c = j && j.connector;
+    if (j && j.alreadyInstalled) toast('That connector is already added');
+    else if (c && c.status === 'error') toast(`${name} added, but the first check failed: ${c.error || 'no answer'}`, true);
+    else if (c) toast(`${name} added${Array.isArray(c.tools) && c.tools.length ? ' — ' + c.tools.length + ' tool' + (c.tools.length === 1 ? '' : 's') : ''}. Open Connectors to sign in if it needs an account.`);
+  } catch (e) { toast(e.message, true); }
+  finally { CONN.busy.delete(busyKey); renderPlugList(); }
+}
+
+async function installDirectoryPluginUi(key, name, repoUrl, iconUrl) {
+  const busyKey = 'dirp:' + key;
+  if (CONN.busy.has(busyKey)) return;
+  CONN.busy.add(busyKey);
+  renderDirectoryResults();
+  try {
+    const j = await api('POST', '/api/plugins/search/plugins/install', { pluginName: name, repoUrl, iconUrl: iconUrl || '' }, { timeoutMs: 60000 });
+    const cmds = j && Array.isArray(j.commands) ? j.commands.map((c) => '/' + c).join(' ') : '';
+    if (j && j.added) toast(`Installed ${name}${cmds ? ' — ' + cmds : ''}`);
+    else if (j && j.alreadyInstalled) toast('That plugin is already installed');
+  } catch (e) { toast(e.message, true); }
+  finally { CONN.busy.delete(busyKey); renderPlugList(); }
+}
+
 function renderPlugList() {
   const list = $('#plugList');
   if (!list) return;
-  const { connectors, plugins } = connStore();
+  renderDirectoryResults();
+  const { connectors, plugins, marketplaces, popularPlugins, workflows } = connStore();
+  const q = String(CONN.query || '').trim().toLowerCase();
+  const filter = PLUG_FILTERS.includes(CONN.filter) ? CONN.filter : 'all';
+  const category = CONN.category || '';
+
+  // Toolbar state
+  for (const b of document.querySelectorAll('#plugFilters .plug-filter')) {
+    const on = b.dataset.filter === filter;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const sc = $('#plugSearchClear');
+  if (sc) sc.hidden = !CONN.query;
+
+  // Your plugins
+  const installedCmdSet = new Set(plugins.map((p) => p.command));
+  const plugVisible = filter === 'all' || filter === 'plugins';
+  const secPlug = $('#plugSecPlugins');
+  const localTotal = Array.isArray(connStore().plugins) ? connStore().plugins.length : 0;
+  let shownPlugins = plugins.filter((p) => {
+    if (category && String(p.category || '').toLowerCase() !== category.toLowerCase()) return false;
+    if (!q) return true;
+    return plugHaystack([p.name, p.command, p.description, p.category, p.prompt, p.origin && p.origin.marketplaceName, p.origin && p.origin.plugin]).includes(q);
+  });
+  if (secPlug) secPlug.hidden = !plugVisible || (!!(q || category) && shownPlugins.length === 0);
+  const CAP = 6;
+  const canCollapse = filter === 'all' && !q && !category && shownPlugins.length > CAP && !CONN.showAllPlugins;
+  const hiddenCount = canCollapse ? shownPlugins.length - CAP : 0;
+  if (canCollapse) shownPlugins = shownPlugins.slice(0, CAP);
+  const showAllBtn = $('#plugShowAllBtn');
+  if (showAllBtn) {
+    showAllBtn.hidden = hiddenCount === 0;
+    showAllBtn.textContent = 'Show all (+' + hiddenCount + ') →';
+  }
   const empty = $('#plugEmpty');
   if (empty) empty.hidden = plugins.length > 0;
-  list.innerHTML = plugins.map(plugCardHtml).join('');
+  list.innerHTML = shownPlugins.map(plugCardHtml).join('');
+  const yourCount = $('#plugYourCount');
+  if (yourCount) yourCount.textContent = String(plugins.length);
+
+  // Popular plugins (curated catalog)
+  const popVisible = filter === 'all' || filter === 'plugins';
+  const secPop = $('#plugSecPopular');
+  const popList = $('#popList');
+  let shownPops = 0;
+  if (popList) {
+    if (popVisible) {
+      const cards = popularPlugins.map((p) => popCardHtml(p, q, category)).filter(Boolean);
+      shownPops = cards.length;
+      popList.innerHTML = cards.join('');
+    } else popList.innerHTML = '';
+  }
+  if (secPop) secPop.hidden = !popVisible || (!!(q || category) && shownPops === 0);
+  const popCount = $('#popCount');
+  if (popCount) popCount.textContent = String(popularPlugins.length);
+
+  // Marketplaces
+  const mktVisible = filter === 'all' || filter === 'marketplaces';
+  const secMkt = $('#plugSecMarketplaces');
+  const mktList = $('#mktList');
+  let shownMkts = 0;
+  if (mktList) {
+    if (mktVisible) {
+      const cards = marketplaces.map((m) => mktCardHtml(m, q, category)).filter(Boolean);
+      shownMkts = cards.length;
+      mktList.innerHTML = cards.join('');
+    } else mktList.innerHTML = '';
+  }
+  if (secMkt) secMkt.hidden = !mktVisible || (!!(q || category) && shownMkts === 0);
+  const mktEmpty = $('#mktEmpty');
+  if (mktEmpty) mktEmpty.hidden = !(marketplaces.length === 0 && !q && !category);
+  const mktCount = $('#mktCount');
+  if (mktCount) mktCount.textContent = String(marketplaces.length);
+
+  // Workflows
+  const wfVisible = filter === 'all' || filter === 'workflows';
+  const secWf = $('#plugSecWorkflows');
+  const wfList = $('#wfList');
+  let shownWfs = 0;
+  if (wfList) {
+    if (wfVisible) {
+      const cards = workflows.map((w) => wfCardHtml(w, q, category, installedCmdSet)).filter(Boolean);
+      shownWfs = cards.length;
+      wfList.innerHTML = cards.join('');
+    } else wfList.innerHTML = '';
+  }
+  if (secWf) secWf.hidden = !wfVisible || (!!(q || category) && shownWfs === 0);
+  const wfCount = $('#wfCount');
+  if (wfCount) wfCount.textContent = String(workflows.length);
+
+  // Categories
+  const secCats = $('#plugSecCats');
+  const anyLocal = (plugVisible && shownPlugins.length > 0) || (popVisible && shownPops > 0) || (mktVisible && shownMkts > 0) || (wfVisible && shownWfs > 0);
+  if (secCats) secCats.hidden = !(filter === 'all' || filter === 'plugins') || (!!(q || category) && !anyLocal && !!localTotal);
+  renderPlugCats(plugins, marketplaces, popularPlugins, workflows);
+
+  // Nothing matches at all: only when a search or category is active and
+  // every visible section came back empty.
+  const noResults = $('#plugNoResults');
+  if (noResults) {
+    const dir = CONN.dir || {};
+    const dirLoading = !!q && !!dir.loading && dir.q === q;
+    const dirConns = filter === 'all' && Array.isArray(dir.connectors) ? dir.connectors.length : 0;
+    const dirPlugs = (filter === 'all' || filter === 'plugins') && Array.isArray(dir.plugins) ? dir.plugins.length : 0;
+    const matching = (q || category) && !dirLoading && !(dirConns || dirPlugs) && !anyLocal;
+    noResults.hidden = !matching;
+    if (matching && q) noResults.textContent = 'Nothing matches “' + q + '” here or in the Claude directory. Try Gmail, Notion, Figma or caveman.';
+    else if (matching && category) noResults.textContent = 'Nothing matches that category here.';
+  }
+
   const cCount = $('#connTabCount'), pCount = $('#plugTabCount');
   if (cCount) cCount.textContent = String(connectors.length);
   if (pCount) pCount.textContent = String(plugins.length);
@@ -6697,8 +7795,13 @@ function setConnTab(tab) {
   const pc = $('#connPaneConnectors'), pp = $('#connPanePlugins');
   if (pc) pc.hidden = isPlug;
   if (pp) pp.hidden = !isPlug;
+  const modal = document.querySelector('#connOverlay .conn-modal');
+  if (modal) modal.classList.toggle('wide', isPlug);
+  closePlugAddMenu();
   closeConnForm();
   closePlugForm();
+  closeMktForm();
+  if (isPlug) renderPlugList();
 }
 
 function openConnectors(tab, opener) {
@@ -6714,18 +7817,20 @@ function openConnectors(tab, opener) {
   ov.classList.add('show');
   setTimeout(() => {
     if (!CONN.open) return;
-    const target = CONN.tab === 'plugins' ? $('#plugAddBtn') : $('#connAddBtn');
+    const target = CONN.tab === 'plugins' ? ($('#plugSearch') || $('#plugAddMenuBtn')) : $('#connAddBtn');
     if (target) { try { target.focus({ preventScroll: true }); } catch (e) {} }
   }, 40);
 }
 
 function closeConnectors() {
   if (!CONN.open) return;
-  if (!$('#connForm').hidden || !$('#plugForm').hidden) {
+  if (!$('#connForm').hidden || !$('#plugForm').hidden || !$('#mktForm').hidden) {
     // Forms close with the modal; nothing is saved implicitly.
     closeConnForm();
     closePlugForm();
+    closeMktForm();
   }
+  closePlugAddMenu();
   CONN.open = false;
   const ov = $('#connOverlay');
   ov.classList.remove('show');
@@ -6888,6 +7993,8 @@ function openPlugForm(p) {
   $('#plugCmd').value = p ? p.command : '';
   $('#plugName').value = p ? p.name : '';
   $('#plugDesc').value = p ? p.description || '' : '';
+  const cat = $('#plugCategory');
+  if (cat) cat.value = p ? p.category || '' : '';
   $('#plugPrompt').value = p ? p.prompt : '';
   $('#plugForm').hidden = false;
   try { $('#plugCmd').focus({ preventScroll: true }); } catch (e) {}
@@ -6908,6 +8015,7 @@ async function submitPlugin() {
     command: $('#plugCmd').value.trim().replace(/^\//, '').toLowerCase(),
     name: $('#plugName').value.trim(),
     description: $('#plugDesc').value.trim(),
+    category: $('#plugCategory') ? $('#plugCategory').value.trim() : '',
     prompt: $('#plugPrompt').value,
   };
   if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(payload.command)) {
@@ -6969,6 +8077,208 @@ function usePlugin(p) {
   refreshComposer();
   try { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
   updateSlashMenu();
+}
+
+// ----- plugins page: add menu, upload, marketplaces, workflows
+
+function openPlugAddMenu() {
+  const m = $('#plugAddMenu'), b = $('#plugAddMenuBtn');
+  if (!m) return;
+  CONN.addMenuOpen = true;
+  m.hidden = false;
+  if (b) b.setAttribute('aria-expanded', 'true');
+}
+
+function closePlugAddMenu() {
+  const m = $('#plugAddMenu'), b = $('#plugAddMenuBtn');
+  if (m) m.hidden = true;
+  if (b) b.setAttribute('aria-expanded', 'false');
+  CONN.addMenuOpen = false;
+}
+
+function togglePlugAddMenu() {
+  if (CONN.addMenuOpen) closePlugAddMenu();
+  else openPlugAddMenu();
+}
+
+function useCreateWithClaude() {
+  closeConnectors();
+  const ta = $('#input');
+  if (!ta) return;
+  ta.value = 'Write a Claude Switcher slash-command plugin for me. Reply with a markdown file: front matter with name, description and command, then the prompt body using {{args}} where the typed text goes. Plugin idea: ';
+  autoGrow();
+  refreshComposer();
+  try { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+  updateSlashMenu();
+}
+
+function handlePlugAddAction(action) {
+  closePlugAddMenu();
+  if (action === 'upload') {
+    const inp = $('#plugUploadInput');
+    if (inp) { try { inp.click(); } catch (e) {} }
+  } else if (action === 'connector') {
+    setConnTab('connectors');
+    openConnForm(null);
+    try { $('#connAddBtn').focus({ preventScroll: true }); } catch (e) {}
+  } else if (action === 'claude') {
+    useCreateWithClaude();
+  } else if (action === 'marketplace') {
+    openMktForm();
+  } else if (action === 'new') {
+    openPlugForm(null);
+  }
+}
+
+async function handlePlugUpload(file) {
+  if (!file) return;
+  if (file.size > 128 * 1024) { toast('That file is larger than 128 KB.', true); return; }
+  let content = '';
+  try { content = await file.text(); } catch (e) { toast('Could not read that file.', true); return; }
+  try {
+    const j = await api('POST', '/api/plugins/import', { fileName: file.name, content }, { timeoutMs: 15000 });
+    const plug = j && j.plugin;
+    closePlugForm();
+    toast(plug ? `Imported /${plug.command} from ${file.name}` : 'Plugin imported');
+    renderPlugList();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ----- marketplace add/refresh/remove + plugin install
+
+function openMktForm(prefill) {
+  closePlugAddMenu();
+  closePlugForm();
+  setConnErr('#mktFormErr', '');
+  const inp = $('#mktRepo');
+  if (inp) inp.value = prefill || '';
+  const f = $('#mktForm');
+  if (f) f.hidden = false;
+  if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) {} }
+}
+
+function closeMktForm() {
+  const f = $('#mktForm');
+  if (f) f.hidden = true;
+  setConnErr('#mktFormErr', '');
+}
+
+async function submitMarketplace() {
+  const btn = $('#mktSaveBtn');
+  if (!btn || btn.disabled) return;
+  const repoUrl = $('#mktRepo').value.trim();
+  if (!repoUrl) { setConnErr('#mktFormErr', 'Paste a GitHub repository URL like https://github.com/owner/repo.'); $('#mktRepo').focus(); return; }
+  btn.disabled = true;
+  setConnErr('#mktFormErr', '');
+  try {
+    const j = await api('POST', '/api/marketplaces', { repoUrl }, { timeoutMs: 40000 });
+    const m = j && j.marketplace;
+    closeMktForm();
+    toast(m ? `Added ${m.name} — ${m.pluginCount} plugin${m.pluginCount === 1 ? '' : 's'}` : 'Marketplace added');
+    renderPlugList();
+  } catch (e) {
+    setConnErr('#mktFormErr', e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function refreshMarketplaceUi(id) {
+  if (CONN.busy.has(id)) return;
+  CONN.busy.add(id);
+  renderPlugList();
+  try {
+    const j = await api('POST', '/api/marketplaces/' + encodeURIComponent(id) + '/refresh', {}, { timeoutMs: 40000 });
+    const m = j && j.marketplace;
+    if (m) toast(`${m.name} refreshed — ${m.pluginCount} plugin${m.pluginCount === 1 ? '' : 's'}`);
+  } catch (e) { toast(e.message, true); }
+  finally { CONN.busy.delete(id); renderPlugList(); }
+}
+
+async function deleteMarketplaceUi(id) {
+  const m = connStore().marketplaces.find((x) => x.id === id);
+  if (!m) return;
+  const ok = await uiConfirm({
+    title: 'Remove marketplace?',
+    body: `“${m.name}” is removed from your list. Plugins you already installed from it stay as local plugins.`,
+    confirmLabel: 'Remove marketplace',
+    cancelLabel: 'Keep it',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await api('DELETE', '/api/marketplaces/' + encodeURIComponent(id));
+    toast('Marketplace removed');
+    renderPlugList();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function installMarketplacePluginUi(id, pluginName) {
+  const key = id + '|' + pluginName;
+  if (CONN.busy.has(key)) return;
+  CONN.busy.add(key);
+  renderPlugList();
+  try {
+    const j = await api('POST', '/api/marketplaces/' + encodeURIComponent(id) + '/install', { plugin: pluginName }, { timeoutMs: 40000 });
+    const cmds = j && Array.isArray(j.commands) ? j.commands.map((c) => '/' + c).join(' ') : '';
+    if (j && j.added) toast(`Installed ${pluginName}${cmds ? ' — ' + cmds : ''}`);
+    renderPlugList();
+  } catch (e) { toast(e.message, true); }
+  finally { CONN.busy.delete(key); renderPlugList(); }
+}
+
+async function installPopularPluginUi(id) {
+  if (CONN.busy.has(id)) return;
+  CONN.busy.add(id);
+  renderPlugList();
+  try {
+    const j = await api('POST', '/api/plugins/catalog/' + encodeURIComponent(id) + '/install', {}, { timeoutMs: 15000 });
+    if (j && j.added) toast(`Added /${(j.commands || []).join(', /')}`);
+    else if (j && j.alreadyInstalled) toast('That plugin is already installed');
+    renderPlugList();
+  } catch (e) { toast(e.message, true); }
+  finally { CONN.busy.delete(id); renderPlugList(); }
+}
+
+async function installWorkflowUi(id) {
+  if (CONN.busy.has(id)) return;
+  CONN.busy.add(id);
+  renderPlugList();
+  try {
+    const j = await api('POST', '/api/workflows/' + encodeURIComponent(id) + '/install', {}, { timeoutMs: 15000 });
+    const cmds = j && Array.isArray(j.commands) ? j.commands.map((c) => '/' + c).join(' ') : '';
+    if (j && j.added) toast(`Added ${j.added} command${j.added === 1 ? '' : 's'}${cmds ? ': ' + cmds : ''}`);
+    else if (j && j.skipped && j.skipped.length) toast('Those commands are already installed');
+    renderPlugList();
+  } catch (e) { toast(e.message, true); }
+  finally { CONN.busy.delete(id); renderPlugList(); }
+}
+
+/** Escape inside the Connectors & plugins modal: close the innermost layer, or return false to close the modal. */
+function connSubEscape() {
+  if (CONN.addMenuOpen) {
+    closePlugAddMenu();
+    const b = $('#plugAddMenuBtn');
+    if (b) { try { b.focus({ preventScroll: true }); } catch (e) {} }
+    return true;
+  }
+  if (!$('#mktForm').hidden) {
+    closeMktForm();
+    const b = $('#mktAddSecBtn');
+    if (b) { try { b.focus({ preventScroll: true }); } catch (e) {} }
+    return true;
+  }
+  if (!$('#plugForm').hidden) {
+    closePlugForm();
+    return true;
+  }
+  if (!$('#connForm').hidden) {
+    closeConnForm();
+    const b = $('#connAddBtn');
+    if (b) { try { b.focus({ preventScroll: true }); } catch (e) {} }
+    return true;
+  }
+  return false;
 }
 
 // ----- slash-command picker
@@ -7058,10 +8368,77 @@ $('#connAddBtn').addEventListener('click', () => openConnForm(null));
 $('#connCancelBtn').addEventListener('click', closeConnForm);
 $('#connSaveBtn').addEventListener('click', submitConnector);
 $('#connDeleteBtn').addEventListener('click', () => { if (CONN.editConn) deleteConnectorUi(CONN.editConn); });
-$('#plugAddBtn').addEventListener('click', () => openPlugForm(null));
+$('#plugAddBtn').addEventListener('click', () => { closePlugAddMenu(); openPlugForm(null); });
 $('#plugCancelBtn').addEventListener('click', closePlugForm);
 $('#plugSaveBtn').addEventListener('click', submitPlugin);
 $('#plugDeleteBtn').addEventListener('click', () => { if (CONN.editPlug) deletePluginUi(CONN.editPlug); });
+$('#plugAddMenuBtn').addEventListener('click', (ev) => { ev.stopPropagation(); togglePlugAddMenu(); });
+$('#plugAddMenu').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-add]');
+  if (b) handlePlugAddAction(b.dataset.add);
+});
+document.addEventListener('mousedown', (ev) => {
+  if (!CONN.addMenuOpen) return;
+  const t = ev.target;
+  if (t && t.closest && t.closest('.plug-add-wrap')) return;
+  closePlugAddMenu();
+}, true);
+$('#plugUploadInput').addEventListener('change', (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (f) handlePlugUpload(f);
+});
+$('#plugSearch').addEventListener('input', () => {
+  CONN.query = $('#plugSearch').value || '';
+  CONN.showAllPlugins = false;
+  renderPlugList();
+  scheduleDirectorySearch();
+});
+$('#plugSearchClear').addEventListener('click', () => {
+  const s = $('#plugSearch');
+  if (s) { s.value = ''; try { s.focus({ preventScroll: true }); } catch (e) {} }
+  CONN.query = '';
+  CONN.showAllPlugins = false;
+  renderPlugList();
+  scheduleDirectorySearch();
+});
+$('#plugFilters').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-filter]');
+  if (!b) return;
+  CONN.filter = PLUG_FILTERS.includes(b.dataset.filter) ? b.dataset.filter : 'all';
+  renderPlugList();
+});
+$('#plugShowAllBtn').addEventListener('click', () => { CONN.showAllPlugins = true; renderPlugList(); });
+$('#plugCats').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-cat]');
+  if (!b) return;
+  const c = b.dataset.cat || '';
+  CONN.category = CONN.category.toLowerCase() === c.toLowerCase() ? '' : c;
+  renderPlugList();
+});
+$('#plugCatClear').addEventListener('click', () => { CONN.category = ''; renderPlugList(); });
+$('#mktAddSecBtn').addEventListener('click', () => openMktForm());
+$('#mktCancelBtn').addEventListener('click', closeMktForm);
+$('#mktSaveBtn').addEventListener('click', submitMarketplace);
+$('#mktForm').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') { ev.preventDefault(); submitMarketplace(); }
+});
+$('#mktList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-mact]');
+  if (!b) return;
+  const act = b.dataset.mact, id = b.dataset.id;
+  if (act === 'install') installMarketplacePluginUi(id, b.dataset.plugin);
+  else if (act === 'refresh') refreshMarketplaceUi(id);
+  else if (act === 'delete') deleteMarketplaceUi(id);
+});
+$('#wfList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-wact="install"]');
+  if (b) installWorkflowUi(b.dataset.wf);
+});
+$('#popList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-pact="install"]');
+  if (b) installPopularPluginUi(b.dataset.id);
+});
 $('#connForm').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && !ev.shiftKey && ev.target && ev.target.tagName === 'INPUT') { ev.preventDefault(); submitConnector(); }
 });
@@ -7089,6 +8466,18 @@ $('#plugList').addEventListener('click', (ev) => {
 $('#plugList').addEventListener('change', (ev) => {
   const t = ev.target.closest('input[data-act="toggle"]');
   if (t) togglePluginUi(t.dataset.id, t.checked);
+});
+$('#dirConnList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-iact="connector"]');
+  if (!b) return;
+  const item = (CONN.dir && CONN.dir.connectors || []).find((c) => c.url === b.dataset.key);
+  if (item) installDirectoryConnectorUi(b.dataset.key, item.name, item.url, item.iconUrl);
+});
+$('#dirPlugList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-iact="plugin"]');
+  if (!b) return;
+  const item = (CONN.dir && CONN.dir.plugins || []).find((p) => (p.repo + '|' + p.name) === b.dataset.key);
+  if (item) installDirectoryPluginUi(b.dataset.key, item.name, item.repoUrl, item.iconUrl);
 });
 $('#sOpenConnectors').addEventListener('click', () => { closeSettings(true); openConnectors('connectors', $('#sOpenConnectors')); });
 $('#slashMenu').addEventListener('mousedown', (ev) => {
@@ -7188,9 +8577,61 @@ async function checkForUpdates(manual) {
   }
 }
 
+const USAGE_STATE = { doc: null, busy: false, at: 0 };
+
+function refreshUsageUi() {
+  const txt = $('#sUsageText'), link = $('#sUsageOpen');
+  if (!txt) return;
+  const doc = USAGE_STATE.doc;
+  if (USAGE_STATE.busy) {
+    txt.textContent = 'Loading public download counts from GitHub…';
+    return;
+  }
+  if (doc && doc.ok) {
+    const n = Number(doc.totalDownloads) || 0;
+    const parts = [n.toLocaleString('en-US') + (n === 1 ? ' download' : ' downloads')];
+    if (doc.totalFull || doc.totalLite) {
+      parts.push(Number(doc.totalFull || 0).toLocaleString('en-US') + ' full · ' + Number(doc.totalLite || 0).toLocaleString('en-US') + ' lite');
+    }
+    if (doc.generatedAt) {
+      try {
+        const d = new Date(doc.generatedAt);
+        if (!isNaN(d.getTime())) parts.push('updated ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      } catch (e) { /* ignore */ }
+    }
+    txt.textContent = parts.join(' · ') + ' — public stats only.';
+    if (link && doc.page) link.href = doc.page;
+    return;
+  }
+  if (doc && doc.error) txt.textContent = doc.error;
+  else txt.textContent = 'Public download counts from GitHub. Current activity stays private to the repository owner.';
+  if (link && doc && doc.page) link.href = doc.page;
+}
+
+async function loadUsage() {
+  if (USAGE_STATE.busy) return;
+  if (USAGE_STATE.doc && (USAGE_STATE.doc.ok ? Date.now() - USAGE_STATE.at < 5 * 60 * 1000 : Date.now() - USAGE_STATE.at < 30 * 1000)) {
+    refreshUsageUi();
+    return;
+  }
+  USAGE_STATE.busy = true;
+  refreshUsageUi();
+  try {
+    const doc = await api('GET', '/api/usage');
+    USAGE_STATE.doc = doc && typeof doc === 'object' ? doc : { ok: false };
+  } catch (e) {
+    USAGE_STATE.doc = { ok: false, error: 'Could not load download stats from GitHub.' };
+  } finally {
+    USAGE_STATE.at = Date.now();
+    USAGE_STATE.busy = false;
+    refreshUsageUi();
+  }
+}
+
 function syncSettingsModal() {
   const s = (state && state.settings) || {};
   syncBgControls();
+  loadUsage();
   setSeg('#segDoneSound', '#sDoneSound', ['voice', 'chime', 'off'].includes(s.doneSound) ? s.doneSound : 'voice');
   setSeg('#segAnim', '#sAnimLevel', ['full', 'subtle', 'off'].includes(s.animLevel) ? s.animLevel : 'full');
   const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v; };
@@ -7198,6 +8639,8 @@ function syncSettingsModal() {
   chk('#sUiSounds', s.uiSounds !== false);
   chk('#sNotifyDesktop', s.notifyDesktop !== false);
   chk('#sUpdateCheckAuto', s.updateCheck !== false);
+  chk('#sPresenceShare', s.presenceShare !== false);
+  set('#sPresenceName', s.presenceName || '');
   refreshUpdateUi();
   chk('#sAutoContinue', s.autoContinue !== false);
   chk('#sHandoffFile', s.handoffSaveFile !== false);
@@ -7216,7 +8659,7 @@ function syncSettingsModal() {
 }
 
 let settingsDirty = false;
-const SETTINGS_DIRTY_SELECTOR = '#sDoneSound,#sUiSounds,#sNotifyDesktop,#sAutoContinue,#sHandoffFile,#sDownloadDir,#sChars,#sCooldown,#sInterval,#sExpired,#sPrompt,#sReqPending,#sReqNone,#sUpdateCheckAuto,#sAnimLevel';
+const SETTINGS_DIRTY_SELECTOR = '#sDoneSound,#sUiSounds,#sNotifyDesktop,#sAutoContinue,#sHandoffFile,#sDownloadDir,#sChars,#sCooldown,#sInterval,#sExpired,#sPrompt,#sReqPending,#sReqNone,#sUpdateCheckAuto,#sPresenceShare,#sPresenceName,#sAnimLevel';
 function setSettingsDirty(on) {
   settingsDirty = !!on;
   const btn = $('#saveSettings');
@@ -7478,6 +8921,8 @@ $('#saveSettings').addEventListener('click', async () => {
       notifyDesktop: $('#sNotifyDesktop').checked,
       animLevel: $('#sAnimLevel').value,
       updateCheck: $('#sUpdateCheckAuto').checked,
+      presenceShare: $('#sPresenceShare').checked,
+      presenceName: $('#sPresenceName').value,
       autoContinue: $('#sAutoContinue').checked,
       handoffSaveFile: $('#sHandoffFile').checked,
       downloadDir: $('#sDownloadDir').value,
@@ -7781,7 +9226,7 @@ document.addEventListener('keydown', (ev) => {
     for (const root of document.querySelectorAll('.cselect')) {
       if (root._closeList && !root.querySelector('.cs-list').hidden) return root._closeList(true);
     }
-    if (CONN.open) return closeConnectors();
+    if (CONN.open) { if (!connSubEscape()) closeConnectors(); return; }
     if (accModalOpen) return closeAccModal();
     if (setModalOpen) return closeSettings();
     if (drawerOpen) return setDrawer(false);

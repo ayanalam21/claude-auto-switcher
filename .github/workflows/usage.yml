@@ -1,0 +1,85 @@
+name: Update usage stats
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'docs/usage.html'
+      - 'tools/usage-public.js'
+      - '.github/workflows/usage.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: usage-pages
+  cancel-in-progress: true
+
+jobs:
+  public-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Refresh public download counts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/usage-public.js docs/usage.json
+
+      - name: Commit usage.json when counts changed
+        shell: bash
+        run: |
+          if git diff --quiet -- docs/usage.json 2>/dev/null && git ls-files --error-unmatch docs/usage.json >/dev/null 2>&1; then
+            echo "Download counts unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/usage.json
+          if git diff --cached --quiet; then
+            echo "Download counts unchanged."
+          else
+            git commit -m "chore: refresh public download stats"
+            git push
+          fi
+
+      - name: Prepare Pages site
+        run: |
+          mkdir -p _site
+          cp docs/usage.html _site/usage.html
+          cp docs/usage.json _site/usage.json
+          cp docs/usage.html _site/index.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy-pages:
+    needs: public-stats
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
