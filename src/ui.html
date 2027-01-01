@@ -5230,7 +5230,12 @@ function richMsgHtml(text) {
     out += richBlocksHtml(text.slice(last, m.index));
     const info = String(m[1] || '').trim().toLowerCase();
     const lang = (info.split(/\s+/)[0] || '').replace(/^language-/, '') || 'code';
-    const body = m[2].replace(/\n$/, '');
+    // Fences indented inside a list item carry that indentation on every line;
+    // strip the common margin so the code sits flush in its own box.
+    const raw = m[2].replace(/\n$/, '');
+    const indents = raw.split('\n').filter((l) => l.trim()).map((l) => (/^[ \t]*/.exec(l) || [''])[0].length);
+    const cut = indents.length ? Math.min.apply(null, indents) : 0;
+    const body = cut > 0 ? raw.split('\n').map((l) => l.slice(Math.min(cut, (/^[ \t]*/.exec(l) || [''])[0].length))).join('\n') : raw;
     if (body.trim()) {
       out += '<div class="codebox"><div class="code-head"><span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<span class="code-lang">' + esc(lang) + '</span>' +

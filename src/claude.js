@@ -128,10 +128,17 @@ function scrapeFn() {
                 .slice()
                 .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
                 .map((x) => {
-                  let text = '';
-                  if (typeof x.text === 'string') text = x.text;
-                  else if (Array.isArray(x.content)) text = x.content.map((p) => (p && (p.text || p.content || '')) || '').join('\n');
-                  return { role: x.sender === 'human' ? 'user' : 'assistant', text: text || '' };
+                  // The API's flat `x.text` drops code fences, list markers and
+                  // bold, and can carry private-use icon glyphs. The content
+                  // text blocks are the real markdown reply — use those first.
+                  const blocks = Array.isArray(x.content)
+                    ? x.content.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text)
+                    : [];
+                  const flat = typeof x.text === 'string' ? x.text : '';
+                  let text = blocks.length ? blocks.join('\n\n') : flat;
+                  if (!text && Array.isArray(x.content)) text = x.content.map((p) => (p && (p.text || p.content || '')) || '').join('\n');
+                  const strip = (s) => String(s || '').replace(/[\uE000-\uF8FF]/g, '').trim();
+                  return { role: x.sender === 'human' ? 'user' : 'assistant', text: strip(text), flat: strip(flat) };
                 })
                 .filter((x) => x.text.trim().length);
               if (msgs.length) return { source: 'api', title: c.name || document.title, messages: msgs };
@@ -695,6 +702,19 @@ async function scrapeTranscript(port, target) {
   const r = await cdp.evalInPage(port, target, js(scrapeFn));
   if (!r || !Array.isArray(r.messages)) return { source: 'none', title: '', messages: [] };
   return r;
+}
+
+/** Latest assistant reply straight from the chat API, markdown intact. */
+async function fetchLastReplyText(port, target) {
+  try {
+    const r = await scrapeTranscript(port, target);
+    if (!r || r.source !== 'api' || !Array.isArray(r.messages)) return null;
+    for (let i = r.messages.length - 1; i >= 0; i--) {
+      const m = r.messages[i];
+      if (m && m.role === 'assistant' && m.text) return { text: m.text, flat: m.flat || '' };
+    }
+  } catch { /* ignore */ }
+  return null;
 }
 
 /**
@@ -1412,7 +1432,7 @@ async function stopGenerating(port, target) {
 }
 
 module.exports = {
-  CLAUDE_URL, findClaudeTarget, detect, scrapeTranscript, fetchArtifacts, fetchReplyMedia, fetchDelivery, getAccountInfo,
+  CLAUDE_URL, findClaudeTarget, detect, scrapeTranscript, fetchLastReplyText, fetchArtifacts, fetchReplyMedia, fetchDelivery, getAccountInfo,
   waitReady, gotoNewChat, typeAndSubmit, uploadFiles, streamReply, stopGenerating, applyPreferences,
   replyImagesFn, replyMediaFn,
 };

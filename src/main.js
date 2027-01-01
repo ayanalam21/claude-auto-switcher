@@ -1363,6 +1363,72 @@ async function applyArtifactGroups(r, latest, page) {
  * which beats the 400px DOM thumbnails polled while streaming. Replaces the
  * message's image list when the API has at least as many pictures.
  */
+// Plain text a browser would show for a markdown reply — used to recognise
+// which API message corresponds to a reply saved from DOM innerText.
+const plainFromMarkdown = (md) => String(md || '')
+  .replace(/```[^\n`]*\n([\s\S]*?)```/g, (_, code) => '\n' + code.trim() + '\n')
+  .replace(/`([^`\n]+)`/g, '$1')
+  .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+  .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+  .replace(/^[ \t]*>[ \t]?/gm, '')
+  .replace(/^[ \t]*[-*+][ \t]+/gm, '')
+  .replace(/^[ \t]*\d+\.[ \t]+/gm, '')
+  .replace(/\*\*\*|___|\*\*|__|~~|\*/g, '')
+  .replace(/[ \t]+\n/g, '\n');
+const stripIconGlyphs = (s) => String(s || '').replace(/[\uE000-\uF8FF]/g, '');
+const plainKey = (s) => stripIconGlyphs(s)
+  .replace(/[\u2018\u2019\u02bc]/g, "'")
+  .replace(/[\u201c\u201d]/g, '"')
+  .replace(/[\u2013\u2014]/g, '-')
+  .replace(/\u2026/g, '...')
+  .replace(/\s+/g, ' ').trim();
+const textLooksSame = (savedText, apiMarkdown) => {
+  const cur = plainKey(savedText);
+  const plain = plainKey(plainFromMarkdown(apiMarkdown));
+  if (!cur || !plain) return false;
+  if (cur === plain) return true;
+  const a = cur.slice(0, 70), b = plain.slice(0, 70);
+  if (a.length >= 24 && b.length >= 24 && (plain.startsWith(a) || cur.startsWith(b))) return true;
+  return cur.length >= 40 && plain.includes(cur.slice(0, 60));
+};
+
+/**
+ * Replace a DOM-flattened reply with the real markdown from the chat API.
+ * The page innerText loses fenced code blocks (and can carry icon glyphs), so
+ * the final reply text is swapped in once the stream finishes or on reload.
+ */
+async function refreshReplyText(sender, asst) {
+  if (!sender || !sender.port || !sender.target || !asst) return false;
+  const live = await claude.fetchLastReplyText(sender.port, sender.target);
+  if (!live || !live.text) return false;
+  const md = String(live.text).trim();
+  if (!md || !textLooksSame(asst.text, md)) return false;
+  if (asst.text === md) return false;
+  asst.text = md;
+  return true;
+}
+
+/** Upgrade older DOM-flattened replies in this chat to their markdown form. */
+async function refreshStoredTexts(sender) {
+  if (!sender || !sender.port || !sender.target) return false;
+  const r = await claude.scrapeTranscript(sender.port, sender.target);
+  if (!r || r.source !== 'api' || !Array.isArray(r.messages)) return false;
+  const api = r.messages.filter((m) => m && m.role === 'assistant' && m.text);
+  if (!api.length) return false;
+  const used = new Set();
+  let changed = false;
+  for (const m of conversation.messages) {
+    if (!m || m.role !== 'assistant' || m.streaming || !m.text) continue;
+    const idx = api.findIndex((a, i) => !used.has(i) && textLooksSame(m.text, a.text));
+    if (idx < 0) continue;
+    used.add(idx);
+    const md = String(api[idx].text).trim();
+    if (md && md !== m.text) { m.text = md; changed = true; }
+  }
+  return changed;
+}
+
 async function captureReplyImages(page, asst, opts = {}) {
   if (!page || !page.port || !page.target || !asst) return false;
   let media = null;
@@ -1438,6 +1504,7 @@ let artifactBackfillAt = 0;
 // artifacts (older builds marked the reply checked before file delivery worked).
 const artifactRetried = new Set();
 const imageRetried = new Set();
+const textRefreshed = new Set();
 /** Older chats saved before artifacts were captured get one pass from the live page. */
 async function backfillArtifacts(port, target) {
   if (artifactBackfillBusy || Date.now() - artifactBackfillAt < 15000) return;
@@ -1454,7 +1521,13 @@ async function backfillArtifacts(port, target) {
     : [];
   const imageRetryKeys = missingImageMsgs.map((m) => liveUrl + '|img|' + m.id).filter((k) => !imageRetried.has(k));
   const needsImages = imageRetryKeys.length > 0;
-  if (!needsArtifacts && !needsImages) return;
+  const textKey = liveUrl && lastAsst ? liveUrl + '|txt|' + lastAsst.id : '';
+  const textSyncKey = liveUrl ? 'sync|' + liveUrl : '';
+  const needsText = !!textKey && !textRefreshed.has(textKey);
+  const needsTextSync = !!textSyncKey && !textRefreshed.has(textSyncKey);
+  if (!needsArtifacts && !needsImages && !needsText && !needsTextSync) return;
+  if (textKey) textRefreshed.add(textKey);
+  if (textRefreshed.size > 200) { for (const k of textRefreshed) { textRefreshed.delete(k); if (textRefreshed.size <= 100) break; } }
   if (retryKey) artifactRetried.add(retryKey);
   for (const k of imageRetryKeys) imageRetried.add(k);
   if (artifactRetried.size > 200) { for (const k of artifactRetried) { artifactRetried.delete(k); if (artifactRetried.size <= 100) break; } }
@@ -1481,6 +1554,11 @@ async function backfillArtifacts(port, target) {
       }
     }
     if (needsImages && await captureReplyImages({ port, target }, lastAsst, { findAny: true })) changed = true;
+    if (needsTextSync) {
+      if (await refreshStoredTexts({ port, target })) changed = true;
+      textRefreshed.add(textSyncKey);
+    }
+    if (needsText && lastAsst && await refreshReplyText({ port, target }, lastAsst)) changed = true;
     if (changed) {
       saveConversation();
       broadcast();
@@ -1801,6 +1879,7 @@ async function primeConversation(accId, deadName, opts) {
     await queueImages(stream.images || []);
     if (stream.ok) {
       asst.text = stream.text;
+      try { await refreshReplyText(page, asst); } catch { /* keep streamed text */ }
       asst.streaming = false;
       const asstIdx = conversation.messages.indexOf(asst);
       const knownCount = conversation.messages.slice(0, asstIdx + 1).filter((m) => m.role === 'user' || m.role === 'assistant').length;
@@ -2191,6 +2270,7 @@ async function runTurn() {
           finalText = parsedFinal.found ? '' : String(stream.text || '').trim();
         }
         asst.text = finalText || '(Connector tool request could not be run.)';
+        if (round === 0) { try { await refreshReplyText(page, asst); } catch { /* keep streamed text */ } }
         asst.streaming = false;
         const asstIdx = conversation.messages.indexOf(asst);
         const knownCount = conversation.messages

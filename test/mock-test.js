@@ -207,6 +207,23 @@ function startTestServer() {
         res.end(JSON.stringify([{ uuid: '99999999-9999-4999-8999-999999999999' }, { uuid: '12345678-1234-1234-1234-456789012345' }]));
         return;
       }
+      if (pathname === '/api/organizations/org-test/chat_conversations/12345678-1234-1234-1234-456789012346') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          name: 'Markdown reply',
+          chat_messages: [
+            { sender: 'human', created_at: '2026-01-01T00:00:00Z', content: [{ type: 'text', text: 'how do I build it' }] },
+            {
+              sender: 'assistant', created_at: '2026-01-01T00:00:01Z',
+              text: 'Paste this:\n\ue056\npowershell\npowershell -File build.ps1',
+              content: [
+                { type: 'text', text: 'Paste this:\n```powershell\npowershell -File build.ps1\n```' },
+              ],
+            },
+          ],
+        }));
+        return;
+      }
       if (pathname === '/api/organizations/org-test/chat_conversations/12345678-1234-1234-1234-456789012345') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({
@@ -332,6 +349,18 @@ const assert = (cond, msg) => {
     assert(tr.source === 'dom' && tr.messages.length >= 2, 'scraped messages from DOM (' + tr.messages.length + ')');
     assert(tr.messages[0].role === 'user' && tr.messages[0].text === 'hello', 'first message user/hello');
     assert(tr.messages[1].role === 'assistant' && tr.messages[1].text === 'hi there', 'second message assistant/hi there');
+
+    console.log('Test: scrapeTranscript prefers markdown content blocks over flat API text');
+    await cdp.send(port, t3, 'Page.navigate', { url: `http://127.0.0.1:${TEST_PORT}/chat/12345678-1234-1234-1234-456789012346` });
+    await cdp.sleep(800);
+    const tMd = (await cdp.listPages(port)).find((p) => p.url.startsWith(`http://127.0.0.1:${TEST_PORT}`));
+    const trMd = await claude.scrapeTranscript(port, tMd);
+    assert(trMd.source === 'api', 'markdown scrape reads the chat API');
+    const mdReply = trMd.messages[trMd.messages.length - 1];
+    assert(/```powershell/.test(mdReply.text) && /powershell -File build\.ps1/.test(mdReply.text), 'fenced code block survives in reply markdown');
+    assert(!/[\uE000-\uF8FF]/.test(mdReply.text) && !/[\uE000-\uF8FF]/.test(mdReply.flat || ''), 'private-use icon glyphs stripped from text');
+    const lastMd = await claude.fetchLastReplyText(port, tMd);
+    assert(lastMd && /```powershell/.test(lastMd.text), 'fetchLastReplyText returns the markdown reply');
 
     console.log('Test: fetchArtifacts (files Claude writes in chat)');
     await cdp.send(port, t3, 'Page.navigate', { url: `http://127.0.0.1:${TEST_PORT}/chat/12345678-1234-1234-1234-456789012345` });
