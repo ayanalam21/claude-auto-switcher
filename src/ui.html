@@ -488,6 +488,7 @@ html.theme-glass .banner.busy b{color:#fde4d8}
   background:rgba(var(--ov),.045);white-space:normal;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
 }
+.md-list li .codebox{margin:8px 0 4px}
 .md .code-head{
   display:flex;align-items:center;gap:8px;padding:6px 7px 6px 12px;
   border-bottom:1px solid var(--line);background:rgba(var(--ov),.035);
@@ -5162,7 +5163,8 @@ function richInlineHtml(src) {
 }
 
 /** Inline + block formatting for non-code stretches: headings, lists, quotes, rules. */
-function richBlocksHtml(src) {
+function richBlocksHtml(src, codes) {
+  const codeList = Array.isArray(codes) ? codes : [];
   const lines = String(src || '').split('\n');
   let out = '', buf = [];
   const flush = () => {
@@ -5170,8 +5172,20 @@ function richBlocksHtml(src) {
     out += richInlineHtml(buf.join('\n'));
     buf = [];
   };
+  const codeAt = (line) => {
+    const m = /^([ \t]*)\u0001CODE(\d+)\u0001[ \t]*$/.exec(line);
+    if (!m) return null;
+    const html = codeList[Number(m[2])];
+    return html ? { html, indent: m[1].length } : null;
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    const standaloneCode = codeAt(line);
+    if (standaloneCode) {
+      flush();
+      out += standaloneCode.html;
+      continue;
+    }
     const h = /^\s{0,3}(#{1,4})\s+(.+?)\s*#*\s*$/.exec(line);
     if (h) {
       flush();
@@ -5193,9 +5207,18 @@ function richBlocksHtml(src) {
       while (i < lines.length) {
         const l2 = lines[i];
         const m2 = ordered ? /^\s{0,3}(\d{1,3})[.)]\s+(.+)$/.exec(l2) : /^\s{0,3}[-*+•]\s+(.+)$/.exec(l2);
-        if (ordered ? !m2 : !m2) break;
-        items.push(richInlineHtml(ordered ? m2[2] : m2[1]));
+        if (!m2) break;
+        let itemHtml = richInlineHtml(ordered ? m2[2] : m2[1]);
         i++;
+        // A fenced block indented under this item stays inside the <li>; the
+        // list then keeps numbering from the following item line.
+        while (i < lines.length) {
+          const c = codeAt(lines[i]);
+          if (!c || c.indent < 2) break;
+          itemHtml += c.html;
+          i++;
+        }
+        items.push(itemHtml);
       }
       i--;
       const tag = ordered ? 'ol' : 'ul';
@@ -5225,27 +5248,30 @@ function richBlocksHtml(src) {
 
 function richMsgHtml(text) {
   const fence = /```([^\n`]*)\n?([\s\S]*?)```/g;
-  let out = '', last = 0, m;
-  while ((m = fence.exec(text))) {
-    out += richBlocksHtml(text.slice(last, m.index));
-    const info = String(m[1] || '').trim().toLowerCase();
+  const codes = [];
+  const src = String(text || '');
+  // Pull fenced blocks out first and leave a marker line behind (carrying the
+  // fence's indentation). List parsing can then nest an indented fence inside
+  // the item that introduced it instead of splitting the list in two.
+  const marked = src.replace(fence, (all, infoRaw, bodyRaw) => {
+    const info = String(infoRaw || '').trim().toLowerCase();
     const lang = (info.split(/\s+/)[0] || '').replace(/^language-/, '') || 'code';
     // Fences indented inside a list item carry that indentation on every line;
     // strip the common margin so the code sits flush in its own box.
-    const raw = m[2].replace(/\n$/, '');
+    const raw = String(bodyRaw || '').replace(/\n$/, '');
     const indents = raw.split('\n').filter((l) => l.trim()).map((l) => (/^[ \t]*/.exec(l) || [''])[0].length);
     const cut = indents.length ? Math.min.apply(null, indents) : 0;
     const body = cut > 0 ? raw.split('\n').map((l) => l.slice(Math.min(cut, (/^[ \t]*/.exec(l) || [''])[0].length))).join('\n') : raw;
-    if (body.trim()) {
-      out += '<div class="codebox"><div class="code-head"><span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
-        '<span class="code-lang">' + esc(lang) + '</span>' +
-        '<button type="button" class="code-copy" title="Copy this code block">Copy</button></div>' +
-        '<pre><code>' + esc(body) + '</code></pre></div>';
-    }
-    last = fence.lastIndex;
-  }
-  out += richBlocksHtml(text.slice(last));
-  return out;
+    if (!body.trim()) return '';
+    const idx = codes.push(
+      '<div class="codebox"><div class="code-head"><span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '<span class="code-lang">' + esc(lang) + '</span>' +
+      '<button type="button" class="code-copy" title="Copy this code block">Copy</button></div>' +
+      '<pre><code>' + esc(body) + '</code></pre></div>'
+    ) - 1;
+    return '\u0001CODE' + idx + '\u0001';
+  });
+  return richBlocksHtml(marked, codes);
 }
 
 let mdSettleEls = new WeakSet();
