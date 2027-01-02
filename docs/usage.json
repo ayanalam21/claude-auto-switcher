@@ -1,9 +1,9 @@
 {
   "repo": "ayanalam21/claude-auto-switcher",
-  "generatedAt": "2027-01-02T11:30:24.531Z",
+  "generatedAt": "2027-01-02T18:24:38.880Z",
   "latestVersion": "v2.4.6",
-  "totalDownloads": 130,
-  "totalFull": 88,
+  "totalDownloads": 143,
+  "totalFull": 101,
   "totalLite": 42,
   "releases": [
     {
@@ -11,7 +11,7 @@
       "name": "Claude Switcher 2.4.6",
       "publishedAt": "2026-12-23T22:23:06Z",
       "prerelease": false,
-      "downloads": 14,
+      "downloads": 27,
       "assets": [
         {
           "name": "Claude.Switcher.2.4.6-lite.zip",
@@ -28,13 +28,13 @@
         {
           "name": "Claude.Switcher.2.4.6.zip",
           "kind": "full",
-          "downloads": 11,
+          "downloads": 24,
           "size": 35577769
         },
         {
           "name": "Claude.Switcher.2.4.6.zip.sha256",
           "kind": "checksum",
-          "downloads": 8,
+          "downloads": 16,
           "size": 93
         }
       ]
